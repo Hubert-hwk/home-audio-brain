@@ -1,0 +1,93 @@
+# Home Audio Brain — 一键编排
+# 用法：
+#   cp .env.example .env   # 填写 API Key
+#   docker compose up -d
+#   docker compose logs -f audio-worker
+
+services:
+  # ---------------------------------------------------------
+  # 主处理引擎：监听 inbox，预处理 + ASR + 提炼
+  # ---------------------------------------------------------
+  audio-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: home-audio-brain:latest
+    container_name: hab-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      # 数据目录：inbox/archive/vault 均挂在这里
+      - ./data:/app/data
+      # 模型权重缓存：首次启动自动下载，之后复用
+      - ./models:/app/models
+    # 若部署机有 NVIDIA 显卡，取消下面注释（需安装 nvidia-container-toolkit）
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    command: ["watch"]
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.cli", "doctor"]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------
+  # 手机录音静默同步（路径 B）
+  # 与手机端 Syncthing 配对后，手机录音自动落到 data/inbox
+  # ---------------------------------------------------------
+  syncthing:
+    image: syncthing/syncthing:latest
+    container_name: hab-syncthing
+    restart: unless-stopped
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - STGUIADDRESS=0.0.0.0:8384
+    volumes:
+      - ./syncthing-config:/var/syncthing/config
+      # 把 inbox 暴露给 Syncthing，手机同步直接落盘到这里
+      - ./data/inbox:/var/syncthing/inbox
+    ports:
+      - "8384:8384"   # Web 管理界面
+      - "22000:22000/tcp"  # Syncthing 数据端口
+      - "22000:22000/udp"  # QUIC
+      - "21027:21027/udp"  # 本地发现
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - sync   # 默认不启动，用 docker compose --profile sync up 启用
+
+  # ---------------------------------------------------------
+  # 本地 LLM（私密内容全离线处理）
+  # 首次使用需拉模型：docker compose exec ollama ollama pull qwen2.5:7b
+  # ---------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hab-ollama
+    restart: unless-stopped
+    volumes:
+      - ./ollama-models:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"  # 仅本机可访问，不对外暴露
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - local   # 默认不启动，用 docker compose --profile local up 启用

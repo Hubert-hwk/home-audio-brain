@@ -1,0 +1,24 @@
+# 根目录锁定 LF，防止 Windows 编写的 shell 脚本在 Linux 上因 \r 报错
+* text=auto eol=lf
+
+# 二进制文件不做行尾转换
+*.wav binary
+*.flac binary
+*.opus binary
+*.mp3 binary
+*.m4a binary
+*.npy binary
+*.pt binary
+*.pth binary
+*.onnx binary
+*.ptl binary
+
+# Windows 脚本保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 明确 shell 脚本用 LF
+*.sh text eol=lf
+
+# 让 GitHub 语言统计更准确
+*.py linguist-language=Python
