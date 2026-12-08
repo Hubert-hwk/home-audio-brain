@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final, Literal
 
+from core.scenes import SCENE_LABELS_ZH, SceneType, get_system_prompt
 from core.settings import LlmConfig, PathsConfig
 
 logger = logging.getLogger(__name__)
@@ -159,14 +160,16 @@ def summarize(
     *,
     config: LlmConfig,
     title_hint: str = "",
+    scene: SceneType | None = None,
 ) -> SummaryResult:
-    """把转写文本提炼为结构化 Markdown."""
+    """把转写文本提炼为结构化 Markdown（支持按场景自动切换提示词）."""
     if not transcript.strip():
         raise SummarizeError("转写文本为空")
 
     provider, hit = route_provider(config, transcript)
     model = config.cloud_model if provider == "cloud" else config.ollama_model
     client = _make_client(config, provider)
+    system_prompt = get_system_prompt(scene) if scene is not None else _SYSTEM_PROMPT
 
     # ---------- Map 阶段：长文本分段归纳 ----------
     chunks = _split_text(transcript, config.map_chunk_chars)
@@ -183,13 +186,13 @@ def summarize(
         header = "以下是长对话各片段的归纳结果，请综合后输出最终纪要。"
     else:
         material = transcript
-        header = "以下是语音转写原文，请输出纪要。"
+        header = "以下是语音转写原文，请按模板整理。"
 
     # ---------- Reduce 阶段：最终结构化 ----------
     user_prompt = f"{header}\n\n{material}"
     if title_hint:
         user_prompt = f"（来源线索：{title_hint}）\n\n{user_prompt}"
-    body = _chat(client, model, _SYSTEM_PROMPT, user_prompt)
+    body = _chat(client, model, system_prompt, user_prompt)
 
     return SummaryResult(
         markdown=body, provider=provider, model=model, private_triggered=hit is not None
@@ -204,6 +207,8 @@ def build_markdown_file(
     duration_sec: float | None,
     paths: PathsConfig,
     trace_source: bool = True,
+    scene: SceneType | None = None,
+    bookmarks: list[str] | tuple[str, ...] = (),
 ) -> Path:
     """生成带 YAML frontmatter 的 Markdown 并写入 vault."""
     now = datetime.now()
@@ -220,6 +225,9 @@ def build_markdown_file(
         f"model: {result.model}",
         f"private: {'true' if result.private_triggered else 'false'}",
     ]
+    if scene is not None:
+        frontmatter_lines.append(f"scene: {scene.value}")
+        frontmatter_lines.append(f"scene_label: {SCENE_LABELS_ZH[scene]}")
     if duration_sec is not None:
         frontmatter_lines.append(f"duration_sec: {duration_sec:.1f}")
     if trace_source:
@@ -227,17 +235,26 @@ def build_markdown_file(
     frontmatter_lines.append("tags:")
     frontmatter_lines.append("  - audio-brain")
     frontmatter_lines.append(f"  - {date_str}")
+    if scene is not None:
+        frontmatter_lines.append(f"  - scene/{scene.value}")
     frontmatter_lines.append("---")
 
+    scene_meta = f"　场景：{SCENE_LABELS_ZH[scene]}" if scene is not None else ""
     content_parts = [
         "\n".join(frontmatter_lines),
         "",
         f"# {safe_title}",
         "",
-        f"> 生成时间：{date_str} {time_str}　来源：{source_name}",
+        f"> 生成时间：{date_str} {time_str}　来源：{source_name}{scene_meta}",
         "",
-        result.markdown,
     ]
+    if bookmarks:
+        content_parts.append("> [!TIP] 口头标记（Voice Bookmarks）")
+        for bm in bookmarks:
+            content_parts.append(f"> - {bm}")
+        content_parts.append("")
+
+    content_parts.append(result.markdown)
     if trace_source:
         content_parts.extend(
             [
@@ -255,8 +272,9 @@ def build_markdown_file(
             ]
         )
 
-    paths.vault.mkdir(parents=True, exist_ok=True)
-    out_path = paths.vault / f"{date_str}-{now.strftime('%H%M%S')}-{safe_title}.md"
+    out_dir = (paths.vault / "episodes" / scene.value) if scene is not None else paths.vault
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / f"{date_str}-{now.strftime('%H%M%S')}-{safe_title}.md"
     out_path.write_text("\n".join(content_parts) + "\n", encoding="utf-8")
     logger.info("已写入纪要：%s", out_path)
     return out_path

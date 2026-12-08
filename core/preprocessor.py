@@ -76,6 +76,8 @@ def _run_ffmpeg(args: list[str], *, timeout: int = _FFMPEG_TIMEOUT_SEC) -> str:
             cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             check=False,
         )
@@ -104,6 +106,8 @@ def probe_duration(path: Path) -> float:
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )
@@ -249,6 +253,8 @@ def preprocess(
     # ---------- 3. 生成归档文件 ----------
     if storage.archive_format == "opus":
         archive_file = paths.archive / f"{stem}.opus"
+        # Opus 规范仅支持 8k/12k/16k/24k/48kHz，语音归档用 24kHz（超宽带）最佳
+        archive_sr = "24000"
         codec_args = [
             "-c:a",
             "libopus",
@@ -259,6 +265,7 @@ def preprocess(
         ]
     elif storage.archive_format == "flac":
         archive_file = paths.archive / f"{stem}.flac"
+        archive_sr = "32000"
         codec_args = ["-c:a", "flac", "-compression_level", "8"]
     else:  # 理论上不可达，settings 已校验
         raise PreprocessError(f"不支持的归档格式：{storage.archive_format}")
@@ -269,9 +276,8 @@ def preprocess(
         [
             "-af",
             filter_chain,
-            # 归档保留原始声道数，但降采样到 32kHz 足够语音用
             "-ar",
-            "32000",
+            archive_sr,
             *codec_args,
             str(archive_file),
         ]
@@ -301,7 +307,7 @@ def cleanup_hot_storage(paths: PathsConfig, retention_days: int) -> list[Path]:
     removed: list[Path] = []
     archive_stems = {p.stem for p in paths.archive.iterdir() if p.is_file()}
     for wav in paths.inbox.glob("*.wav"):
-        if wav.suffix == ".asr.wav":
+        if wav.name.endswith(".asr.wav"):
             continue  # 推理中间产物单独清理
         try:
             if wav.stat().st_mtime > cutoff:

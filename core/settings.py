@@ -114,9 +114,25 @@ class PathsConfig:
     db: Path
     models: Path
 
+    @property
+    def memory_db(self) -> Path:
+        """个人记忆 FTS5 索引库路径（与任务状态库同目录）."""
+        return self.db.with_name("memory.db")
+
+    @property
+    def voiceprints_dir(self) -> Path:
+        """多人声纹库目录（存放家人/朋友/同事声纹 .npy）."""
+        return self.models / "voiceprints"
+
     def ensure_dirs(self) -> None:
         """创建所有必需目录（幂等）."""
-        for directory in (self.inbox, self.archive, self.vault, self.models):
+        for directory in (
+            self.inbox,
+            self.archive,
+            self.vault,
+            self.models,
+            self.voiceprints_dir,
+        ):
             directory.mkdir(parents=True, exist_ok=True)
         self.db.parent.mkdir(parents=True, exist_ok=True)
 

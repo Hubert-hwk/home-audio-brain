@@ -29,6 +29,7 @@ RUN pip install --extra-index-url https://download.pytorch.org/whl/cpu \
 
 # 再复制业务代码（代码变更不会击穿依赖层）
 COPY core ./core
+COPY scripts ./scripts
 
 # 非 root 运行
 RUN useradd --create-home --uid 1000 appuser \
@@ -41,4 +42,4 @@ HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
     CMD python -m core.cli doctor || exit 1
 
 ENTRYPOINT ["python", "-m", "core.cli"]
-CMD ["watch"]
+CMD ["watch", "--with-worker"]
