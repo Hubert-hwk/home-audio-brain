@@ -1,172 +1,276 @@
 # Home Audio Brain
 
-个人全天候信息收集与 AI 自动化分析管线。
+**语音优先的个人全天候记忆与 AI 自动化分析管线（Ubuntu / Windows 双平台开源架构）**
 
-> 在 AI 时代，决定个人 AI 助手上限的不是模型能力，而是**高保真、持续沉淀的个人上下文**。
-> 本项目用「轻量物理录音硬件 + 零商业订阅的自建开源后端」实现日常沟通的无感采集、
-> 声纹分离、结构化提炼与本地知识库沉淀。
-
----
-
-## 状态
-
-**当前阶段：阶段一（链路开发中）**
-
-- [x] 配置系统（`.env` 驱动，所有路径 `pathlib` 化，跨平台）
-- [x] SQLite 任务状态机（MD5 去重、原子领取、断点恢复）
-- [x] 声学预处理（高通 + loudnorm 两遍、32-bit float 兼容）
-- [x] 音频切片边界保护（padding 重叠防丢字）
-- [x] 双模 LLM 路由（私密关键词强制本地）
-- [x] Markdown 生成（YAML frontmatter + 转写折叠）
-- [x] inbox 监听（watchdog + 轮询兜底 + 文件稳定性检测）
-- [ ] ASR + 声纹推理（`asr_diarize.py`，依赖模型权重）
-- [ ] USB 自动拉取（`usb_auto_pull.py`）
-- [ ] Docker 编排
-- [ ] 推送通知
-
-**41 个单元测试通过，纯 CPU 环境可开发验证，无需 GPU。**
+> 人的信息输出方式，第一是思想，第二就是说话；靠打字和写日记的摩擦成本太高。
+> 本项目用「**轻量物理录音硬件（如 DJI Mic Mini 2S） + 零商业订阅的自建开源后端**」，把你日常散步时的自言自语、与朋友吃饭聚会的闲聊、工作讨论乃至零碎生活片段，自动沉淀为**分场景 Markdown 笔记、每日语音日记、本地可检索记忆库**，并通过 **本地 MCP Server** 让电脑上所有 AI Agent 随时调用你的长期记忆。
 
 ---
 
-## 快速开始
+## 核心特性
 
-### 1. 安装系统依赖
+- **全量留存 + 智能场景分流**（[`core/scenes.py`](core/scenes.py)）：不丢弃任何日常声音，自动区分 4 类场景并用各自最合适的模板整理：
+  - `monologue`（**独白闪念** → `vault/episodes/monologue/`）：散步/运动自言自语 → 核心想法、情绪状态、行动念头、一句话日记
+  - `social`（**生活交流** → `vault/episodes/social/`）：朋友吃饭、出去玩、闲聊 → 场景氛围、有趣话题/推荐、人物细节、一句话日记
+  - `meeting`（**深度讨论** → `vault/episodes/meeting/`）：工作/学习讨论 → 核心共识、承诺待办、关键事实、人脉信息
+  - `ambient`（**零碎留档** → `vault/episodes/ambient/`）：短碎环境音/对话 → 极简留档，不强行编造待办，依然可全文搜索
+- **口头打标（Voice Bookmarks）**：散步或聊天时随口说「记一下 / 灵感 / 待办 / 别忘了 / 重点是」，自动置顶高亮并写入记忆库。
+- **多人声纹分离（CAM++ 三态判定）**（[`core/asr_diarize.py`](core/asr_diarize.py)）：支持注册本人 `[我]` 以及家人、朋友、同事（`models/voiceprints/<姓名>.npy`）；模糊区间标 `[UNKNOWN]` 拒绝硬猜误标。
+- **每日语音日记自动合成**（[`core/memory.py`](core/memory.py)）：解决「不写日记」的痛点——一键把当天所有零散语音合成为《每日语音日记》（`vault/daily/YYYY-MM-DD.md`，含 Obsidian `[[双链]]` 溯源），支持 LLM 润色或无 Key 离线时间线。
+- **本地全文检索 + 零依赖 MCP Server**（[`core/mcp_server.py`](core/mcp_server.py)）：基于 SQLite FTS5（`trigram` 中文分词 + 短词兜底），通过 `python -m core.cli mcp` 暴露标准 MCP 工具，让 Antigravity、Codex、Claude Code、Hermes 等本机 Agent 直接检索你的个人记忆。
+- **隐私前置 + 跨平台工程化**：私密关键词命中强制路由本地 Ollama；FFmpeg 32-bit float 兼容与 24kHz Opus 归档；SQLite MD5 幂等去重与断点恢复；**Ubuntu & Windows 原生双平台适配**（含 `systemd` / `SIGTERM` 优雅退出与 `pyudev` / `psutil` USB 自动拉取）。
 
-```bash
-# Linux (Ubuntu/Debian)
-sudo apt install -y ffmpeg python3-venv
+---
 
-# Windows
-winget install ffmpeg
+## 系统架构与数据流
+
+```text
+[采集端]
+  ├── 路径 A（日常无感）：DJI Mic Mini 2S 发射器 32-bit float 内录 ──▶ USB 自动拉取（只拷不删 + MD5 去重）
+  └── 路径 B（桌面/应急）：接收器 USB 声卡 / 手机录音 ──────────────▶ Syncthing 同步 / 手动放入
+                                  │
+                                  ▼
+                          data/inbox/ (SSD 热区)
+                                  │  watchdog + SQLite 状态机（MD5 幂等 + 崩溃恢复）
+                                  ▼
+[1] 声学预处理 (preprocessor.py)   ：85Hz 高通 → loudnorm 两遍 → 16kHz ASR WAV + 24kHz Opus 归档
+                                  ▼
+[2] 切片 + 识别 + 声纹 (asr_diarize.py)：Silero VAD (250ms padding) → SenseVoiceSmall → CAM++ 多人声纹
+                                  ▼
+[3] 场景分流与提炼 (scenes.py + summarizer.py)：4 场景自动路由 + 口头标记 + 双模隐私 LLM (云端 / Ollama)
+                                  ▼
+[4] 个人记忆沉淀 (memory.py + mcp_server.py)：
+      ├── data/vault/episodes/<scene>/  ──▶ Obsidian / Logseq 长期可读 Markdown
+      ├── data/vault/daily/YYYY-MM-DD.md ──▶ 每日语音日记（自动汇总当天片段）
+      └── data/memory.db (SQLite FTS5)   ──▶ CLI search / 本地 MCP Server（供所有 Agent 召回）
 ```
 
-### 2. 安装 Python 依赖
+---
+
+## 快速开始（Ubuntu & Windows 双平台）
+
+要求：**Python >= 3.11**、**FFmpeg**（含 `ffprobe`）。纯 CPU 即可高效运行（实测 SenseVoiceSmall + CAM++ 在普通 CPU 上约 15–20× 实时）；若有 NVIDIA GPU + CUDA 版 PyTorch 会自动启用 `cuda:0`。
+
+### 方式 A：Ubuntu / Debian（22.04 / 24.04）
 
 ```bash
-git clone <your-repo-url> home-audio-brain
+# 1. 安装系统依赖
+sudo apt update && sudo apt install -y ffmpeg libsndfile1 python3-venv python3-pip
+
+# 2. 克隆并创建虚拟环境
+git clone https://github.com/Hubert-hwk/home-audio-brain.git
 cd home-audio-brain
 python3 -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"        # 纯开发/测试，不含 torch
+source .venv/bin/activate
+
+# 3. 安装核心 + ASR 推理 + Linux USB 事件监听依赖
+pip install -e ".[asr,linux]"
+# （国内网络建议加清华镜像：-i https://pypi.tuna.tsinghua.edu.cn/simple）
+
+# 4. 复制配置并自检
+cp .env.example .env
+python -m core.cli doctor
 ```
 
-> ASR 推理需要额外安装 `pip install -e ".[asr]"`（含 torch/funasr，约 2GB）。
+### 方式 B：Windows 10 / 11（PowerShell）
 
-### 3. 配置
+```powershell
+# 1. 安装 FFmpeg（安装后新开一个 PowerShell 窗口让 PATH 生效）
+winget install --id Gyan.FFmpeg -e
+
+# 2. 克隆并创建虚拟环境
+git clone https://github.com/Hubert-hwk/home-audio-brain.git
+cd home-audio-brain
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 3. 安装核心 + ASR 推理依赖
+pip install -e ".[asr]"
+# （国内网络建议加：-i https://pypi.tuna.tsinghua.edu.cn/simple）
+
+# 4. 复制配置并自检
+Copy-Item .env.example .env
+python -m core.cli doctor
+```
+
+> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 68 个纯 CPU 单元测试（`pytest -q`）。
+
+---
+
+## 日常使用与 CLI 命令速查
+
+```bash
+# 1. 环境、声纹库与记忆库自检
+python -m core.cli doctor
+
+# 2. 注册本人与常用联系人声纹（各录 15-30 秒安静干声即可）
+python -m core.cli register-voice ./my_voice_20s.wav
+python -m core.cli register-voice ./friend_wang.m4a --name 老王
+
+# 3. 处理单个音频文件
+python -m core.cli process ./walk.wav --no-summary           # 免 API Key：测预处理 + 转写 + 声纹 + 入库
+python -m core.cli process ./dinner.wav                      # 全链路：含分场景 AI 总结（需配置 .env）
+python -m core.cli process ./note.wav --scene monologue      # 手动指定场景（auto/monologue/social/meeting/ambient）
+
+# 4. 全自动常驻运行（监听 inbox + 后台 Worker 消费 + USB 自动拉取）
+python -m core.cli watch --with-worker --with-usb
+
+# 5. 检索个人语音记忆（支持中文关键词 / 场景 / 日期 / 说话人）
+python -m core.cli search "灵感"
+python -m core.cli search "火锅" --scene social --speaker 老王 --full
+
+# 6. 生成《每日语音日记》（写入 data/vault/daily/YYYY-MM-DD.md）
+python -m core.cli daily                      # 使用 LLM 润色合成（含私密片段自动强制本地 Ollama）
+python -m core.cli daily --no-llm             # 离线版：按时间线 + 口头标记生成
+python -m core.cli daily --date 2026-12-08    # 指定日期
+
+# 7. 其他辅助命令
+python -m core.cli scan                       # 手动扫描一次 inbox 入队
+python -m core.cli worker --once              # 消费完当前所有 PENDING 任务后退出
+python -m core.cli pull-usb --once            # 手动从挂载的 DJI 设备拉取一次
+python -m core.cli status                     # 查看任务状态统计
+```
+
+---
+
+## 接入本机所有 AI Agent（本地 MCP Server）
+
+内置零外部依赖的标准 stdio MCP Server，暴露 4 个只读工具：
+- `search_voice_memory`（按关键词、场景、日期、说话人全文检索）
+- `get_day_memories`（拉取某一天的完整语音时间线与原文）
+- `list_recent_memories`（浏览最近记录）
+- `get_memory_stats`（查看累计记忆条数、总时长与场景分布）
+
+在支持 MCP 的客户端（Antigravity、Claude Code、Codex、Cursor 等）中加入如下配置即可让 Agent 随时检索你的个人记忆：
+
+**Windows 示例**：
+```json
+{
+  "mcpServers": {
+    "home-audio-brain": {
+      "command": "C:/path/to/home-audio-brain/.venv/Scripts/python.exe",
+      "args": ["-m", "core.cli", "mcp"]
+    }
+  }
+}
+```
+
+**Ubuntu 示例**：
+```json
+{
+  "mcpServers": {
+    "home-audio-brain": {
+      "command": "/path/to/home-audio-brain/.venv/bin/python",
+      "args": ["-m", "core.cli", "mcp"]
+    }
+  }
+}
+```
+
+---
+
+## 常驻部署指南
+
+### 1. Ubuntu `systemd` 常驻服务（推荐用于 N100/N305 小主机或 Ubuntu 服务器）
+
+创建 `/etc/systemd/system/home-audio-brain.service`（已原生支持 `SIGTERM` 优雅退出与 `PROCESSING` 崩溃恢复）：
+
+```ini
+[Unit]
+Description=Home Audio Brain - Personal Voice Memory Pipeline
+After=network.target
+
+[Service]
+Type=simple
+User=youruser
+WorkingDirectory=/home/youruser/home-audio-brain
+ExecStart=/home/youruser/home-audio-brain/.venv/bin/python -m core.cli watch --with-worker --with-usb
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+启用服务与每日 22:30 自动生成语音日记（crontab）：
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now home-audio-brain
+# crontab -e 加入：
+30 22 * * * /home/youruser/home-audio-brain/.venv/bin/python -m core.cli daily >> /home/youruser/home-audio-brain/data/daily.log 2>&1
+```
+
+### 2. Docker Compose 一键编排
 
 ```bash
 cp .env.example .env
-# 编辑 .env，至少填入 CLOUD_API_KEY（或设 LLM_PROVIDER=local 走 Ollama）
+docker compose up -d                                # 仅主处理引擎（watch --with-worker）
+docker compose --profile sync --profile local up -d # 同时启用 Syncthing 手机同步 + 本地 Ollama
 ```
 
-### 4. 验证链路
+### 3. Windows 日常自启
 
-```bash
-# 跑测试
-pytest -q
-
-# 检查环境（ffmpeg / 配置 / 目录）
-python -m core.cli doctor
-
-# 手动处理一个音频文件
-python -m core.cli process ./sample.wav --dry-run
-```
+使用 Windows「任务计划程序」在用户登录时运行 `.venv\Scripts\python.exe -m core.cli watch --with-worker --with-usb`，并在每晚 22:30 定时运行 `python -m core.cli daily`。
 
 ---
 
-## 数据流
+## 硬件建议（以 DJI Mic Mini 2S 为例）
 
-```
-[输入]
-  ├── 路径 A：DJI Mic 发射器插 USB ──▶ usb_auto_pull 自动拷贝
-  └── 路径 B：手机录音 / 应急 ──────▶ Syncthing 静默同步
-                    │
-                    ▼
-            data/inbox/  (SSD 热区)
-                    │
-                    ▼  watchdog + SQLite 状态机（MD5 防重）
-[1] 预处理：85Hz 高通 → loudnorm → 16kHz 单声道 WAV + Opus/FLAC 归档
-                    ▼
-[2] 切片 + ASR + 声纹：Silero VAD → SenseVoice → CAM++
-                    ▼
-[3] 提炼：Map-Reduce → 云端 API / 本地 Ollama
-                    ▼
-[4] 沉淀：带 frontmatter 的 Markdown → Obsidian/Logseq
-```
-
----
-
-## 相对原始方案的技术修正
-
-开发过程中发现并修正了以下问题，记录在此便于回溯：
-
-| 问题 | 原始方案 | 修正 | 原因 |
-|---|---|---|---|
-| 响度均衡 | `dynaudnorm` | `loudnorm` 两遍（默认） | dynaudnorm 的泵动效应会损害 ASR 准确率 |
-| 32-bit float WAV | 直接读 | 显式 `-f wav` 并保留 codec 探测 | DJI 内录是 IEEE float，非 int32 PCM，误判会解析出静音 |
-| 启动识别 | `psutil` 轮询盘符 | `pyudev`（规划中）+ 轮询兜底 | Linux 挂载点因发行版而异，udev 事件更可靠 |
-| 声纹锚定 | 「精准锁定」 | 三段判定 `[我]` / `[UNKNOWN]` / `[他人]` | 多人插话、移动佩戴会污染声纹，硬猜会错标 |
-| VAD 切片 | 无重叠 | `padding_ms` 前后各留 250ms + 重叠合并 | 词中间切断会丢字 |
-| 隐私 | 未涉及 | 阶段一即实现私密关键词 → 强制本地模型 | 后期补代价高，且涉及他人对话的法律风险 |
+- **外出/全天候佩戴**：单独佩戴 TX 发射器并开启机内录音（约 11g 极轻、14.5GB 内置存储、循环覆盖）。
+- **DJI Mimo 推荐设置**：
+  - 开启 **32-bit float 内录**（防止近讲爆音、远讲听不清）。
+  - **关闭内录密码保护**（否则插电脑 U 盘模式被锁，无法自动拉取）。
+  - **关闭硬件强降噪**（强降噪易吞掉远端对话人声，交由后端 `highpass + loudnorm` 统一处理对 ASR 更友好）。
+- **声纹校准**：设备到货后，建议用实际夹在衣领上的发射器重录 15–30 秒干声重新运行 `register-voice`，避免跨麦克风声纹漂移。
+- **零丢数据同步**：`pull-usb` 采用「**只拷不删 + `.part` 原子重命名 + MD5 幂等跳过**」，绝不擅自删除发射器原文件。
 
 ---
 
 ## 项目结构
 
-```
+```text
 home-audio-brain/
 ├── core/
-│   ├── settings.py       # 配置集中加载与校验
-│   ├── state.py          # SQLite 状态机（去重/原子领取/恢复）
-│   ├── preprocessor.py   # FFmpeg 预处理与冷热分层
-│   ├── audio_utils.py    # 切片、padding、重叠合并
-│   ├── summarizer.py     # 双模路由 + Map-Reduce + Markdown
-│   └── watcher.py        # inbox 监听与稳定性检测
-├── tests/                # 41 个单元测试
-├── data/                 # 运行时数据（已 gitignore）
-├── docs/                 # 设计与决策记录
-├── .env.example          # 配置模板
+│   ├── settings.py        # .env 配置集中加载与强校验（全 pathlib 跨平台）
+│   ├── state.py           # SQLite 任务状态机（MD5 幂等、原子领取、卡死恢复）
+│   ├── preprocessor.py    # FFmpeg 预处理（85Hz 高通 + 两遍 loudnorm + 24kHz Opus 归档）
+│   ├── audio_utils.py     # VAD 切片、250ms padding 保护、重叠合并、超长等分
+│   ├── model_manager.py   # 模型懒加载与显存闲置回收
+│   ├── asr_diarize.py     # Silero VAD + SenseVoiceSmall + CAM++ 多人声纹三态分离
+│   ├── scenes.py          # 4 场景自动分流、口头打标提取与分场景 Prompt
+│   ├── summarizer.py      # 双模隐私 LLM 路由 + Map-Reduce + Markdown 生成
+│   ├── memory.py          # SQLite FTS5 中文记忆索引 + 每日语音日记生成
+│   ├── pipeline.py        # 端到端编排与 AudioWorker 调度器
+│   ├── watcher.py         # inbox 目录监听（watchdog + 轮询兜底 + 稳定性检测）
+│   ├── usb_auto_pull.py   # USB 自动拉取（Windows psutil/Win32 + Ubuntu pyudev/by-label）
+│   ├── mcp_server.py      # 零依赖本地 stdio MCP Server
+│   └── cli.py             # 统一 CLI 入口（audio-brain）
+├── scripts/
+│   └── register_voiceprint.py  # 独立声纹注册脚本
+├── tests/                 # 68 个纯 CPU 单元测试（无需下载模型或 GPU）
+├── docs/                  # 架构决策记录（ADR）与路线图
+├── Dockerfile & docker-compose.yml
+├── .env.example
 └── pyproject.toml
 ```
 
 ---
 
-## 开发原则
+## 技术决策与测试
 
-1. **跨平台优先**：所有路径 `pathlib`，禁止硬编码 `D:\` 或 `/home/`
-2. **设备自动降级**：`resolve_device()` 无 CUDA 自动回落 CPU
-3. **换行符统一**：`.gitattributes` 锁定 LF
-4. **密钥与权重隔离**：`.env`、`models/`、`data/` 全部 gitignore
-5. **幂等**：同一音频重复投递不会重复处理（MD5 唯一键）
-
----
-
-## 测试
+关键设计取舍（如 `loudnorm` 替代 `dynaudnorm`、32-bit float 显式解码、三态声纹判定、VAD 250ms padding 等）均记录在 [`docs/decisions.md`](docs/decisions.md)。
 
 ```bash
-pytest -q                    # 全部测试
-pytest --cov=core -q         # 带覆盖率
-pytest tests/test_state.py -v # 单文件
+pytest -q             # 运行全部 68 个单元测试
+pytest --cov=core -q  # 查看测试覆盖率
 ```
 
 ---
 
-## 路线图
+## 隐私与合规说明
 
-- [x] **阶段一**：核心链路模块 + 单元测试（进行中）
-- [ ] **阶段二**：ASR/声纹推理接入、USB 自动拉取、声纹注册
-- [ ] **阶段三**：Docker 化、Syncthing 编排、显存懒加载
-- [ ] **阶段四**：部署到常驻服务器、每日定时汇总、推送
-
-> 部署建议：常驻机选低功耗小主机（N100/N305 + 16G）；笔记本适合开发不适合 7×24。
-
----
-
-## 隐私说明
-
-- 录音涉及他人对话，请遵守当地法律（中国为「一方同意」原则，但仍建议告知）。
-- 默认策略：私密关键词命中即强制本地模型，数据不出机器。
-- `ENCRYPT_SENSITIVE=true` 可对敏感内容加密归档（待实现）。
+- 录音涉及他人对话，请遵守当地法律法规（中国为「一方同意」原则，但仍建议尊重他人知情权）。
+- 默认策略：`PRIVATE_KEYWORDS` 命中即强制走本地 Ollama，数据不出本机；每日日记只要当天包含任意私密片段也会自动强制走本地模型。
+- `.env`、`data/`、`models/`、`*.db`、`*.npy` 及所有音频文件均在 `.gitignore` 中，绝不会意外提交到 Git。
 
 ## License
 

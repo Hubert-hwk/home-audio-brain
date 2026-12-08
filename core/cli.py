@@ -1,24 +1,35 @@
 """命令行入口.
 
 子命令：
-- doctor  : 检查运行环境（ffmpeg / 配置 / 目录 / 依赖）
-- process : 手动处理单个音频文件
-- scan    : 扫描 inbox 并把稳定文件入队
-- status  : 查看任务状态统计
-- watch   : 持续监听 inbox
-- worker  : 从状态机取任务并执行（阶段二接入 ASR 后启用）
+- doctor         : 检查运行环境（ffmpeg / 配置 / 目录 / 依赖 / 声纹 / 记忆库）
+- process        : 手动处理单个音频文件（支持场景分流、--no-summary 或 --preprocess-only）
+- scan           : 扫描 inbox 并把稳定文件入队
+- status         : 查看任务状态统计
+- watch          : 持续监听 inbox（可加 --with-worker / --with-usb 一体化运行）
+- worker         : 从状态机领取任务并执行端到端处理（预处理 + ASR/声纹 + 场景分流 + LLM）
+- register-voice : 注册本人或家人/朋友/同事的 CAM++ 声纹（--name）
+- pull-usb       : 从 DJI Mic Mini 2S 等 USB 录音设备自动拷贝新音频
+- search         : 全文检索个人语音记忆（支持中文关键词 / 场景 / 日期 / 人物）
+- daily          : 汇总某一天的全部语音记录，生成《每日语音日记》
+- mcp            : 启动本地 stdio MCP Server，供本机其他 Agent 调用个人记忆
 """
 
 from __future__ import annotations
 
 import argparse
 import logging
+import platform
 import shutil
+import signal
 import sys
+import tempfile
+import threading
+from datetime import datetime
 from pathlib import Path
 
 from core import __version__
-from core.settings import ConfigError, load_config, resolve_device
+from core.scenes import SCENE_LABELS_ZH, SceneType
+from core.settings import ConfigError, PathsConfig, load_config, resolve_device
 from core.state import TaskState, TaskStore
 
 logger = logging.getLogger("core.cli")
@@ -36,9 +47,29 @@ def _setup_logging(verbose: bool) -> None:
     )
 
 
+def _install_shutdown_signals(stop_event: threading.Event) -> None:
+    """注册 SIGINT / SIGTERM 处理器，确保 Ubuntu systemd / Docker / Windows Ctrl+C 都能优雅退出."""
+
+    def _handle(_signum: int, _frame: object) -> None:
+        stop_event.set()
+
+    for sig_name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, sig_name, None)
+        if sig is not None:
+            try:
+                signal.signal(sig, _handle)
+            except (ValueError, OSError):
+                # 非主线程时忽略
+                pass
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     """环境自检."""
+    from core.asr_diarize import load_voiceprint_gallery
+    from core.memory import MemoryStore
+
     print(f"Home Audio Brain v{__version__}")
+    print(f"运行环境：{platform.system()} {platform.release()} / Python {platform.python_version()}")
     print("=" * 50)
     ok = True
 
@@ -48,7 +79,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     if ffmpeg and ffprobe:
         print(f"[OK]   ffmpeg:  {ffmpeg}")
     else:
-        print("[FAIL] ffmpeg 未安装 —— Linux: sudo apt install ffmpeg")
+        print(
+            "[FAIL] ffmpeg 未安装 —— Windows: winget install Gyan.FFmpeg / "
+            "Linux: sudo apt install ffmpeg"
+        )
         ok = False
 
     # 配置
@@ -70,35 +104,71 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     # 推理设备
     device = resolve_device(config.asr.device)
-    print(f"[INFO] 推理设备：{device}" + ("（无 GPU，CPU 模式）" if device == "cpu" else ""))
+    print(
+        f"[INFO] 推理设备：{device}"
+        + ("（无 GPU，CPU 模式）" if device == "cpu" else "（CUDA GPU 可用）")
+    )
+
+    # 声纹库状态（支持本人 + 熟人）
+    gallery = load_voiceprint_gallery(config.asr.voiceprint_path)
+    if gallery:
+        print(f"[OK]   声纹库已注册 {len(gallery)} 人：{', '.join(gallery)}")
+    else:
+        print(
+            f"[INFO] 声纹库为空（{config.asr.voiceprint_path}），"
+            "转写暂标 [UNKNOWN]，可用 register-voice 注册自己或家人朋友"
+        )
 
     # 可选依赖
-    for module, extra in (
-        ("torch", "asr"),
-        ("funasr", "asr"),
-        ("soundfile", "基础"),
-        ("openai", "基础"),
-        ("watchdog", "基础"),
+    for module, extra, pkg in (
+        ("torch", "asr", "torch"),
+        ("funasr", "asr", "funasr"),
+        ("modelscope", "asr", "modelscope"),
+        ("silero_vad", "可选 VAD", "silero-vad"),
+        ("soundfile", "基础", "soundfile"),
+        ("openai", "基础", "openai"),
+        ("watchdog", "基础", "watchdog"),
+        ("psutil", "基础", "psutil"),
     ):
         try:
             __import__(module)
             print(f"[OK]   {module} 已安装")
         except ImportError:
-            print(f"[WARN] {module} 缺失（pip install -e \".[{extra}]\"）")
+            hint = (
+                f'pip install -e ".[{extra}]"'
+                if extra == "asr"
+                else f"pip install {pkg}"
+            )
+            print(f"[WARN] {module} 缺失（{hint}）")
             if extra == "基础":
                 ok = False
 
+    # Linux 额外检查 pyudev（可选，缺省会自动回退 psutil 轮询）
+    if sys.platform.startswith("linux"):
+        try:
+            __import__("pyudev")
+            print("[OK]   pyudev 已安装（Linux USB 事件驱动）")
+        except ImportError:
+            print("[INFO] pyudev 未安装（可选 pip install pyudev，当前自动使用 psutil 轮询）")
+
     # LLM 配置
     if config.llm.provider == "cloud" and not config.llm.cloud_api_key:
-        print("[WARN] CLOUD_API_KEY 未配置，云端提炼不可用")
+        print("[WARN] CLOUD_API_KEY 未配置，云端提炼不可用（可先用 --no-summary 测 ASR）")
     if config.llm.private_keywords:
         print(f"[INFO] 私密关键词 {len(config.llm.private_keywords)} 个 → 命中走本地")
 
-    # 状态库
+    # 状态库 & 记忆库
     store = TaskStore(config.paths.db)
     counts = store.count_by_state()
     summary = " / ".join(f"{k.value}={v}" for k, v in counts.items() if v)
     print(f"[OK]   状态库：{config.paths.db}  {summary or '空'}")
+
+    mem_store = MemoryStore(config.paths.memory_db)
+    mstats = mem_store.stats()
+    print(
+        f"[OK]   记忆库：{config.paths.memory_db}  "
+        f"{mstats['total_memories']} 条记忆（累计 {mstats['total_duration_sec']:.0f}s）"
+    )
 
     print("=" * 50)
     print("环境正常" if ok else "存在必须解决的问题（见 FAIL）")
@@ -112,7 +182,6 @@ def cmd_scan(args: argparse.Namespace) -> int:
     config = load_config()
     store = TaskStore(config.paths.db)
     watcher = InboxWatcher(config, store)
-    # 连续扫描多次以通过稳定性检测
     found = []
     for _ in range(3):
         found = watcher.scan_once()
@@ -143,14 +212,20 @@ def cmd_status(args: argparse.Namespace) -> int:
             f"  #{record.id:<4} {record.state.value:<11} "
             f"attempts={record.attempts} {record.source_path.name}"
         )
+        if record.summary_path:
+            print(f"        输出：{record.summary_path}")
         if record.last_error:
-            print(f"        错误：{record.last_error[:100]}")
+            print(f"        错误：{record.last_error[:120]}")
     return _EXIT_OK
 
 
 def cmd_process(args: argparse.Namespace) -> int:
     """手动处理单个音频文件."""
+    from core.asr_diarize import DiarizeError
+    from core.model_manager import ModelLoadError
+    from core.pipeline import process_audio_file
     from core.preprocessor import PreprocessError, preprocess
+    from core.summarizer import SummarizeError
 
     config = load_config()
     source = Path(args.audio).expanduser().resolve()
@@ -162,32 +237,113 @@ def cmd_process(args: argparse.Namespace) -> int:
         print(f"[dry-run] 会处理：{source}")
         print(f"[dry-run] 滤镜模式：{config.audio.loudness_mode}")
         print(f"[dry-run] 归档格式：{config.storage.archive_format}")
+        print(f"[dry-run] 场景模式：{args.scene}")
+        print(f"[dry-run] 仅预处理：{args.preprocess_only}")
+        print(f"[dry-run] 跳过 LLM：{args.no_summary}")
+        print(f"[dry-run] 推理设备：{resolve_device(config.asr.device)}")
+        return _EXIT_OK
+
+    if args.preprocess_only:
+        try:
+            prep = preprocess(
+                source,
+                audio=config.audio,
+                storage=config.storage,
+                paths=config.paths,
+            )
+        except PreprocessError as exc:
+            print(f"预处理失败：{exc}")
+            return _EXIT_ERROR
+
+        print(f"ASR WAV : {prep.asr_wav}")
+        print(f"归档    : {prep.archive_file}")
+        print(f"时长    : {prep.duration_sec:.1f}s")
+        if not args.keep_wav:
+            prep.asr_wav.unlink(missing_ok=True)
+            print("已删除中间 WAV")
         return _EXIT_OK
 
     try:
-        result = preprocess(
+        result = process_audio_file(
             source,
-            audio=config.audio,
-            storage=config.storage,
-            paths=config.paths,
+            config=config,
+            skip_summary=args.no_summary,
+            keep_wav=args.keep_wav,
+            language=args.language,
+            scene_override=args.scene,
         )
-    except PreprocessError as exc:
-        print(f"预处理失败：{exc}")
+    except (PreprocessError, ModelLoadError, DiarizeError, SummarizeError) as exc:
+        print(f"处理失败：{exc}")
         return _EXIT_ERROR
 
-    print(f"ASR WAV : {result.asr_wav}")
     print(f"归档    : {result.archive_file}")
     print(f"时长    : {result.duration_sec:.1f}s")
-    if not args.keep_wav:
-        result.asr_wav.unlink(missing_ok=True)
-        print("已删除中间 WAV")
+    print(f"场景    : {SCENE_LABELS_ZH[result.scene]} ({result.scene.value})")
+    print(
+        f"人声段数: {result.utterance_count}"
+        f"（声纹={'开' if result.voiceprint_enabled else '关'}，口头标记={len(result.bookmarks)}）"
+    )
+    print(f"提炼路由: {result.provider} / {result.model}")
+    print(f"Markdown: {result.summary_path}")
     return _EXIT_OK
 
 
-def cmd_watch(args: argparse.Namespace) -> int:
-    """持续监听 inbox."""
-    import time
+def cmd_worker(args: argparse.Namespace) -> int:
+    """从状态机领取任务并执行端到端处理."""
+    from core.pipeline import AudioWorker
 
+    config = load_config()
+    store = TaskStore(config.paths.db)
+    worker = AudioWorker(
+        config,
+        store,
+        skip_summary=args.no_summary,
+        keep_wav=args.keep_wav,
+        language=args.language,
+    )
+
+    try:
+        if args.once:
+            recovered = store.recover_stale(older_than_sec=3600)
+            if recovered:
+                print(f"已恢复 {recovered} 个卡住的 PROCESSING 任务")
+            records = worker.drain()
+            if not records:
+                print("当前没有待处理的 PENDING 任务")
+                return _EXIT_OK
+            done_n = sum(1 for r in records if r.state is TaskState.DONE)
+            fail_n = sum(1 for r in records if r.state is TaskState.FAILED)
+            print(f"处理完成：成功 {done_n}，失败 {fail_n}")
+            for rec in records:
+                detail = (
+                    str(rec.summary_path)
+                    if rec.summary_path
+                    else (rec.last_error or "")
+                )
+                print(f"  #{rec.id} [{rec.state.value}] {rec.source_path.name} -> {detail}")
+            return _EXIT_OK if fail_n == 0 else _EXIT_ERROR
+
+        print(
+            f"Worker 启动中（设备={worker.manager.device}，"
+            f"LLM={'跳过' if args.no_summary else config.llm.provider}，Ctrl+C 退出）"
+        )
+        stop_event = threading.Event()
+        _install_shutdown_signals(stop_event)
+        worker.run_forever(
+            poll_interval_sec=args.poll_interval, stop_event=stop_event
+        )
+        return _EXIT_OK
+    except KeyboardInterrupt:
+        print("\nWorker 已停止")
+        return _EXIT_OK
+    finally:
+        worker.close()
+
+
+def cmd_watch(args: argparse.Namespace) -> int:
+    """持续监听 inbox（可选同时启动 Worker 与 USB 自动拉取）."""
+    from core.pipeline import AudioWorker
+    from core.usb_auto_pull import UsbPuller
     from core.watcher import InboxWatcher
 
     config = load_config()
@@ -196,28 +352,237 @@ def cmd_watch(args: argparse.Namespace) -> int:
     if recovered:
         print(f"恢复了 {recovered} 个卡住的 PROCESSING 任务")
 
+    stop_event = threading.Event()
+    _install_shutdown_signals(stop_event)
     watcher = InboxWatcher(config, store)
     watcher.start()
-    print(f"监听中：{config.paths.inbox}（Ctrl+C 退出）")
+
+    worker: AudioWorker | None = None
+    threads: list[threading.Thread] = []
+
+    if args.with_worker:
+        worker = AudioWorker(config, store, skip_summary=args.no_summary)
+        t_worker = threading.Thread(
+            target=worker.run_forever,
+            kwargs={"stop_event": stop_event},
+            name="audio-worker",
+            daemon=True,
+        )
+        t_worker.start()
+        threads.append(t_worker)
+
+    if args.with_usb:
+        puller = UsbPuller(config, store)
+        t_usb = threading.Thread(
+            target=puller.watch_forever,
+            kwargs={"stop_event": stop_event},
+            name="usb-puller",
+            daemon=True,
+        )
+        t_usb.start()
+        threads.append(t_usb)
+
+    modes = ["inbox监听"]
+    if args.with_worker:
+        modes.append("Worker处理")
+    if args.with_usb:
+        modes.append("USB自动拉取")
+    print(f"运行中（{' + '.join(modes)}）：{config.paths.inbox}（Ctrl+C 退出）")
+
     try:
-        while True:
-            time.sleep(1)
+        while not stop_event.is_set():
+            stop_event.wait(timeout=1.0)
     except KeyboardInterrupt:
-        print("\n停止监听")
+        pass
+    finally:
+        print("\n正在停止...")
+        stop_event.set()
         watcher.stop()
+        for t in threads:
+            t.join(timeout=5)
+        if worker is not None:
+            worker.close()
+    return _EXIT_OK
+
+
+def cmd_register_voice(args: argparse.Namespace) -> int:
+    """注册本人或熟人的声纹向量（CAM++）."""
+    from core.asr_diarize import DiarizeError, register_owner_voiceprint
+    from core.model_manager import ModelLoadError, ModelManager
+    from core.preprocessor import PreprocessError, preprocess
+
+    config = load_config()
+    audio_files = [Path(p) for p in args.audio]
+    try:
+        with tempfile.TemporaryDirectory(prefix="hab_vp_") as tmp_dir:
+            tmp_root = Path(tmp_dir)
+            tmp_paths = PathsConfig(
+                inbox=tmp_root / "inbox",
+                archive=tmp_root / "archive",
+                vault=tmp_root / "vault",
+                db=tmp_root / "tasks.db",
+                models=config.paths.models,
+            )
+
+            def _prep(src: Path) -> Path:
+                return preprocess(
+                    src,
+                    audio=config.audio,
+                    storage=config.storage,
+                    paths=tmp_paths,
+                ).asr_wav
+
+            with ModelManager(config.asr, model_dir=config.paths.models) as manager:
+                saved, count, consistency = register_owner_voiceprint(
+                    audio_files,
+                    vad_config=config.vad,
+                    asr_config=config.asr,
+                    output_path=args.output,
+                    speaker_name=args.name,
+                    manager=manager,
+                    preprocess_fn=None if args.no_preprocess else _prep,
+                )
+    except (
+        FileNotFoundError,
+        ValueError,
+        PreprocessError,
+        ModelLoadError,
+        DiarizeError,
+    ) as exc:
+        print(f"声纹注册失败：{exc}")
+        return _EXIT_ERROR
+
+    who = args.name or "我"
+    print(f"声纹注册完成（[{who}]）：{saved}")
+    print(f"有效片段数：{count}，段内平均一致性：{consistency:.3f}")
+    if consistency < 0.75:
+        print("提示：段内一致性偏低，建议在更安静环境重录 15-30 秒单人干声。")
+    return _EXIT_OK
+
+
+def cmd_pull_usb(args: argparse.Namespace) -> int:
+    """从挂载的 USB 录音设备自动拷贝新音频到 inbox."""
+    from core.usb_auto_pull import UsbPuller
+
+    config = load_config()
+    store = TaskStore(config.paths.db)
+    puller = UsbPuller(config, store)
+
+    if args.once:
+        results = puller.pull_once()
+        if not results:
+            print("未检测到匹配的 USB 录音设备")
+            return _EXIT_OK
+        for res in results:
+            print(
+                f"设备 {res.volume.label or res.volume.mount_point}："
+                f"新增 {len(res.copied)}，跳过 {res.skipped}，失败 {res.failed}"
+            )
+            for path in res.copied:
+                print(f"  + {path.name}")
+        return _EXIT_OK
+
+    print(f"USB 监听中（轮询间隔 {config.usb.poll_interval_sec}s，Ctrl+C 退出）")
+    stop_event = threading.Event()
+    _install_shutdown_signals(stop_event)
+    try:
+        puller.watch_forever(stop_event=stop_event)
+    except KeyboardInterrupt:
+        pass
+    print("\n停止 USB 监听")
+    return _EXIT_OK
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    """检索个人语音记忆库."""
+    from core.memory import MemoryStore
+
+    config = load_config()
+    mem_store = MemoryStore(config.paths.memory_db)
+    items = mem_store.search(
+        args.query,
+        scene=args.scene,
+        date=args.date,
+        speaker=args.speaker,
+        limit=args.limit,
+    )
+    if not items:
+        print("未找到匹配的语音记忆")
+        return _EXIT_OK
+
+    print(f"找到 {len(items)} 条相关记忆：\n")
+    for item in items:
+        t_str = datetime.fromtimestamp(item.created_at).strftime("%H:%M")
+        scene_label = (
+            SCENE_LABELS_ZH[SceneType(item.scene)]
+            if item.scene in {s.value for s in SceneType}
+            else item.scene
+        )
+        spk = "、".join(item.speakers) if item.speakers else "未知"
+        print(
+            f"- [{item.recorded_date} {t_str}] [{scene_label}] "
+            f"{item.source_name}（{item.duration_sec:.0f}s，说话人：{spk}）"
+        )
+        print(f"  文件：{item.markdown_path}")
+        if item.bookmarks:
+            print(f"  标记：{item.bookmarks[0]}")
+        preview = (item.summary or item.transcript).strip().splitlines()
+        if preview:
+            snippet = " ".join(line.strip() for line in preview[:3])
+            print(f"  摘要：{snippet[:140]}")
+        if args.full and item.transcript:
+            print("  原文：")
+            for line in item.transcript.splitlines():
+                print(f"    {line}")
+        print()
+    return _EXIT_OK
+
+
+def cmd_daily(args: argparse.Namespace) -> int:
+    """生成某一天的《每日语音日记》."""
+    from core.memory import MemoryStore, generate_daily_journal
+    from core.summarizer import SummarizeError
+
+    config = load_config()
+    date_str = args.date or datetime.now().strftime("%Y-%m-%d")
+    mem_store = MemoryStore(config.paths.memory_db)
+
+    try:
+        out_path = generate_daily_journal(
+            date_str,
+            memory_store=mem_store,
+            config=config,
+            use_llm=not args.no_llm,
+        )
+    except (ValueError, SummarizeError) as exc:
+        print(f"生成每日语音日记失败：{exc}")
+        return _EXIT_ERROR
+
+    print(f"每日语音日记已生成：{out_path}")
+    return _EXIT_OK
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    """启动本地 stdio MCP Server，供本机其他 Agent 调用个人语音记忆."""
+    from core.mcp_server import serve_stdio
+    from core.memory import MemoryStore
+
+    config = load_config()
+    store = MemoryStore(config.paths.memory_db)
+    serve_stdio(store)
     return _EXIT_OK
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="audio-brain",
-        description="个人音频信息收集与 AI 分析管线",
+        description="个人全天候语音记忆与 AI 自动化分析管线",
     )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("-v", "--verbose", action="store_true", help="详细日志")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_doctor = sub.add_parser("doctor", help="环境自检")
+    p_doctor = sub.add_parser("doctor", help="环境与记忆库自检")
     p_doctor.set_defaults(func=cmd_doctor)
 
     p_scan = sub.add_parser("scan", help="扫描 inbox 并入队")
@@ -231,12 +596,93 @@ def build_parser() -> argparse.ArgumentParser:
     p_process.add_argument("audio", help="音频文件路径")
     p_process.add_argument("--dry-run", action="store_true", help="只打印计划")
     p_process.add_argument(
-        "--keep-wav", action="store_true", help="保留中间 ASR WAV"
+        "--preprocess-only", action="store_true", help="只跑 FFmpeg 预处理，不做 ASR"
+    )
+    p_process.add_argument(
+        "--no-summary",
+        action="store_true",
+        help="跑完 ASR/声纹后跳过 LLM，直接输出纯转写 Markdown 并入记忆库",
+    )
+    p_process.add_argument("--keep-wav", action="store_true", help="保留中间 ASR WAV")
+    p_process.add_argument(
+        "--language", default="auto", help="ASR 语言（默认 auto，可选 zh/en 等）"
+    )
+    p_process.add_argument(
+        "--scene",
+        default="auto",
+        choices=["auto", "monologue", "social", "meeting", "ambient"],
+        help="场景类型（默认 auto 自动分流）",
     )
     p_process.set_defaults(func=cmd_process)
 
+    p_worker = sub.add_parser("worker", help="从状态机领取任务并执行完整处理")
+    p_worker.add_argument(
+        "--once", action="store_true", help="处理完当前所有待办任务后退出"
+    )
+    p_worker.add_argument("--no-summary", action="store_true", help="跳过 LLM 提炼")
+    p_worker.add_argument("--keep-wav", action="store_true", help="保留中间 ASR WAV")
+    p_worker.add_argument("--language", default="auto", help="ASR 语言（默认 auto）")
+    p_worker.add_argument(
+        "--poll-interval", type=float, default=2.0, help="空闲轮询间隔秒数"
+    )
+    p_worker.set_defaults(func=cmd_worker)
+
     p_watch = sub.add_parser("watch", help="持续监听 inbox")
+    p_watch.add_argument(
+        "--with-worker", action="store_true", help="同时启动 Worker 自动消费队列"
+    )
+    p_watch.add_argument(
+        "--with-usb", action="store_true", help="同时监听 USB 录音设备自动拷贝"
+    )
+    p_watch.add_argument(
+        "--no-summary", action="store_true", help="配合 --with-worker 跳过 LLM 提炼"
+    )
     p_watch.set_defaults(func=cmd_watch)
+
+    p_reg = sub.add_parser("register-voice", help="注册本人或熟人的 CAM++ 声纹")
+    p_reg.add_argument("audio", nargs="+", help="干声音频路径（建议 15-30 秒）")
+    p_reg.add_argument(
+        "--name",
+        default=None,
+        help="说话人姓名（不填注册为本人 [我]；填姓名如 老王 则存入多人声纹库）",
+    )
+    p_reg.add_argument("-o", "--output", type=Path, default=None, help="自定义 .npy 路径")
+    p_reg.add_argument("--no-preprocess", action="store_true", help="跳过 FFmpeg 预处理")
+    p_reg.set_defaults(func=cmd_register_voice)
+
+    p_usb = sub.add_parser("pull-usb", help="从 USB 录音设备拷贝新音频到 inbox")
+    p_usb.add_argument("--once", action="store_true", help="扫描一次后退出")
+    p_usb.set_defaults(func=cmd_pull_usb)
+
+    p_search = sub.add_parser("search", help="全文检索个人语音记忆")
+    p_search.add_argument("query", nargs="?", default="", help="搜索关键词（中英文均可）")
+    p_search.add_argument(
+        "--scene",
+        default=None,
+        choices=["monologue", "social", "meeting", "ambient"],
+        help="按场景过滤",
+    )
+    p_search.add_argument("--date", default=None, help="按日期过滤（YYYY-MM-DD）")
+    p_search.add_argument("--speaker", default=None, help="按说话人过滤（如 我 / 老王）")
+    p_search.add_argument("--limit", type=int, default=10, help="最多返回条数")
+    p_search.add_argument("--full", action="store_true", help="同时打印原始转写")
+    p_search.set_defaults(func=cmd_search)
+
+    p_daily = sub.add_parser("daily", help="生成某一天的《每日语音日记》")
+    p_daily.add_argument(
+        "--date", default=None, help="日期 YYYY-MM-DD（默认今天）"
+    )
+    p_daily.add_argument(
+        "--no-llm",
+        action="store_true",
+        help="不调用 LLM，直接按时间线 + 口头标记生成离线版每日日记",
+    )
+    p_daily.set_defaults(func=cmd_daily)
+
+    p_mcp = sub.add_parser(
+        "mcp", help="启动本地 stdio MCP Server（供本机其他 Agent 调用个人记忆）"
+    )
+    p_mcp.set_defaults(func=cmd_mcp)
 
     return parser
 

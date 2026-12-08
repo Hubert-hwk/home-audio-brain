@@ -30,7 +30,7 @@ services:
     #         - driver: nvidia
     #           count: 1
     #           capabilities: [gpu]
-    command: ["watch"]
+    command: ["watch", "--with-worker"]
     healthcheck:
       test: ["CMD", "python", "-m", "core.cli", "doctor"]
       interval: 60s

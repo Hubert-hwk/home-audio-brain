@@ -26,6 +26,11 @@ asr = [
     "torch>=2.2.0",
     "funasr>=1.1.0",
     "modelscope>=1.15.0",
+    "silero-vad>=5.1.0",
+    "kaldi-native-fbank>=1.20.0",
+]
+linux = [
+    "pyudev>=0.24.0; sys_platform == 'linux'",
 ]
 dev = [
     "pytest>=8.0.0",

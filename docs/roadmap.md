@@ -24,16 +24,16 @@
 
 ---
 
-## 阶段二：ASR 与声纹接入
+## 阶段二：ASR 与声纹接入（已完成软件实现）
 
 **目标**：把「预处理产物 → 带说话人标签的转写文本」跑通。
 
 **任务**
-- [ ] `asr_diarize.py`：Silero VAD → SenseVoice → CAM++ 声纹
-- [ ] `model_manager.py`：懒加载 + 闲置卸载（GPU 逻辑标记待部署验证）
-- [ ] 声纹注册脚本：`scripts/register_voiceprint.py`（录 15s 干声生成 .npy）
-- [ ] `usb_auto_pull.py`：udev（Linux）/ psutil（Windows）双实现
-- [ ] `worker` 子命令：串起 claim → 预处理 → ASR → 提炼 → mark_done
+- [x] `core/asr_diarize.py`：Silero VAD → SenseVoice → CAM++ 声纹三态判定
+- [x] `core/model_manager.py`：懒加载 + 闲置卸载
+- [x] 声纹注册脚本：`scripts/register_voiceprint.py` + `register-voice` 子命令
+- [x] `core/usb_auto_pull.py`：只拷不删 + MD5 去重 + 原子 `.part` 落盘
+- [x] `core/pipeline.py` + `worker` / `watch --with-worker` 子命令：串起 claim → 预处理 → ASR → 提炼 → mark_done
 
 **验收标准**
 - 1 小时中文录音能输出带 `[我]` / `[他人]` / `[UNKNOWN]` 标记的转写

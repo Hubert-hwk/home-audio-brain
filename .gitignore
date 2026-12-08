@@ -3,6 +3,8 @@ data/
 models/
 *.db
 *.db-journal
+*.db-wal
+*.db-shm
 *.npy
 *.wav
 *.flac
