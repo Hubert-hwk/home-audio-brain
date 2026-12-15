@@ -11,6 +11,7 @@
 - pull-usb       : 从 DJI Mic Mini 2S 等 USB 录音设备自动拷贝新音频
 - search         : 全文检索个人语音记忆（支持中文关键词 / 场景 / 日期 / 人物）
 - daily          : 汇总某一天的全部语音记录，生成《每日语音日记》
+- web            : 启动本地电子日记日历 Web 看板与 REST API
 - mcp            : 启动本地 stdio MCP Server，供本机其他 Agent 调用个人记忆
 """
 
@@ -578,6 +579,29 @@ def cmd_daily(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_web(args: argparse.Namespace) -> int:
+    """启动本地个人语音记忆 Web 看板与 REST API."""
+    import webbrowser
+
+    from core.web_server import create_web_server
+    from core.memory import MemoryStore
+
+    config = load_config()
+    store = MemoryStore(config.paths.memory_db)
+    server = create_web_server(store, config, host=args.host, port=args.port)
+    url = f"http://{args.host}:{args.port}"
+    print(f"Home Audio Brain Web 看板已启动：{url}（Ctrl+C 退出）")
+    if args.open:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nWeb 看板已停止")
+    finally:
+        server.server_close()
+    return _EXIT_OK
+
+
 def cmd_mcp(args: argparse.Namespace) -> int:
     """启动本地 stdio MCP Server，供本机其他 Agent 调用个人语音记忆."""
     from core.mcp_server import serve_stdio
@@ -710,6 +734,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="不调用 LLM，直接按时间线 + 口头标记生成离线版每日日记",
     )
     p_daily.set_defaults(func=cmd_daily)
+
+    p_web = sub.add_parser(
+        "web", help="启动本地电子日记日历 Web 看板与 REST API"
+    )
+    p_web.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    p_web.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
+    p_web.add_argument("--open", action="store_true", help="启动后自动打开浏览器")
+    p_web.set_defaults(func=cmd_web)
 
     p_mcp = sub.add_parser(
         "mcp", help="启动本地 stdio MCP Server（供本机其他 Agent 调用个人记忆）"

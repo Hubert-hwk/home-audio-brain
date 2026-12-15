@@ -93,7 +93,7 @@ Copy-Item .env.example .env
 python -m core.cli doctor
 ```
 
-> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 72 个纯 CPU 单元测试（`pytest -q`）。
+> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 74 个纯 CPU 单元测试（`pytest -q`）。
 
 ---
 
@@ -125,7 +125,10 @@ python -m core.cli daily                      # 使用 LLM 润色合成（含私
 python -m core.cli daily --no-llm             # 离线版：按时间线 + 口头标记生成
 python -m core.cli daily --date 2026-12-08    # 指定日期
 
-# 7. 其他辅助命令
+# 7. 启动本地电子日记日历 Web 看板与 REST API（浏览器查看日历卡片、当日记忆与全文搜索）
+python -m core.cli web --open                 # 默认 http://127.0.0.1:8765
+
+# 8. 其他辅助命令
 python -m core.cli scan                       # 手动扫描一次 inbox 入队
 python -m core.cli worker --once              # 消费完当前所有 PENDING 任务后退出
 python -m core.cli pull-usb --once                                               # 手动拉取一次（只拷不删）

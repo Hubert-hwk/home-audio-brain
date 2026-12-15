@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Home Audio Brain · 个人语音记忆日历</title>
+  <style>
+    :root {
+      --bg-light: #f6f7f9;
+      --bg-dark: #111318;
+      --surface-light: #ffffff;
+      --surface-dark: #191d26;
+      --surface-2-light: #f0f2f6;
+      --surface-2-dark: #222834;
+      --border-light: #e2e6ee;
+      --border-dark: #2c3344;
+      --text-light: #181c25;
+      --text-dark: #eef1f7;
+      --muted-light: #5c667a;
+      --muted-dark: #99a3b8;
+      --accent-light: #2563eb;
+      --accent-dark: #60a5fa;
+      --accent-soft-light: #e8f0fe;
+      --accent-soft-dark: #1e2d4d;
+      --tag-social-light: #fef3c7;
+      --tag-social-dark: #423315;
+      --tag-monologue-light: #ede9fe;
+      --tag-monologue-dark: #2f234b;
+      --tag-meeting-light: #dcfce7;
+      --tag-meeting-dark: #163725;
+      --tag-ambient-light: #e5e7eb;
+      --tag-ambient-dark: #2c313d;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-2: var(--surface-2-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --accent: var(--accent-light);
+      --accent-soft: var(--accent-soft-light);
+      --tag-social: var(--tag-social-light);
+      --tag-monologue: var(--tag-monologue-light);
+      --tag-meeting: var(--tag-meeting-light);
+      --tag-ambient: var(--tag-ambient-light);
+
+      color-scheme: light dark;
+      accent-color: var(--accent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-2: var(--surface-2-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --accent: var(--accent-dark);
+        --accent-soft: var(--accent-soft-dark);
+        --tag-social: var(--tag-social-dark);
+        --tag-monologue: var(--tag-monologue-dark);
+        --tag-meeting: var(--tag-meeting-dark);
+        --tag-ambient: var(--tag-ambient-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+        --tag-social: light-dark(var(--tag-social-light), var(--tag-social-dark));
+        --tag-monologue: light-dark(var(--tag-monologue-light), var(--tag-monologue-dark));
+        --tag-meeting: light-dark(var(--tag-meeting-light), var(--tag-meeting-dark));
+        --tag-ambient: light-dark(var(--tag-ambient-light), var(--tag-ambient-dark));
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .brand span {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .search-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      flex: 1;
+      max-width: 680px;
+    }
+    .search-bar input,
+    .search-bar select,
+    .search-bar button {
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0 12px;
+      font-size: 0.88rem;
+    }
+    .search-bar input { flex: 1; min-width: 180px; }
+    .search-bar button {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .search-bar button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .stats-strip {
+      max-width: 1360px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .stat-pill strong { color: var(--text); }
+
+    main {
+      max-width: 1360px;
+      margin: 16px auto 40px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: minmax(340px, 1.15fr) minmax(360px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .cal-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+    .cal-nav {
+      display: flex;
+      gap: 6px;
+    }
+    .cal-nav button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+
+    .weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+    .weekdays div {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding-bottom: 6px;
+    }
+
+    .day-cell {
+      min-height: 92px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .day-cell.empty {
+      border-color: transparent;
+      background: transparent;
+      cursor: default;
+    }
+    .day-cell.has-data {
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+    .day-cell.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .day-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .day-badge {
+      font-size: 0.7rem;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 1px 6px;
+      font-weight: 600;
+    }
+    .day-preview {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .day-speakers {
+      font-size: 0.68rem;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .detail-header h2 { margin: 0; font-size: 1.1rem; }
+    .detail-meta { font-size: 0.82rem; color: var(--muted); }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .chip {
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .chip.scene-social { background: var(--tag-social); border-color: transparent; }
+    .chip.scene-monologue { background: var(--tag-monologue); border-color: transparent; }
+    .chip.scene-meeting { background: var(--tag-meeting); border-color: transparent; }
+    .chip.scene-ambient { background: var(--tag-ambient); border-color: transparent; }
+
+    .journal-box {
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+    }
+    .journal-box h3 {
+      margin: 0 0 8px;
+      font-size: 0.94rem;
+    }
+
+    .episode-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      background: var(--surface);
+    }
+    .episode-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .episode-title { font-weight: 600; font-size: 0.92rem; }
+    .episode-summary {
+      font-size: 0.86rem;
+      white-space: pre-wrap;
+      margin: 6px 0;
+    }
+    details {
+      margin-top: 8px;
+      border-top: 1px dashed var(--border);
+      padding-top: 8px;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: var(--accent);
+      user-select: none;
+    }
+    .transcript-pre {
+      margin: 8px 0 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+      max-height: 280px;
+      overflow: auto;
+    }
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 28px 12px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Home Audio Brain</h1>
+      <span>个人语音记忆日历看板</span>
+    </div>
+    <form class="search-bar" id="searchForm">
+      <input type="search" id="searchInput" placeholder="搜索记忆关键词（如：实验室、离职、APP、曹昕宇）…" />
+      <select id="sceneSelect" aria-label="场景筛选">
+        <option value="">全部场景</option>
+        <option value="monologue">独白闪念</option>
+        <option value="social">生活交流</option>
+        <option value="meeting">深度讨论</option>
+        <option value="ambient">零碎留档</option>
+      </select>
+      <select id="speakerSelect" aria-label="说话人筛选">
+        <option value="">全部说话人</option>
+      </select>
+      <button type="submit">搜索</button>
+      <button type="button" id="clearSearchBtn" class="secondary">重置</button>
+    </form>
+  </header>
+
+  <section class="stats-strip" id="statsStrip"></section>
+
+  <main>
+    <section class="panel" aria-label="月度记忆日历">
+      <div class="cal-header">
+        <h2 id="monthTitle">加载中…</h2>
+        <div class="cal-nav">
+          <button type="button" id="prevMonthBtn">◀ 上月</button>
+          <button type="button" id="latestBtn">最近记录</button>
+          <button type="button" id="nextMonthBtn">下月 ▶</button>
+        </div>
+      </div>
+      <div class="weekdays">
+        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </section>
+
+    <section class="panel" aria-label="当日记忆详情">
+      <div id="detailRoot" class="empty-state">请选择左侧日历中有记忆的日期，或使用顶部搜索框。</div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      currentMonth: new Date().toISOString().slice(0, 7),
+      selectedDate: null,
+      latestDate: null,
+      calendarData: null,
+    };
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function fmtDuration(sec) {
+      const s = Math.round(Number(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}小时${m}分`;
+      if (m > 0) return `${m}分${r}秒`;
+      return `${r}秒`;
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    async function loadStats() {
+      const stats = await fetchJson('/api/stats');
+      state.latestDate = stats.latest_date;
+
+      const strip = document.getElementById('statsStrip');
+      strip.replaceChildren();
+      const pills = [
+        ['累计记忆', `${stats.total_memories} 条`],
+        ['有效时长', fmtDuration(stats.total_duration_sec)],
+        ['已注册声纹', stats.registered_voiceprints.length ? stats.registered_voiceprints.join('、') : '未注册'],
+      ];
+      for (const [k, v] of pills) {
+        const p = el('div', 'stat-pill');
+        p.append(document.createTextNode(`${k}：`), el('strong', '', v));
+        strip.appendChild(p);
+      }
+
+      const spkSel = document.getElementById('speakerSelect');
+      const existing = new Set(['']);
+      for (const spk of stats.known_speakers || []) {
+        if (existing.has(spk)) continue;
+        existing.add(spk);
+        const opt = el('option', '', spk);
+        opt.value = spk;
+        spkSel.appendChild(opt);
+      }
+
+      if (stats.latest_date) {
+        state.currentMonth = stats.latest_date.slice(0, 7);
+        state.selectedDate = stats.latest_date;
+      }
+    }
+
+    function shiftMonth(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    async function loadCalendar(ym) {
+      state.currentMonth = ym;
+      const [y, m] = ym.split('-').map(Number);
+      document.getElementById('monthTitle').textContent = `${y} 年 ${m} 月`;
+      const data = await fetchJson(`/api/calendar?month=${encodeURIComponent(ym)}`);
+      state.calendarData = data;
+      renderCalendar(y, m, data.days || {});
+    }
+
+    function renderCalendar(year, month, daysMap) {
+      const grid = document.getElementById('calGrid');
+      grid.replaceChildren();
+
+      const firstDay = new Date(year, month - 1, 1);
+      const offset = (firstDay.getDay() + 6) % 7; // Monday = 0
+      const totalDays = new Date(year, month, 0).getDate();
+
+      for (let i = 0; i < offset; i++) {
+        grid.appendChild(el('div', 'day-cell empty'));
+      }
+
+      for (let d = 1; d <= totalDays; d++) {
+        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const info = daysMap[dateStr];
+        const classes = ['day-cell'];
+        if (info) classes.push('has-data');
+        if (state.selectedDate === dateStr) classes.push('selected');
+
+        const btn = el('button', classes.join(' '));
+        btn.type = 'button';
+
+        const top = el('div', 'day-top');
+        top.appendChild(el('span', '', String(d)));
+        if (info) {
+          top.appendChild(el('span', 'day-badge', `${info.count}条`));
+        }
+        btn.appendChild(top);
+
+        if (info) {
+          if (info.speakers && info.speakers.length) {
+            btn.appendChild(el('div', 'day-speakers', info.speakers.join(' · ')));
+          }
+          btn.appendChild(el('div', 'day-preview', info.preview || ''));
+        }
+
+        btn.addEventListener('click', () => selectDay(dateStr));
+        grid.appendChild(btn);
+      }
+    }
+
+    async function selectDay(dateStr) {
+      state.selectedDate = dateStr;
+      if (state.calendarData) {
+        const [y, m] = state.currentMonth.split('-').map(Number);
+        renderCalendar(y, m, state.calendarData.days || {});
+      }
+      const root = document.getElementById('detailRoot');
+      root.className = '';
+      root.replaceChildren(el('div', 'empty-state', `正在加载 ${dateStr} 的记忆…`));
+
+      const day = await fetchJson(`/api/day/${encodeURIComponent(dateStr)}`);
+      renderDayDetail(day);
+    }
+
+    function renderEpisodeCard(item, clickableDate = false) {
+      const card = el('article', 'episode-card');
+      const head = el('div', 'episode-head');
+      const titleText = clickableDate
+        ? `[${item.date} ${item.time}] ${item.source_name}`
+        : `${item.time} · ${item.source_name}`;
+      const title = el('span', 'episode-title', titleText);
+      if (clickableDate) {
+        title.style.cursor = 'pointer';
+        title.style.color = 'var(--accent)';
+        title.addEventListener('click', async () => {
+          const ym = item.date.slice(0, 7);
+          if (ym !== state.currentMonth) await loadCalendar(ym);
+          await selectDay(item.date);
+        });
+      }
+      head.appendChild(title);
+      head.appendChild(el('span', `chip scene-${item.scene}`, `${item.scene_label} · ${fmtDuration(item.duration_sec)}`));
+      card.appendChild(head);
+
+      if (item.speakers && item.speakers.length) {
+        const chips = el('div', 'chips');
+        for (const spk of item.speakers) {
+          chips.appendChild(el('span', 'chip', spk));
+        }
+        card.appendChild(chips);
+      }
+
+      if (item.summary) {
+        card.appendChild(el('div', 'episode-summary', item.summary));
+      }
+
+      if (item.transcript) {
+        const det = el('details');
+        det.appendChild(el('summary', '', '展开完整对话转写原文'));
+        det.appendChild(el('pre', 'transcript-pre', item.transcript));
+        card.appendChild(det);
+      }
+      return card;
+    }
+
+    function renderDayDetail(day) {
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren();
+
+      const header = el('div', 'detail-header');
+      header.appendChild(el('h2', '', `${day.date} 语音记忆`));
+      header.appendChild(el('div', 'detail-meta', `共 ${day.count} 条记录 · 有效时长 ${fmtDuration(day.total_duration_sec)}`));
+      root.appendChild(header);
+
+      if (!day.count && !day.daily_journal) {
+        root.appendChild(el('div', 'empty-state', `${day.date} 暂无语音记忆记录。`));
+        return;
+      }
+
+      if (day.speakers && day.speakers.length) {
+        const chips = el('div', 'chips');
+        for (const spk of day.speakers) {
+          chips.appendChild(el('span', 'chip', `👤 ${spk}`));
+        }
+        root.appendChild(chips);
+      }
+
+      if (day.daily_journal) {
+        const box = el('section', 'journal-box');
+        box.appendChild(el('h3', '', '📖 每日语音日记'));
+        box.appendChild(el('div', '', day.daily_journal));
+        root.appendChild(box);
+      }
+
+      for (const item of day.memories || []) {
+        root.appendChild(renderEpisodeCard(item, false));
+      }
+    }
+
+    async function runSearch(e) {
+      e.preventDefault();
+      const q = document.getElementById('searchInput').value.trim();
+      const scene = document.getElementById('sceneSelect').value;
+      const speaker = document.getElementById('speakerSelect').value;
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (scene) params.set('scene', scene);
+      if (speaker) params.set('speaker', speaker);
+
+      const res = await fetchJson(`/api/search?${params.toString()}`);
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren();
+
+      const header = el('div', 'detail-header');
+      header.appendChild(el('h2', '', `搜索结果（${res.count} 条）`));
+      header.appendChild(el('div', 'detail-meta', q ? `关键词：“${q}”` : '按条件筛选'));
+      root.appendChild(header);
+
+      if (!res.results.length) {
+        root.appendChild(el('div', 'empty-state', '未找到匹配的语音记忆。'));
+        return;
+      }
+      for (const item of res.results) {
+        root.appendChild(renderEpisodeCard(item, true));
+      }
+    }
+
+    document.getElementById('searchForm').addEventListener('submit', runSearch);
+    document.getElementById('clearSearchBtn').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('sceneSelect').value = '';
+      document.getElementById('speakerSelect').value = '';
+      if (state.selectedDate) selectDay(state.selectedDate);
+    });
+    document.getElementById('prevMonthBtn').addEventListener('click', () => loadCalendar(shiftMonth(state.currentMonth, -1)));
+    document.getElementById('nextMonthBtn').addEventListener('click', () => loadCalendar(shiftMonth(state.currentMonth, 1)));
+    document.getElementById('latestBtn').addEventListener('click', async () => {
+      if (!state.latestDate) return;
+      await loadCalendar(state.latestDate.slice(0, 7));
+      await selectDay(state.latestDate);
+    });
+
+    (async function init() {
+      await loadStats();
+      await loadCalendar(state.currentMonth);
+      if (state.selectedDate) {
+        await selectDay(state.selectedDate);
+      }
+    })();
+  </script>
+</body>
+</html>
