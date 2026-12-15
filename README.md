@@ -93,7 +93,7 @@ Copy-Item .env.example .env
 python -m core.cli doctor
 ```
 
-> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 74 个纯 CPU 单元测试（`pytest -q`）。
+> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 77 个纯 CPU 单元测试（`pytest -q`）。
 
 ---
 
@@ -138,9 +138,24 @@ python -m core.cli status                     # 查看任务状态统计
 
 ---
 
-## 接入本机所有 AI Agent（本地 MCP Server）
+## 接入本机所有 AI Agent（三栖协议：MCP + CLI `--json` + `SKILL.md`）
 
-内置零外部依赖的标准 stdio MCP Server，暴露 4 个只读工具：
+无论你使用 **Claude Code、Codex CLI、Cursor、Antigravity** 还是极简 Bash 风格的 **Pi (`pi-coding-agent`)**，都无需被任何单一生态锁死：
+
+```bash
+# 一键生成任意 Agent 的本机配置（自动填入当前 Python 与项目路径）
+python -m core.cli setup-agent all
+python -m core.cli setup-agent claude-code
+python -m core.cli setup-agent codex
+python -m core.cli setup-agent pi --install-skill   # 安装通用 SKILL.md 到 ~/.agents/skills/home-audio-brain/
+
+# Pi / 极简 Shell Agent 直接零插件调用机器可读 JSON：
+python -m core.cli search "实验室" --json
+python -m core.cli day 2026-12-11 --json
+python -m core.cli status --json
+```
+
+同时内置零外部依赖的标准 stdio MCP Server，暴露 4 个只读工具：
 - `search_voice_memory`（按关键词、场景、日期、说话人全文检索）
 - `get_day_memories`（拉取某一天的完整语音时间线与原文）
 - `list_recent_memories`（浏览最近记录）

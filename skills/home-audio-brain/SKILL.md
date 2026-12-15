@@ -1,0 +1,47 @@
+---
+name: home-audio-brain
+description: Query and recall the user's personal voice memory archive, daily voice journals, conversation timelines, and speaker history. Use whenever the user asks about past conversations, what they did on a specific day, verbal ideas/bookmarks, or commitments made to people. Works across Pi, Claude Code, Codex, Cursor, and Antigravity via CLI JSON, MCP, or local REST API.
+---
+
+# Home Audio Brain — Personal Voice Memory Skill
+
+Use this skill to retrieve the user's personal spoken memories, daily journals, and conversation transcripts stored locally by **Home Audio Brain**.
+
+## Access Channels (Pick the Simplest Available)
+
+### Option 1: CLI with `--json` (Recommended for Pi / Bash-first Agents — Zero Plugins, Lowest Token Cost)
+
+Run from the `home-audio-brain` directory (or using its virtualenv Python):
+
+```bash
+# 1. Search memories by keyword, speaker, scene, or date
+python -m core.cli search "关键词" --json
+python -m core.cli search "实验室" --speaker 我本人 --full --json
+
+# 2. Fetch a specific day's full timeline and daily journal
+python -m core.cli day 2026-12-11 --json
+
+# 3. Check overall archive stats and registered speakers
+python -m core.cli status --json
+```
+
+### Option 2: MCP Tools (Recommended for Claude Code, Codex, Cursor, Antigravity)
+
+If the `home-audio-brain` MCP server is connected, call these read-only tools directly:
+- `search_voice_memory(query, scene?, date?, speaker?, limit?, include_transcript?)`
+- `get_day_memories(date?)`
+- `list_recent_memories(limit?, scene?)`
+- `get_memory_stats()`
+
+### Option 3: Local HTTP REST API (When `python -m core.cli web` is Running)
+
+- `GET http://127.0.0.1:8765/api/stats`
+- `GET http://127.0.0.1:8765/api/calendar?month=YYYY-MM`
+- `GET http://127.0.0.1:8765/api/day/YYYY-MM-DD`
+- `GET http://127.0.0.1:8765/api/search?q=<keyword>&speaker=<name>&scene=<scene>`
+
+## Guidelines
+
+1. Prefer `--json` or MCP tool outputs over reading raw SQLite files directly.
+2. When summarizing past conversations, always cite the **date**, **approximate time**, and **speaker** so the user can trace back to the exact moment.
+3. Never exfiltrate private voice transcripts to external services unless the user explicitly asks.

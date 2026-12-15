@@ -9,9 +9,11 @@
 - worker         : 从状态机领取任务并执行端到端处理（预处理 + ASR/声纹 + 场景分流 + LLM）
 - register-voice : 注册本人或家人/朋友/同事的 CAM++ 声纹（--name）
 - pull-usb       : 从 DJI Mic Mini 2S 等 USB 录音设备自动拷贝新音频
-- search         : 全文检索个人语音记忆（支持中文关键词 / 场景 / 日期 / 人物）
+- search         : 全文检索个人语音记忆（支持中文关键词 / 场景 / 日期 / 人物 / --json）
+- day            : 获取某一天的完整语音记忆时间线与日记（支持 --json）
 - daily          : 汇总某一天的全部语音记录，生成《每日语音日记》
 - web            : 启动本地电子日记日历 Web 看板与 REST API
+- setup-agent    : 生成多 Agent（Claude Code/Codex/Cursor/Antigravity/Pi）接入配置与安装 Skill
 - mcp            : 启动本地 stdio MCP Server，供本机其他 Agent 调用个人记忆
 """
 
@@ -197,15 +199,43 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    """查看任务状态."""
+    """查看任务状态与记忆库统计."""
+    import json
+
+    from core.asr_diarize import load_voiceprint_gallery
+    from core.memory import MemoryStore
+
     config = load_config()
     store = TaskStore(config.paths.db)
     counts = store.count_by_state()
+    records = store.list_recent(limit=args.limit)
+
+    if getattr(args, "json_output", False):
+        mem_store = MemoryStore(config.paths.memory_db)
+        gallery = load_voiceprint_gallery(config.asr.voiceprint_path)
+        payload = {
+            "tasks": {state.value: count for state, count in counts.items()},
+            "recent_tasks": [
+                {
+                    "id": r.id,
+                    "state": r.state.value,
+                    "attempts": r.attempts,
+                    "source": r.source_path.name,
+                    "summary_path": str(r.summary_path) if r.summary_path else None,
+                    "last_error": r.last_error,
+                }
+                for r in records
+            ],
+            "memory": mem_store.stats(),
+            "registered_voiceprints": sorted(gallery.keys()),
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return _EXIT_OK
+
     print("任务统计：")
     for state, count in counts.items():
         print(f"  {state.value:<12} {count}")
     print("\n最近任务：")
-    records = store.list_recent(limit=args.limit)
     if not records:
         print("  （无）")
     for record in records:
@@ -512,6 +542,8 @@ def cmd_pull_usb(args: argparse.Namespace) -> int:
 
 def cmd_search(args: argparse.Namespace) -> int:
     """检索个人语音记忆库."""
+    import json
+
     from core.memory import MemoryStore
 
     config = load_config()
@@ -523,6 +555,15 @@ def cmd_search(args: argparse.Namespace) -> int:
         speaker=args.speaker,
         limit=args.limit,
     )
+    if getattr(args, "json_output", False):
+        payload = {
+            "query": args.query,
+            "count": len(items),
+            "results": [item.to_dict(include_transcript=args.full) for item in items],
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return _EXIT_OK
+
     if not items:
         print("未找到匹配的语音记忆")
         return _EXIT_OK
@@ -552,6 +593,50 @@ def cmd_search(args: argparse.Namespace) -> int:
             for line in item.transcript.splitlines():
                 print(f"    {line}")
         print()
+    return _EXIT_OK
+
+
+def cmd_day(args: argparse.Namespace) -> int:
+    """拉取某一天的完整语音时间线与每日日记（支持 --json 供 Pi / CLI Agent 调用）."""
+    import json
+
+    from core.memory import MemoryStore
+    from core.web_server import MemoryWebApp
+
+    config = load_config()
+    date_str = args.date or datetime.now().strftime("%Y-%m-%d")
+    store = MemoryStore(config.paths.memory_db)
+    app = MemoryWebApp(store, config)
+    try:
+        day = app.get_day(date_str)
+    except ValueError as exc:
+        print(f"参数错误：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    if getattr(args, "json_output", False):
+        print(json.dumps(day, ensure_ascii=False, indent=2))
+        return _EXIT_OK
+
+    print(f"# {day['date']}（共 {day['count']} 段，有效时长 {day['total_duration_sec']:.0f}s）")
+    if day["speakers"]:
+        print(f"人物：{', '.join(day['speakers'])}")
+    if day["daily_journal"]:
+        print("\n" + day["daily_journal"])
+    for item in day["memories"]:
+        print(f"\n- [{item['time']}] [{item['scene_label']}] {item['source_name']}")
+        if item["summary"]:
+            print(f"  {item['summary']}")
+    return _EXIT_OK
+
+
+def cmd_setup_agent(args: argparse.Namespace) -> int:
+    """生成多 Agent 接入配置，并可选安装通用 SKILL.md."""
+    from core.agent_setup import install_agent_skill, render_agent_snippet
+
+    print(render_agent_snippet(args.agent))
+    if args.install_skill:
+        dest = install_agent_skill(target_dir=args.skill_dir)
+        print(f"\n[OK] 已安装通用 Agent Skill：{dest}")
     return _EXIT_OK
 
 
@@ -630,6 +715,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_status = sub.add_parser("status", help="查看任务状态")
     p_status.add_argument("--limit", type=int, default=15, help="最近任务条数")
+    p_status.add_argument("--json", dest="json_output", action="store_true", help="输出机器可读 JSON")
     p_status.set_defaults(func=cmd_status)
 
     p_process = sub.add_parser("process", help="处理单个音频文件")
@@ -722,7 +808,37 @@ def build_parser() -> argparse.ArgumentParser:
     p_search.add_argument("--speaker", default=None, help="按说话人过滤（如 我 / 老王）")
     p_search.add_argument("--limit", type=int, default=10, help="最多返回条数")
     p_search.add_argument("--full", action="store_true", help="同时打印原始转写")
+    p_search.add_argument("--json", dest="json_output", action="store_true", help="输出机器可读 JSON（适配 Pi / CLI Agent）")
     p_search.set_defaults(func=cmd_search)
+
+    p_day = sub.add_parser("day", help="拉取某一天的完整语音记忆时间线与日记")
+    p_day.add_argument("date", nargs="?", default=None, help="日期 YYYY-MM-DD（默认今天）")
+    p_day.add_argument("--json", dest="json_output", action="store_true", help="输出机器可读 JSON")
+    p_day.set_defaults(func=cmd_day)
+
+    p_setup = sub.add_parser(
+        "setup-agent",
+        help="生成 Claude Code / Codex / Cursor / Antigravity / Pi 接入配置并可选安装 Skill",
+    )
+    p_setup.add_argument(
+        "agent",
+        nargs="?",
+        default="all",
+        choices=["claude-code", "codex", "cursor", "antigravity", "pi", "all"],
+        help="目标 Agent（默认 all）",
+    )
+    p_setup.add_argument(
+        "--install-skill",
+        action="store_true",
+        help="自动将带本机路径的 SKILL.md 安装到 ~/.agents/skills/home-audio-brain/",
+    )
+    p_setup.add_argument(
+        "--skill-dir",
+        type=Path,
+        default=None,
+        help="自定义 Skill 安装目录（默认 ~/.agents/skills/home-audio-brain）",
+    )
+    p_setup.set_defaults(func=cmd_setup_agent)
 
     p_daily = sub.add_parser("daily", help="生成某一天的《每日语音日记》")
     p_daily.add_argument(
