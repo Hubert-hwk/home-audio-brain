@@ -130,10 +130,9 @@ def is_matching_volume(volume: UsbVolume, labels: list[str]) -> bool:
             continue
         if any(needle in h for h in haystacks):
             return True
-    # 即使卷标为空（DJI 部分固件为无卷标 FAT32），若存在 DJI_Audio 目录也视为匹配
-    if any(
-        volume.mount_point.glob("DJI*")
-    ):
+    # 即使卷标为空（DJI / Mic Mini 2S 部分固件为无卷标 FAT32），
+    # 若存在 DJI* 或 TX_MIC* 录音目录也视为匹配
+    if any(volume.mount_point.glob("DJI*")) or any(volume.mount_point.glob("TX_MIC*")):
         return True
     return False
 
@@ -171,12 +170,17 @@ def pull_from_volume(
     *,
     inbox: Path,
     store: TaskStore | None = None,
+    raw_archive_dir: Path | None = None,
+    delete_source: bool = False,
 ) -> PullResult:
-    """把指定卷中的新音频原子拷贝到 inbox（只拷不删，MD5 去重）."""
+    """把指定卷中的新音频原子拷贝到 inbox（MD5 去重，可选冷归档 + 校验后安全清理源文件）."""
     inbox.mkdir(parents=True, exist_ok=True)
+    if raw_archive_dir is not None:
+        raw_archive_dir.mkdir(parents=True, exist_ok=True)
     copied: list[Path] = []
     skipped = 0
     failed = 0
+    touched_dirs: set[Path] = set()
 
     for src in find_audio_files(volume.mount_point):
         try:
@@ -186,27 +190,69 @@ def pull_from_volume(
             failed += 1
             continue
 
-        # 1. 状态机已记录同 MD5 → 幂等跳过
-        if store is not None and store.get_by_md5(src_md5) is not None:
-            skipped += 1
-            continue
+        # 0. 可选：先同步一份无损原件到机械硬盘冷归档目录并做 MD5 校验
+        archive_verified = True
+        if raw_archive_dir is not None:
+            rel_parent = src.parent.relative_to(volume.mount_point)
+            arch_dir = raw_archive_dir / rel_parent if str(rel_parent) != "." else raw_archive_dir
+            arch_dir.mkdir(parents=True, exist_ok=True)
+            arch_target = arch_dir / src.name
+            try:
+                if not (arch_target.exists() and compute_md5(arch_target) == src_md5):
+                    arch_part = arch_dir / f".{src.name}.{src_md5[:8]}.part"
+                    shutil.copy2(src, arch_part)
+                    arch_part.replace(arch_target)
+                archive_verified = compute_md5(arch_target) == src_md5
+            except OSError as exc:
+                logger.warning("冷归档失败 %s：%s", src, exc)
+                archive_verified = False
+                failed += 1
+                continue
 
+        # 1. 状态机已记录同 MD5 → 幂等跳过拷贝到 inbox
+        already_in_store = store is not None and store.get_by_md5(src_md5) is not None
         target = _safe_target_path(inbox, src, src_md5)
-        if target.exists():
-            # 同路径且 MD5 一致，说明已在 inbox 中
+        already_in_inbox = target.exists()
+
+        if already_in_store or already_in_inbox:
             skipped += 1
+            if delete_source and archive_verified:
+                # 仅在已入库/已归档且校验一致时才清理重复源件
+                try:
+                    src.unlink()
+                    touched_dirs.add(src.parent)
+                except OSError as exc:
+                    logger.warning("清理重复源文件失败 %s：%s", src, exc)
             continue
 
         part_path = inbox / f".{target.name}.{src_md5[:8]}.part"
         try:
             shutil.copy2(src, part_path)
             part_path.replace(target)
+            inbox_verified = compute_md5(target) == src_md5
+            if not inbox_verified:
+                logger.warning("MD5 校验不一致，保留源文件：%s", src.name)
+                failed += 1
+                continue
             copied.append(target)
             logger.info("已从 USB 拷贝：%s -> %s", src.name, target.name)
+            if delete_source and archive_verified and inbox_verified:
+                src.unlink()
+                touched_dirs.add(src.parent)
+                logger.info("校验通过，已清理 USB 源文件：%s", src.name)
         except OSError as exc:
             logger.warning("拷贝失败 %s：%s", src, exc)
             part_path.unlink(missing_ok=True)
             failed += 1
+
+    if delete_source:
+        for d in sorted(touched_dirs, key=lambda p: len(p.parts), reverse=True):
+            if d != volume.mount_point and d.exists():
+                try:
+                    if not any(d.iterdir()):
+                        d.rmdir()
+                except OSError:
+                    pass
 
     return PullResult(volume=volume, copied=copied, skipped=skipped, failed=failed)
 
@@ -233,7 +279,11 @@ class UsbPuller:
             if not is_matching_volume(volume, self._usb.volume_labels):
                 continue
             res = pull_from_volume(
-                volume, inbox=self._config.paths.inbox, store=self._store
+                volume,
+                inbox=self._config.paths.inbox,
+                store=self._store,
+                raw_archive_dir=self._usb.raw_archive_dir,
+                delete_source=self._usb.delete_after_verify,
             )
             results.append(res)
             if res.copied and self._usb.notify_on_complete:

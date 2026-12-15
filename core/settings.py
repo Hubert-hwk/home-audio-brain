@@ -177,6 +177,7 @@ class AsrConfig:
     voiceprint_threshold: float
     voiceprint_unknown_floor: float
     model_idle_unload_sec: int
+    ignored_speakers: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +212,8 @@ class UsbConfig:
     volume_labels: list[str] = field(default_factory=list)
     poll_interval_sec: int = 3
     notify_on_complete: bool = True
+    raw_archive_dir: Path | None = None
+    delete_after_verify: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,6 +292,7 @@ def load_config(env_file: Path | str | None = None) -> Config:
             voiceprint_threshold=threshold,
             voiceprint_unknown_floor=unknown_floor,
             model_idle_unload_sec=_get_int("MODEL_IDLE_UNLOAD_SEC", 300),
+            ignored_speakers=_get_list("IGNORED_SPEAKERS"),
         ),
         llm=LlmConfig(
             provider=_get_choice("LLM_PROVIDER", "cloud", VALID_LLM_PROVIDERS),
@@ -311,6 +315,12 @@ def load_config(env_file: Path | str | None = None) -> Config:
             volume_labels=_get_list("USB_VOLUME_LABELS"),
             poll_interval_sec=_get_int("USB_POLL_INTERVAL_SEC", 3),
             notify_on_complete=_get_bool("USB_NOTIFY_ON_COMPLETE", True),
+            raw_archive_dir=(
+                _resolve_path(_get_str("USB_RAW_ARCHIVE_DIR"))
+                if _get_str("USB_RAW_ARCHIVE_DIR")
+                else None
+            ),
+            delete_after_verify=_get_bool("USB_DELETE_AFTER_VERIFY", False),
         ),
         daily_summary_time=daily_time,
         encrypt_sensitive=_get_bool("ENCRYPT_SENSITIVE", False),

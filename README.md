@@ -93,7 +93,7 @@ Copy-Item .env.example .env
 python -m core.cli doctor
 ```
 
-> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 68 个纯 CPU 单元测试（`pytest -q`）。
+> 仅做开发/跑单元测试（不装 torch）：`pip install -e ".[dev]"` 即可运行全部 72 个纯 CPU 单元测试（`pytest -q`）。
 
 ---
 
@@ -103,9 +103,10 @@ python -m core.cli doctor
 # 1. 环境、声纹库与记忆库自检
 python -m core.cli doctor
 
-# 2. 注册本人与常用联系人声纹（各录 15-30 秒安静干声即可）
+# 2. 注册或增量校准本人与常用联系人声纹（各录 15-30 秒安静干声即可）
 python -m core.cli register-voice ./my_voice_20s.wav
 python -m core.cli register-voice ./friend_wang.m4a --name 老王
+python -m core.cli register-voice ./new_clip.wav --name 老王 --merge  # 增量加权融合，越用越准
 
 # 3. 处理单个音频文件
 python -m core.cli process ./walk.wav --no-summary           # 免 API Key：测预处理 + 转写 + 声纹 + 入库
@@ -127,7 +128,8 @@ python -m core.cli daily --date 2026-12-08    # 指定日期
 # 7. 其他辅助命令
 python -m core.cli scan                       # 手动扫描一次 inbox 入队
 python -m core.cli worker --once              # 消费完当前所有 PENDING 任务后退出
-python -m core.cli pull-usb --once            # 手动从挂载的 DJI 设备拉取一次
+python -m core.cli pull-usb --once                                               # 手动拉取一次（只拷不删）
+python -m core.cli pull-usb --once --raw-archive D:\VoiceArchive\raw --delete-source  # 无损冷归档 + MD5校验后释放录音笔空间
 python -m core.cli status                     # 查看任务状态统计
 ```
 

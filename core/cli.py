@@ -441,6 +441,7 @@ def cmd_register_voice(args: argparse.Namespace) -> int:
                     speaker_name=args.name,
                     manager=manager,
                     preprocess_fn=None if args.no_preprocess else _prep,
+                    merge_existing=args.merge,
                 )
     except (
         FileNotFoundError,
@@ -462,9 +463,24 @@ def cmd_register_voice(args: argparse.Namespace) -> int:
 
 def cmd_pull_usb(args: argparse.Namespace) -> int:
     """从挂载的 USB 录音设备自动拷贝新音频到 inbox."""
+    from dataclasses import replace
+
     from core.usb_auto_pull import UsbPuller
 
     config = load_config()
+    if args.raw_archive is not None or args.delete_source:
+        usb_cfg = replace(
+            config.usb,
+            raw_archive_dir=(
+                args.raw_archive.expanduser().resolve()
+                if args.raw_archive is not None
+                else config.usb.raw_archive_dir
+            ),
+            delete_after_verify=(
+                True if args.delete_source else config.usb.delete_after_verify
+            ),
+        )
+        config = replace(config, usb=usb_cfg)
     store = TaskStore(config.paths.db)
     puller = UsbPuller(config, store)
 
@@ -648,10 +664,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_reg.add_argument("-o", "--output", type=Path, default=None, help="自定义 .npy 路径")
     p_reg.add_argument("--no-preprocess", action="store_true", help="跳过 FFmpeg 预处理")
+    p_reg.add_argument(
+        "--merge",
+        action="store_true",
+        help="增量校准：若已有声纹则按样本数加权融合，而非覆盖",
+    )
     p_reg.set_defaults(func=cmd_register_voice)
 
     p_usb = sub.add_parser("pull-usb", help="从 USB 录音设备拷贝新音频到 inbox")
     p_usb.add_argument("--once", action="store_true", help="扫描一次后退出")
+    p_usb.add_argument(
+        "--raw-archive",
+        type=Path,
+        default=None,
+        help="同步保存无损原始 WAV 的冷归档目录（如 D:\\VoiceArchive\\raw）",
+    )
+    p_usb.add_argument(
+        "--delete-source",
+        action="store_true",
+        help="仅在 100%% MD5 校验通过后安全删除 USB 源文件（释放录音笔空间）",
+    )
     p_usb.set_defaults(func=cmd_pull_usb)
 
     p_search = sub.add_parser("search", help="全文检索个人语音记忆")

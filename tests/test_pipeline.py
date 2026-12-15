@@ -193,3 +193,11 @@ def test_worker_drain_handles_success_and_failure(tmp_path: Path) -> None:
     assert by_name["good.wav"].summary_path == out_md
     assert by_name["bad.wav"].state is TaskState.FAILED
     assert "模拟转写失败" in (by_name["bad.wav"].last_error or "")
+
+
+def test_extract_recorded_date_from_filename() -> None:
+    from core.pipeline import extract_recorded_date
+
+    assert extract_recorded_date(Path("TX02_MIC006_20261211_120424_orig.wav")) == "2026-12-11"
+    assert extract_recorded_date(Path("DJI_01_20261208.wav")) == "2026-12-08"
+    assert extract_recorded_date(Path("2026-12-05_meeting.wav")) == "2026-12-05"

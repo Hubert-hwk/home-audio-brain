@@ -249,3 +249,57 @@ def test_multi_speaker_voiceprint_gallery(tmp_path: Path) -> None:
     assert spk1 is SpeakerLabel.OWNER
     assert spk2 == "老王"
     assert spk3 is SpeakerLabel.OTHER
+
+
+def test_incremental_voiceprint_merge_and_ignored_speakers(tmp_path: Path) -> None:
+    from core.asr_diarize import DiarizeResult
+
+    vad_cfg, asr_cfg = _configs(tmp_path)
+    wav1 = tmp_path / "s1.wav"
+    wav2 = tmp_path / "s2.wav"
+    write_wav(wav1, np.ones(16_000 * 2, dtype=np.float32) * 0.1, sample_rate=16_000)
+    write_wav(wav2, np.ones(16_000 * 2, dtype=np.float32) * 0.1, sample_rate=16_000)
+
+    # 首次注册 [1, 0, 0]
+    m1 = ModelManager(
+        asr_cfg,
+        vad_factory=lambda _d: (lambda _a, _sr: [SpeechSegment(0.2, 1.8)], "callable"),
+        speaker_factory=lambda _d: (lambda _c: np.array([1.0, 0.0, 0.0], dtype=np.float32), "callable"),
+    )
+    saved1, cnt1, _ = register_owner_voiceprint(
+        [wav1], vad_config=vad_cfg, asr_config=asr_cfg, speaker_name="曹昕宇", manager=m1
+    )
+    assert cnt1 == 1
+
+    # 增量融合 [0, 1, 0] -> 均值应接近 [0.707, 0.707, 0]
+    m2 = ModelManager(
+        asr_cfg,
+        vad_factory=lambda _d: (lambda _a, _sr: [SpeechSegment(0.2, 1.8)], "callable"),
+        speaker_factory=lambda _d: (lambda _c: np.array([0.0, 1.0, 0.0], dtype=np.float32), "callable"),
+    )
+    saved2, cnt2, _ = register_owner_voiceprint(
+        [wav2],
+        vad_config=vad_cfg,
+        asr_config=asr_cfg,
+        speaker_name="曹昕宇",
+        manager=m2,
+        merge_existing=True,
+    )
+    assert saved2 == saved1
+    assert cnt2 == 2
+    merged_vec = load_owner_voiceprint(saved2)
+    assert merged_vec is not None
+    assert merged_vec[0] == pytest.approx(merged_vec[1], abs=1e-4)
+
+    # ignored_speakers 应过滤掉公交报站等环境广播
+    dr = DiarizeResult(
+        utterances=[
+            Utterance(0.0, 2.0, "欢迎乘坐公交车", "公交中文报站", 0.9),
+            Utterance(3.0, 5.0, "今天中午吃什么", SpeakerLabel.OWNER, 0.88),
+        ],
+        duration_sec=5.0,
+        voiceprint_enabled=True,
+    )
+    filtered = dr.to_transcript(ignored_speakers=["公交中文报站"])
+    assert "公交车" not in filtered
+    assert "今天中午吃什么" in filtered

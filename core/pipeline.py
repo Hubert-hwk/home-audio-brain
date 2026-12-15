@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import dataclass
 from datetime import datetime
@@ -34,6 +35,24 @@ from core.summarizer import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+_FILENAME_DATE_RE = re.compile(r"(?<!\d)(20\d{2})[-_]?(\d{2})[-_]?(\d{2})(?!\d)")
+
+
+def extract_recorded_date(source: Path) -> str:
+    """从录音文件名提取真实录制日期（YYYY-MM-DD），未命中时回退今天.
+
+    支持 DJI / Mic Mini 2S 命名如 TX02_MIC006_20261211_120424_orig.wav 或 2026-12-11.wav。
+    """
+    match = _FILENAME_DATE_RE.search(source.name)
+    if match:
+        y, m, d = match.groups()
+        try:
+            return datetime(int(y), int(m), int(d)).strftime("%Y-%m-%d")
+        except ValueError:
+            pass
+    return datetime.now().strftime("%Y-%m-%d")
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,7 +183,9 @@ def process_audio_file(
             manager=active_manager,
             language=language,
         )
-        transcript = diarized.to_transcript()
+        transcript = diarized.to_transcript(
+            ignored_speakers=config.asr.ignored_speakers
+        )
         classification = classify_scene(
             transcript,
             duration_sec=prep.duration_sec,
@@ -176,7 +197,7 @@ def process_audio_file(
             classification.reason,
             len(classification.bookmarks),
         )
-        date_str = datetime.now().strftime("%Y-%m-%d")
+        date_str = extract_recorded_date(source)
 
         if skip_summary or not transcript.strip():
             reason = (

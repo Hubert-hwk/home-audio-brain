@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -86,9 +87,18 @@ class DiarizeResult:
     duration_sec: float
     voiceprint_enabled: bool
 
-    def to_transcript(self) -> str:
-        """拼接完整转写文本."""
-        return "\n".join(u.format_line() for u in self.utterances if u.text.strip())
+    def to_transcript(
+        self,
+        *,
+        ignored_speakers: list[str] | tuple[str, ...] | set[str] | None = None,
+    ) -> str:
+        """拼接完整转写文本（可按 ignored_speakers 过滤公交报站等环境广播）."""
+        ignore_set = {s.strip() for s in (ignored_speakers or ()) if s.strip()}
+        return "\n".join(
+            u.format_line()
+            for u in self.utterances
+            if u.text.strip() and u.speaker_name not in ignore_set
+        )
 
 
 # ---------- 纯函数工具（不依赖模型，纯 CPU 可测）----------
@@ -505,11 +515,13 @@ def register_owner_voiceprint(
     speaker_name: str | None = None,
     manager: ModelManager | None = None,
     preprocess_fn: Any = None,
+    merge_existing: bool = False,
 ) -> tuple[Path, int, float]:
     """从一段或多段个人/熟人干声提取 CAM++ 声纹并保存为 .npy.
 
     - 未传 speaker_name：保存到 owner_voiceprint.npy（识别为 [我]）
     - 传入 speaker_name（如 "老王"）：保存到 voiceprints/老王.npy（识别为 [老王]）
+    - merge_existing=True：若目标声纹已存在，按样本数加权融合（防声纹漂移，越用越准）
     返回 (保存路径, 参与合成的有效语音段数, 内部平均一致性余弦分)。
     """
     if not audio_files:
@@ -562,8 +574,38 @@ def register_owner_voiceprint(
             )
 
         mean_vec, consistency = average_embeddings(embeddings)
+        total_count = len(embeddings)
+        meta_path = target_path.with_suffix(".meta.json")
+
+        if merge_existing and target_path.is_file():
+            old_vec = load_owner_voiceprint(target_path)
+            if old_vec is not None and old_vec.shape == mean_vec.shape:
+                old_count = 1
+                if meta_path.is_file():
+                    try:
+                        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                        old_count = max(1, int(meta.get("sample_count", 1)))
+                    except (OSError, ValueError, TypeError):
+                        old_count = 1
+                blended = old_vec * float(old_count) + mean_vec * float(total_count)
+                mean_vec = normalize_embedding(blended)
+                total_count += old_count
+                logger.info(
+                    "已增量融合已有声纹（旧样本=%d + 新样本=%d = %d）",
+                    old_count,
+                    len(embeddings),
+                    total_count,
+                )
+
         saved = save_owner_voiceprint(target_path, mean_vec)
-        return saved, len(embeddings), consistency
+        try:
+            meta_path.write_text(
+                json.dumps({"sample_count": total_count}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
+        return saved, total_count, consistency
     finally:
         if owned_manager:
             active_manager.unload()
