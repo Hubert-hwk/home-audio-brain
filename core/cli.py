@@ -544,10 +544,10 @@ def cmd_search(args: argparse.Namespace) -> int:
     """检索个人语音记忆库."""
     import json
 
-    from core.memory import MemoryStore
+    from core.memory import open_memory_store
 
     config = load_config()
-    mem_store = MemoryStore(config.paths.memory_db)
+    mem_store = open_memory_store(config)
     items = mem_store.search(
         args.query,
         scene=args.scene,
@@ -664,15 +664,45 @@ def cmd_daily(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_reindex_vectors(args: argparse.Namespace) -> int:
+    """为记忆库中所有记录重建本地语义向量索引."""
+    from dataclasses import replace
+
+    from core.embeddings import EmbeddingError
+    from core.memory import open_memory_store
+
+    config = load_config()
+    if args.provider or args.model:
+        emb = replace(
+            config.embedding,
+            provider=args.provider or config.embedding.provider,
+            model=args.model or config.embedding.model,
+        )
+        config = replace(config, embedding=emb)
+
+    if config.embedding.provider == "none":
+        print("请先通过 --provider local（或 .env 设置 EMBEDDING_PROVIDER=local/ollama/openai）启用语义向量。")
+        return _EXIT_ERROR
+
+    store = open_memory_store(config)
+    try:
+        count = store.reindex_embeddings()
+    except (ValueError, EmbeddingError) as exc:
+        print(f"向量索引构建失败：{exc}")
+        return _EXIT_ERROR
+    print(f"[OK] 已为 {count} 条记忆构建语义向量索引（{config.embedding.provider}:{config.embedding.model}）")
+    return _EXIT_OK
+
+
 def cmd_web(args: argparse.Namespace) -> int:
     """启动本地个人语音记忆 Web 看板与 REST API."""
     import webbrowser
 
+    from core.memory import open_memory_store
     from core.web_server import create_web_server
-    from core.memory import MemoryStore
 
     config = load_config()
-    store = MemoryStore(config.paths.memory_db)
+    store = open_memory_store(config)
     server = create_web_server(store, config, host=args.host, port=args.port)
     url = f"http://{args.host}:{args.port}"
     print(f"Home Audio Brain Web 看板已启动：{url}（Ctrl+C 退出）")
@@ -690,10 +720,10 @@ def cmd_web(args: argparse.Namespace) -> int:
 def cmd_mcp(args: argparse.Namespace) -> int:
     """启动本地 stdio MCP Server，供本机其他 Agent 调用个人语音记忆."""
     from core.mcp_server import serve_stdio
-    from core.memory import MemoryStore
+    from core.memory import open_memory_store
 
     config = load_config()
-    store = MemoryStore(config.paths.memory_db)
+    store = open_memory_store(config)
     serve_stdio(store)
     return _EXIT_OK
 
@@ -850,6 +880,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="不调用 LLM，直接按时间线 + 口头标记生成离线版每日日记",
     )
     p_daily.set_defaults(func=cmd_daily)
+
+    p_reindex = sub.add_parser(
+        "reindex-vectors", help="为全部历史记忆构建本地语义向量索引（单文件 SQLite）"
+    )
+    p_reindex.add_argument(
+        "--provider",
+        default=None,
+        choices=["local", "ollama", "openai"],
+        help="覆盖 .env 中的 EMBEDDING_PROVIDER",
+    )
+    p_reindex.add_argument(
+        "--model",
+        default=None,
+        help="覆盖 .env 中的 EMBEDDING_MODEL（如 BAAI/bge-small-zh-v1.5）",
+    )
+    p_reindex.set_defaults(func=cmd_reindex_vectors)
 
     p_web = sub.add_parser(
         "web", help="启动本地电子日记日历 Web 看板与 REST API"

@@ -41,6 +41,11 @@ VALID_NOTIFY_CHANNELS: Final[frozenset[str]] = frozenset(
 # 支持的 LLM 提供商
 VALID_LLM_PROVIDERS: Final[frozenset[str]] = frozenset({"cloud", "local"})
 
+# 支持的语义向量提供方
+VALID_EMBEDDING_PROVIDERS: Final[frozenset[str]] = frozenset(
+    {"none", "local", "ollama", "openai"}
+)
+
 
 class ConfigError(ValueError):
     """配置项非法时抛出."""
@@ -217,6 +222,15 @@ class UsbConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class EmbeddingSettings:
+    """本地语义向量检索配置."""
+
+    provider: str = "none"
+    model: str = "BAAI/bge-small-zh-v1.5"
+    min_score: float = 0.42
+
+
+@dataclass(frozen=True, slots=True)
 class Config:
     """聚合配置."""
 
@@ -231,6 +245,7 @@ class Config:
     daily_summary_time: str
     encrypt_sensitive: bool
     trace_audio_source: bool
+    embedding: EmbeddingSettings = field(default_factory=EmbeddingSettings)
 
 
 def load_config(env_file: Path | str | None = None) -> Config:
@@ -325,6 +340,11 @@ def load_config(env_file: Path | str | None = None) -> Config:
         daily_summary_time=daily_time,
         encrypt_sensitive=_get_bool("ENCRYPT_SENSITIVE", False),
         trace_audio_source=_get_bool("TRACE_AUDIO_SOURCE", True),
+        embedding=EmbeddingSettings(
+            provider=_get_choice("EMBEDDING_PROVIDER", "none", VALID_EMBEDDING_PROVIDERS),
+            model=_get_str("EMBEDDING_MODEL", "BAAI/bge-small-zh-v1.5"),
+            min_score=_get_float("EMBEDDING_MIN_SCORE", 0.42),
+        ),
     )
 
 

@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Callable
 
 from core.asr_diarize import DiarizeResult, transcribe_and_diarize
-from core.memory import MemoryStore
+from core.memory import MemoryStore, open_memory_store
 from core.model_manager import ModelManager
 from core.preprocessor import PreprocessResult, preprocess
 from core.scenes import SCENE_LABELS_ZH, SceneType, classify_scene
@@ -167,7 +167,7 @@ def process_audio_file(
     active_manager = manager or ModelManager(
         config.asr, model_dir=config.paths.models
     )
-    mem_store = memory_store or MemoryStore(config.paths.memory_db)
+    mem_store = memory_store or open_memory_store(config)
 
     prep = preprocess_fn(
         source,
@@ -324,7 +324,7 @@ class AudioWorker:
         self._manager = manager or ModelManager(
             config.asr, model_dir=config.paths.models
         )
-        self._memory_store = memory_store or MemoryStore(config.paths.memory_db)
+        self._memory_store = memory_store or open_memory_store(config)
         self._skip_summary = skip_summary
         self._keep_wav = keep_wav
         self._language = language

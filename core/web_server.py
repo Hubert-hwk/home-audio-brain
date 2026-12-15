@@ -265,8 +265,10 @@ def serve_web(
     config: Config | None = None,
 ) -> None:
     """阻塞启动本地 Web 看板."""
+    from core.memory import open_memory_store
+
     cfg = config or load_config()
-    store = MemoryStore(cfg.paths.memory_db)
+    store = open_memory_store(cfg)
     server = create_web_server(store, cfg, host=host, port=port)
     logger.info("Home Audio Brain Web 看板已启动：http://%s:%d", host, port)
     try:

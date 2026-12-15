@@ -260,8 +260,10 @@ def serve_stdio(
 
 
 def main() -> int:
+    from core.memory import open_memory_store
+
     config = load_config()
-    store = MemoryStore(config.paths.memory_db)
+    store = open_memory_store(config)
     serve_stdio(store)
     return 0
 

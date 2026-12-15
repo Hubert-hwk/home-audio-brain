@@ -19,11 +19,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Final, Iterator
+from typing import TYPE_CHECKING, Any, Final, Iterator
 
+import numpy as np
+
+from core.embeddings import EmbeddingConfig, LocalEmbedder, blob_to_vector, vector_to_blob
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config
 from core.summarizer import _chat, _make_client
+
+if TYPE_CHECKING:
+    pass
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +80,14 @@ CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
     INSERT INTO memories_fts(rowid, source_name, summary, transcript, bookmarks, speakers)
     VALUES (new.id, new.source_name, new.summary, new.transcript, new.bookmarks_json, new.speakers_json);
 END;
+
+CREATE TABLE IF NOT EXISTS memory_embeddings (
+    memory_id   INTEGER PRIMARY KEY REFERENCES memories(id) ON DELETE CASCADE,
+    model_name  TEXT    NOT NULL,
+    dim         INTEGER NOT NULL,
+    vector_blob BLOB    NOT NULL,
+    updated_at  REAL    NOT NULL
+);
 """
 
 _DAILY_DIARY_PROMPT: Final[str] = """你是一个懂生活、有洞察力的个人语音日记整理助手。
@@ -158,10 +172,18 @@ class MemoryItem:
 class MemoryStore:
     """个人语音记忆 SQLite FTS5 存储（线程安全）."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(
+        self,
+        db_path: Path,
+        *,
+        embedder: LocalEmbedder | None = None,
+        min_semantic_score: float = 0.42,
+    ) -> None:
         self._db_path = db_path
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._embedder = embedder
+        self._min_semantic_score = min_semantic_score
         self._init_schema()
 
     @contextmanager
@@ -239,22 +261,96 @@ class MemoryStore:
             row = conn.execute(
                 "SELECT id FROM memories WHERE markdown_path = ?", (md_str,)
             ).fetchone()
-            return int(row["id"])
+            mem_id = int(row["id"])
 
-    def search(
+        if self._embedder is not None and self._embedder.enabled:
+            doc_text = self._build_embedding_text(
+                source_name=source_name,
+                speakers=speakers,
+                bookmarks=bookmarks,
+                summary=summary,
+                transcript=transcript,
+            )
+            if doc_text:
+                try:
+                    vec = self._embedder.embed(doc_text)
+                    self.upsert_embedding(mem_id, vec, self._embedder.model_name)
+                except Exception as exc:  # noqa: BLE001 — 向量失败不阻塞主入库
+                    logger.warning("记忆 #%d 语义向量计算失败，已跳过：%s", mem_id, exc)
+        return mem_id
+
+    @staticmethod
+    def _build_embedding_text(
+        *,
+        source_name: str,
+        speakers: list[str] | tuple[str, ...],
+        bookmarks: list[str] | tuple[str, ...],
+        summary: str,
+        transcript: str,
+    ) -> str:
+        parts: list[str] = []
+        if speakers:
+            parts.append("人物：" + "、".join(speakers))
+        if bookmarks:
+            parts.append("标记：" + "；".join(bookmarks))
+        if summary.strip():
+            parts.append(summary.strip())
+        if transcript.strip():
+            parts.append(transcript.strip()[:1200])
+        if not parts:
+            parts.append(source_name)
+        return "\n".join(parts)
+
+    def upsert_embedding(self, memory_id: int, vector: np.ndarray, model_name: str) -> None:
+        """写入或更新单条记忆的语义向量 BLOB."""
+        blob = vector_to_blob(vector)
+        dim = int(np.asarray(vector).reshape(-1).size)
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO memory_embeddings (memory_id, model_name, dim, vector_blob, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(memory_id) DO UPDATE SET
+                    model_name = excluded.model_name,
+                    dim = excluded.dim,
+                    vector_blob = excluded.vector_blob,
+                    updated_at = excluded.updated_at
+                """,
+                (memory_id, model_name, dim, blob, time.time()),
+            )
+
+    def reindex_embeddings(self, embedder: LocalEmbedder | None = None) -> int:
+        """为库中所有记忆重建语义向量索引，返回成功编码条数."""
+        active = embedder or self._embedder
+        if active is None or not active.enabled:
+            raise ValueError("未启用语义向量编码器（请在 .env 设置 EMBEDDING_PROVIDER=local/ollama/openai）")
+        items = self.list_recent(limit=10000)
+        count = 0
+        for item in items:
+            doc = self._build_embedding_text(
+                source_name=item.source_name,
+                speakers=item.speakers,
+                bookmarks=item.bookmarks,
+                summary=item.summary,
+                transcript=item.transcript,
+            )
+            if not doc:
+                continue
+            vec = active.embed(doc)
+            self.upsert_embedding(item.id, vec, active.model_name)
+            count += 1
+        return count
+
+    def _search_keyword(
         self,
-        query: str,
+        clean_q: str,
         *,
         scene: str | None = None,
         date: str | None = None,
         speaker: str | None = None,
         limit: int = 10,
     ) -> list[MemoryItem]:
-        """全文检索个人语音记忆（trigram FTS5，自动兼容 1-2 字中文短词）."""
-        clean_q = query.strip()
-        if not clean_q:
-            return self.list_recent(limit=limit, scene=scene, date=date, speaker=speaker)
-
+        """纯关键词检索（FTS5 trigram + 1-2 字中文 LIKE 兜底）."""
         filters: list[str] = []
         params: list[Any] = []
         if scene:
@@ -269,7 +365,6 @@ class MemoryStore:
 
         where_extra = (" AND " + " AND ".join(filters)) if filters else ""
 
-        # FTS5 trigram 要求查询词长度 >= 3；短词（如“火锅”“大疆”）自动走 LIKE
         use_fts = len(clean_q) >= 3 and '"' not in clean_q
         with self._lock, self._connect() as conn:
             if use_fts:
@@ -288,7 +383,6 @@ class MemoryStore:
                 except sqlite3.OperationalError:
                     pass
 
-            # 兜底或短词：多字段 LIKE 子串匹配（支持 1-2 字中文词）
             like_pat = f"%{clean_q}%"
             sql = (
                 "SELECT m.* FROM memories m "
@@ -302,6 +396,112 @@ class MemoryStore:
                 [like_pat, like_pat, like_pat, like_pat, like_pat, *params, limit],
             ).fetchall()
             return [MemoryItem.from_row(r) for r in rows]
+
+    def search_semantic(
+        self,
+        query: str,
+        *,
+        embedder: LocalEmbedder | None = None,
+        scene: str | None = None,
+        date: str | None = None,
+        speaker: str | None = None,
+        limit: int = 10,
+        min_score: float | None = None,
+    ) -> list[tuple[MemoryItem, float]]:
+        """纯语义向量检索（余弦相似度，单文件 SQLite + NumPy 矩阵点积）."""
+        active = embedder or self._embedder
+        if active is None or not active.enabled or not query.strip():
+            return []
+
+        q_vec = active.embed(query.strip())
+        threshold = self._min_semantic_score if min_score is None else min_score
+
+        clauses: list[str] = ["e.dim = ?"]
+        params: list[Any] = [int(q_vec.size)]
+        if scene:
+            clauses.append("m.scene = ?")
+            params.append(scene)
+        if date:
+            clauses.append("m.recorded_date = ?")
+            params.append(date)
+        if speaker:
+            clauses.append("m.speakers_json LIKE ?")
+            params.append(f"%{speaker}%")
+
+        where_sql = " AND ".join(clauses)
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT m.*, e.vector_blob FROM memories m "
+                f"JOIN memory_embeddings e ON m.id = e.memory_id "
+                f"WHERE {where_sql}",
+                params,
+            ).fetchall()
+
+        if not rows:
+            return []
+
+        mat = np.vstack([blob_to_vector(r["vector_blob"]) for r in rows])
+        scores = mat @ q_vec
+        ranked_idx = np.argsort(scores)[::-1]
+
+        results: list[tuple[MemoryItem, float]] = []
+        for idx in ranked_idx:
+            score = float(scores[int(idx)])
+            if score < threshold:
+                break
+            results.append((MemoryItem.from_row(rows[int(idx)]), score))
+            if len(results) >= limit:
+                break
+        return results
+
+    def search(
+        self,
+        query: str,
+        *,
+        scene: str | None = None,
+        date: str | None = None,
+        speaker: str | None = None,
+        limit: int = 10,
+    ) -> list[MemoryItem]:
+        """混合检索（FTS5 关键词 + 本地语义向量 RRF 融合；未启用向量时无缝回退 FTS5）."""
+        clean_q = query.strip()
+        if not clean_q:
+            return self.list_recent(limit=limit, scene=scene, date=date, speaker=speaker)
+
+        kw_items = self._search_keyword(
+            clean_q, scene=scene, date=date, speaker=speaker, limit=limit * 2
+        )
+        if self._embedder is None or not self._embedder.enabled:
+            return kw_items[:limit]
+
+        try:
+            sem_hits = self.search_semantic(
+                clean_q,
+                embedder=self._embedder,
+                scene=scene,
+                date=date,
+                speaker=speaker,
+                limit=limit * 2,
+            )
+        except Exception as exc:  # noqa: BLE001 — 语义向量失败自动降级为关键词检索
+            logger.warning("语义检索失败，自动降级为 FTS5 关键词检索：%s", exc)
+            return kw_items[:limit]
+
+        if not sem_hits:
+            return kw_items[:limit]
+
+        # Reciprocal Rank Fusion (RRF): 兼顾精确词命中与语义相似召回
+        rrf_scores: dict[int, float] = {}
+        item_map: dict[int, MemoryItem] = {}
+        for rank, item in enumerate(kw_items, start=1):
+            item_map[item.id] = item
+            rrf_scores[item.id] = rrf_scores.get(item.id, 0.0) + 1.0 / (60.0 + rank)
+        for rank, (item, _sim) in enumerate(sem_hits, start=1):
+            item_map[item.id] = item
+            rrf_scores[item.id] = rrf_scores.get(item.id, 0.0) + 1.0 / (60.0 + rank)
+
+        ordered_ids = sorted(rrf_scores.keys(), key=lambda mid: rrf_scores[mid], reverse=True)
+        return [item_map[mid] for mid in ordered_ids[:limit]]
 
     def list_by_date(self, date_str: str) -> list[MemoryItem]:
         """按时间正序列出某一天的全部记忆片段."""
@@ -362,6 +562,27 @@ class MemoryStore:
                 for row in date_rows
             ],
         }
+
+
+def open_memory_store(config: Config) -> MemoryStore:
+    """按配置打开 MemoryStore，若启用了 EMBEDDING_PROVIDER 则自动挂载语义向量编码器."""
+    embedder: LocalEmbedder | None = None
+    if config.embedding.provider != "none":
+        embedder = LocalEmbedder(
+            EmbeddingConfig(
+                provider=config.embedding.provider,
+                model=config.embedding.model,
+                ollama_base_url=config.llm.ollama_base_url,
+                openai_base_url=config.llm.cloud_base_url,
+                openai_api_key=config.llm.cloud_api_key,
+                min_score=config.embedding.min_score,
+            )
+        )
+    return MemoryStore(
+        config.paths.memory_db,
+        embedder=embedder,
+        min_semantic_score=config.embedding.min_score,
+    )
 
 
 # ---------- 每日语音日记生成 ----------
