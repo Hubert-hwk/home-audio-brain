@@ -4,66 +4,136 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>Home Audio Brain · 个人语音记忆日历</title>
+  <title>Home Audio Brain · 个人语音记忆日记</title>
   <style>
     :root {
-      --bg-light: #f6f7f9;
-      --bg-dark: #111318;
+      /* Warm Editorial Paper (Light) & Deep Obsidian (Dark) */
+      --bg-light: #f6f4ef;
+      --bg-dark: #101217;
       --surface-light: #ffffff;
-      --surface-dark: #191d26;
-      --surface-2-light: #f0f2f6;
-      --surface-2-dark: #222834;
-      --border-light: #e2e6ee;
-      --border-dark: #2c3344;
-      --text-light: #181c25;
-      --text-dark: #eef1f7;
-      --muted-light: #5c667a;
-      --muted-dark: #99a3b8;
-      --accent-light: #2563eb;
-      --accent-dark: #60a5fa;
-      --accent-soft-light: #e8f0fe;
-      --accent-soft-dark: #1e2d4d;
-      --tag-social-light: #fef3c7;
-      --tag-social-dark: #423315;
-      --tag-monologue-light: #ede9fe;
-      --tag-monologue-dark: #2f234b;
-      --tag-meeting-light: #dcfce7;
-      --tag-meeting-dark: #163725;
-      --tag-ambient-light: #e5e7eb;
-      --tag-ambient-dark: #2c313d;
+      --surface-dark: #181b23;
+      --surface-2-light: #f1eee7;
+      --surface-2-dark: #212633;
+      --surface-hover-light: #ebe7de;
+      --surface-hover-dark: #282e3e;
+      --border-light: #dfd9ce;
+      --border-dark: #2d3446;
+      --border-strong-light: #c8c0b2;
+      --border-strong-dark: #434d66;
+      --text-light: #1c1a17;
+      --text-dark: #f2f1ed;
+      --muted-light: #5c574f;
+      --muted-dark: #9ca3b5;
+
+      /* Brand & Scene Tokens (WCAG AA compliant) */
+      --accent-light: #3b5bdb;
+      --accent-dark: #748ffc;
+      --accent-soft-light: #edf2ff;
+      --accent-soft-dark: #1d2747;
+
+      --social-fg-light: #92400e;
+      --social-fg-dark: #fbbf24;
+      --social-bg-light: #fef3c7;
+      --social-bg-dark: #3b2d12;
+
+      --monologue-fg-light: #5b21b6;
+      --monologue-fg-dark: #c4b5fd;
+      --monologue-bg-light: #ede9fe;
+      --monologue-bg-dark: #2a2045;
+
+      --meeting-fg-light: #065f46;
+      --meeting-fg-dark: #34d399;
+      --meeting-bg-light: #d1fae5;
+      --meeting-bg-dark: #12362a;
+
+      --ambient-fg-light: #374151;
+      --ambient-fg-dark: #9ca3af;
+      --ambient-bg-light: #e5e7eb;
+      --ambient-bg-dark: #252a36;
+
+      --shadow-sm-light: 0 1px 2px rgba(28, 26, 23, 0.05), 0 4px 12px rgba(28, 26, 23, 0.04);
+      --shadow-sm-dark: 0 2px 8px rgba(0, 0, 0, 0.35);
+      --shadow-md-light: 0 6px 20px rgba(28, 26, 23, 0.08);
+      --shadow-md-dark: 0 8px 24px rgba(0, 0, 0, 0.45);
 
       --bg: var(--bg-light);
       --surface: var(--surface-light);
       --surface-2: var(--surface-2-light);
+      --surface-hover: var(--surface-hover-light);
       --border: var(--border-light);
+      --border-strong: var(--border-strong-light);
       --text: var(--text-light);
       --muted: var(--muted-light);
       --accent: var(--accent-light);
       --accent-soft: var(--accent-soft-light);
-      --tag-social: var(--tag-social-light);
-      --tag-monologue: var(--tag-monologue-light);
-      --tag-meeting: var(--tag-meeting-light);
-      --tag-ambient: var(--tag-ambient-light);
+      --social-fg: var(--social-fg-light);
+      --social-bg: var(--social-bg-light);
+      --monologue-fg: var(--monologue-fg-light);
+      --monologue-bg: var(--monologue-bg-light);
+      --meeting-fg: var(--meeting-fg-light);
+      --meeting-bg: var(--meeting-bg-light);
+      --ambient-fg: var(--ambient-fg-light);
+      --ambient-bg: var(--ambient-bg-light);
+      --shadow-sm: var(--shadow-sm-light);
+      --shadow-md: var(--shadow-md-light);
 
       color-scheme: light dark;
       accent-color: var(--accent);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
     }
 
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --bg: var(--bg-dark);
         --surface: var(--surface-dark);
         --surface-2: var(--surface-2-dark);
+        --surface-hover: var(--surface-hover-dark);
         --border: var(--border-dark);
+        --border-strong: var(--border-strong-dark);
         --text: var(--text-dark);
         --muted: var(--muted-dark);
         --accent: var(--accent-dark);
         --accent-soft: var(--accent-soft-dark);
-        --tag-social: var(--tag-social-dark);
-        --tag-monologue: var(--tag-monologue-dark);
-        --tag-meeting: var(--tag-meeting-dark);
-        --tag-ambient: var(--tag-ambient-dark);
+        --social-fg: var(--social-fg-dark);
+        --social-bg: var(--social-bg-dark);
+        --monologue-fg: var(--monologue-fg-dark);
+        --monologue-bg: var(--monologue-bg-dark);
+        --meeting-fg: var(--meeting-fg-dark);
+        --meeting-bg: var(--meeting-bg-dark);
+        --ambient-fg: var(--ambient-fg-dark);
+        --ambient-bg: var(--ambient-bg-dark);
+        --shadow-sm: var(--shadow-sm-dark);
+        --shadow-md: var(--shadow-md-dark);
       }
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: var(--bg-dark);
+      --surface: var(--surface-dark);
+      --surface-2: var(--surface-2-dark);
+      --surface-hover: var(--surface-hover-dark);
+      --border: var(--border-dark);
+      --border-strong: var(--border-strong-dark);
+      --text: var(--text-dark);
+      --muted: var(--muted-dark);
+      --accent: var(--accent-dark);
+      --accent-soft: var(--accent-soft-dark);
+      --social-fg: var(--social-fg-dark);
+      --social-bg: var(--social-bg-dark);
+      --monologue-fg: var(--monologue-fg-dark);
+      --monologue-bg: var(--monologue-bg-dark);
+      --meeting-fg: var(--meeting-fg-dark);
+      --meeting-bg: var(--meeting-bg-dark);
+      --ambient-fg: var(--ambient-fg-dark);
+      --ambient-bg: var(--ambient-bg-dark);
+      --shadow-sm: var(--shadow-sm-dark);
+      --shadow-md: var(--shadow-md-dark);
     }
 
     @supports (color: light-dark(white, black)) {
@@ -71,54 +141,91 @@
         --bg: light-dark(var(--bg-light), var(--bg-dark));
         --surface: light-dark(var(--surface-light), var(--surface-dark));
         --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+        --surface-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
         --border: light-dark(var(--border-light), var(--border-dark));
+        --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
         --text: light-dark(var(--text-light), var(--text-dark));
         --muted: light-dark(var(--muted-light), var(--muted-dark));
         --accent: light-dark(var(--accent-light), var(--accent-dark));
         --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
-        --tag-social: light-dark(var(--tag-social-light), var(--tag-social-dark));
-        --tag-monologue: light-dark(var(--tag-monologue-light), var(--tag-monologue-dark));
-        --tag-meeting: light-dark(var(--tag-meeting-light), var(--tag-meeting-dark));
-        --tag-ambient: light-dark(var(--tag-ambient-light), var(--tag-ambient-dark));
+        --social-fg: light-dark(var(--social-fg-light), var(--social-fg-dark));
+        --social-bg: light-dark(var(--social-bg-light), var(--social-bg-dark));
+        --monologue-fg: light-dark(var(--monologue-fg-light), var(--monologue-fg-dark));
+        --monologue-bg: light-dark(var(--monologue-bg-light), var(--monologue-bg-dark));
+        --meeting-fg: light-dark(var(--meeting-fg-light), var(--meeting-fg-dark));
+        --meeting-bg: light-dark(var(--meeting-bg-light), var(--meeting-bg-dark));
+        --ambient-fg: light-dark(var(--ambient-fg-light), var(--ambient-fg-dark));
+        --ambient-bg: light-dark(var(--ambient-bg-light), var(--ambient-bg-dark));
       }
+    }
+
+    @media (forced-colors: active) {
+      .day-cell.selected { outline: 2px solid Highlight; }
+      .chip, .stat-card, .panel, .timeline-card { border: 1px solid CanvasText; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.55;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
     }
 
+    /* Top Glass Header */
     header {
       position: sticky;
       top: 0;
-      z-index: 10;
-      background: var(--surface);
+      z-index: 20;
+      background: color-mix(in oklab, var(--surface) 86%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
+    }
+    .header-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 12px 24px;
       display: flex;
       flex-wrap: wrap;
       gap: 14px;
       align-items: center;
       justify-content: space-between;
     }
-
     .brand {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       gap: 10px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1rem;
+      box-shadow: var(--shadow-sm);
     }
     .brand h1 {
       margin: 0;
-      font-size: 1.15rem;
+      font-size: 1.05rem;
       font-weight: 700;
+      letter-spacing: -0.01em;
     }
-    .brand span {
-      font-size: 0.82rem;
+    .brand small {
+      display: block;
+      font-size: 0.74rem;
       color: var(--muted);
+      line-height: 1.2;
     }
 
     .search-bar {
@@ -127,122 +234,182 @@
       gap: 8px;
       align-items: center;
       flex: 1;
-      max-width: 680px;
+      max-width: 700px;
     }
-    .search-bar input,
-    .search-bar select,
-    .search-bar button {
-      height: 36px;
-      border-radius: 8px;
+    .search-input-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 210px;
+    }
+    .search-input-wrap input {
+      width: 100%;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0 36px 0 16px;
+      font-size: 0.88rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .search-input-wrap input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .kbd-hint {
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.72rem;
+      color: var(--muted);
       border: 1px solid var(--border);
-      background: var(--surface-2);
+      border-radius: 5px;
+      padding: 0 5px;
+      pointer-events: none;
+    }
+
+    select, button {
+      font: inherit;
+    }
+    .search-bar select {
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
       color: var(--text);
       padding: 0 12px;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
+      cursor: pointer;
     }
-    .search-bar input { flex: 1; min-width: 180px; }
-    .search-bar button {
+    .btn {
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0 15px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn.primary {
       background: var(--accent);
       color: #fff;
       border-color: transparent;
-      cursor: pointer;
       font-weight: 600;
     }
-    .search-bar button.secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border-color: var(--border);
+    .btn.primary:hover { filter: brightness(1.07); }
+    .btn.icon-btn {
+      padding: 0 11px;
+      height: 34px;
+      font-size: 0.82rem;
     }
 
-    .stats-strip {
-      max-width: 1360px;
-      margin: 16px auto 0;
-      padding: 0 20px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
+    /* KPI Strip */
+    .shell {
+      max-width: 1400px;
+      margin: 20px auto 48px;
+      padding: 0 24px;
     }
-    .stat-pill {
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 0.82rem;
-      color: var(--muted);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
-    .stat-pill strong { color: var(--text); }
-
-    main {
-      max-width: 1360px;
-      margin: 16px auto 40px;
-      padding: 0 20px;
+    .stat-emoji {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface-2);
       display: grid;
-      grid-template-columns: minmax(340px, 1.15fr) minmax(360px, 1fr);
-      gap: 20px;
+      place-items: center;
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+    .stat-label { font-size: 0.76rem; color: var(--muted); }
+    .stat-value { font-size: 1.12rem; font-weight: 700; line-height: 1.3; }
+
+    /* Two-column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(360px, 1.08fr) minmax(420px, 1.15fr);
+      gap: 22px;
       align-items: start;
     }
-
-    @media (max-width: 960px) {
-      main { grid-template-columns: 1fr; }
+    @media (max-width: 1020px) {
+      .workspace { grid-template-columns: 1fr; }
     }
 
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
     }
 
+    /* Calendar Panel */
     .cal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      gap: 10px;
+      margin-bottom: 16px;
     }
     .cal-header h2 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
     }
-    .cal-nav {
-      display: flex;
-      gap: 6px;
-    }
-    .cal-nav button {
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      border-radius: 8px;
-      padding: 5px 10px;
-      cursor: pointer;
-      font-size: 0.84rem;
-    }
+    .cal-nav { display: flex; gap: 6px; }
 
     .weekdays, .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
+      gap: 8px;
     }
     .weekdays div {
       text-align: center;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
+      font-weight: 600;
       color: var(--muted);
       padding-bottom: 6px;
     }
 
     .day-cell {
-      min-height: 92px;
+      min-height: 98px;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px;
+      border-radius: var(--radius-md);
+      padding: 8px;
       background: var(--surface);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
       text-align: left;
       cursor: pointer;
       color: inherit;
-      font: inherit;
-      transition: border-color 0.15s, background-color 0.15s;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .day-cell:hover:not(.empty) {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
     }
     .day-cell.empty {
       border-color: transparent;
@@ -251,188 +418,413 @@
     }
     .day-cell.has-data {
       background: var(--surface-2);
-      border-color: var(--border);
     }
     .day-cell.selected {
       border-color: var(--accent);
       background: var(--accent-soft);
-      box-shadow: 0 0 0 1px var(--accent);
+      box-shadow: 0 0 0 2px var(--accent);
     }
     .day-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.82rem;
-      font-weight: 600;
+      font-size: 0.84rem;
+      font-weight: 700;
     }
-    .day-badge {
-      font-size: 0.7rem;
+    .day-count {
+      font-size: 0.68rem;
       background: var(--accent);
       color: #fff;
       border-radius: 999px;
       padding: 1px 6px;
       font-weight: 600;
     }
+    .scene-dots {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .scene-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .scene-dot.social { background: var(--social-fg); }
+    .scene-dot.monologue { background: var(--monologue-fg); }
+    .scene-dot.meeting { background: var(--meeting-fg); }
+    .scene-dot.ambient { background: var(--ambient-fg); }
+
+    .day-speakers {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .day-preview {
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       color: var(--muted);
+      line-height: 1.35;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
       word-break: break-word;
     }
-    .day-speakers {
-      font-size: 0.68rem;
-      color: var(--accent);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+
+    .cal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
 
-    .detail-header {
+    /* Editorial Day Diary Panel */
+    .day-hero {
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .day-hero-top {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
-      margin-bottom: 14px;
     }
-    .detail-header h2 { margin: 0; font-size: 1.1rem; }
-    .detail-meta { font-size: 0.82rem; color: var(--muted); }
+    .day-hero h2 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .day-weekday {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 8px;
+    }
+    .day-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
 
-    .chips {
+    .people-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-top: 12px;
     }
-    .chip {
-      font-size: 0.76rem;
-      padding: 3px 9px;
+    .person-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 5px;
       border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
     }
-    .chip.scene-social { background: var(--tag-social); border-color: transparent; }
-    .chip.scene-monologue { background: var(--tag-monologue); border-color: transparent; }
-    .chip.scene-meeting { background: var(--tag-meeting); border-color: transparent; }
-    .chip.scene-ambient { background: var(--tag-ambient); border-color: transparent; }
+    .avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .avatar.warm { background: var(--social-fg); }
+    .avatar.calm { background: var(--meeting-fg); }
+    .avatar.neutral { background: var(--ambient-fg); }
 
-    .journal-box {
+    /* Formatted Markdown Diary Card */
+    .diary-card {
       background: var(--surface-2);
-      border-left: 3px solid var(--accent);
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
-      white-space: pre-wrap;
-      font-size: 0.88rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      margin-bottom: 22px;
     }
-    .journal-box h3 {
-      margin: 0 0 8px;
-      font-size: 0.94rem;
+    .diary-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .md-render h1, .md-render h2, .md-render h3 {
+      margin: 14px 0 6px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .md-render h1 { font-size: 1.08rem; }
+    .md-render h2 { font-size: 0.98rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    .md-render h3 { font-size: 0.9rem; color: var(--muted); }
+    .md-render p { margin: 6px 0; font-size: 0.88rem; }
+    .md-render ul { margin: 6px 0 10px; padding-left: 20px; font-size: 0.86rem; }
+    .md-render li { margin: 4px 0; }
+    .md-render code {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 0.8em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .md-render table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 0.82rem;
+      background: var(--surface);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .md-render th, .md-render td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .md-render th {
+      background: var(--surface-hover);
+      font-weight: 600;
     }
 
-    .episode-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-      background: var(--surface);
+    /* Vertical Connected Timeline */
+    .timeline-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 0 0 14px;
     }
-    .episode-head {
+    .timeline {
+      position: relative;
+      padding-left: 24px;
+    }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 7px;
+      top: 8px;
+      bottom: 8px;
+      width: 2px;
+      background: var(--border);
+    }
+    .timeline-item {
+      position: relative;
+      margin-bottom: 16px;
+    }
+    .timeline-node {
+      position: absolute;
+      left: -22px;
+      top: 16px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+      background: var(--accent);
+      box-shadow: 0 0 0 2px var(--border);
+    }
+    .timeline-node.social { background: var(--social-fg); }
+    .timeline-node.monologue { background: var(--monologue-fg); }
+    .timeline-node.meeting { background: var(--meeting-fg); }
+    .timeline-node.ambient { background: var(--ambient-fg); }
+
+    .timeline-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      background: var(--surface);
+      transition: border-color 0.15s;
+    }
+    .timeline-card:hover { border-color: var(--border-strong); }
+    .ep-top {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       margin-bottom: 6px;
     }
-    .episode-title { font-weight: 600; font-size: 0.92rem; }
-    .episode-summary {
-      font-size: 0.86rem;
-      white-space: pre-wrap;
-      margin: 6px 0;
+    .ep-time {
+      font-weight: 700;
+      font-size: 0.92rem;
     }
-    details {
+    .ep-source {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-left: 6px;
+      font-weight: 400;
+    }
+    .scene-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .scene-pill.social { background: var(--social-bg); color: var(--social-fg); }
+    .scene-pill.monologue { background: var(--monologue-bg); color: var(--monologue-fg); }
+    .scene-pill.meeting { background: var(--meeting-bg); color: var(--meeting-fg); }
+    .scene-pill.ambient { background: var(--ambient-bg); color: var(--ambient-fg); }
+
+    .ep-summary {
+      font-size: 0.88rem;
+      margin: 6px 0 8px;
+    }
+
+    /* Expandable Chat-Bubble Transcript */
+    details.transcript-box {
       margin-top: 8px;
       border-top: 1px dashed var(--border);
       padding-top: 8px;
     }
-    details summary {
+    details.transcript-box summary {
       cursor: pointer;
       font-size: 0.8rem;
+      font-weight: 600;
       color: var(--accent);
       user-select: none;
     }
-    .transcript-pre {
-      margin: 8px 0 0;
-      padding: 10px;
-      border-radius: 8px;
-      background: var(--surface-2);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.78rem;
-      white-space: pre-wrap;
-      max-height: 280px;
-      overflow: auto;
+    .chat-list {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 340px;
+      overflow-y: auto;
+      padding-right: 4px;
     }
+    .chat-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      font-size: 0.84rem;
+    }
+    .chat-bubble {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      flex: 1;
+    }
+    .chat-bubble.owner {
+      background: var(--accent-soft);
+      border-color: transparent;
+    }
+    .chat-bubble.partner {
+      background: var(--social-bg);
+      border-color: transparent;
+    }
+    .chat-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+      font-weight: 600;
+    }
+
     .empty-state {
       color: var(--muted);
-      font-size: 0.9rem;
-      padding: 28px 12px;
+      font-size: 0.92rem;
+      padding: 40px 16px;
       text-align: center;
     }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <h1>Home Audio Brain</h1>
-      <span>个人语音记忆日历看板</span>
-    </div>
-    <form class="search-bar" id="searchForm">
-      <input type="search" id="searchInput" placeholder="搜索记忆关键词（如：实验室、离职、APP、曹昕宇）…" />
-      <select id="sceneSelect" aria-label="场景筛选">
-        <option value="">全部场景</option>
-        <option value="monologue">独白闪念</option>
-        <option value="social">生活交流</option>
-        <option value="meeting">深度讨论</option>
-        <option value="ambient">零碎留档</option>
-      </select>
-      <select id="speakerSelect" aria-label="说话人筛选">
-        <option value="">全部说话人</option>
-      </select>
-      <button type="submit">搜索</button>
-      <button type="button" id="clearSearchBtn" class="secondary">重置</button>
-    </form>
-  </header>
-
-  <section class="stats-strip" id="statsStrip"></section>
-
-  <main>
-    <section class="panel" aria-label="月度记忆日历">
-      <div class="cal-header">
-        <h2 id="monthTitle">加载中…</h2>
-        <div class="cal-nav">
-          <button type="button" id="prevMonthBtn">◀ 上月</button>
-          <button type="button" id="latestBtn">最近记录</button>
-          <button type="button" id="nextMonthBtn">下月 ▶</button>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🎙</div>
+        <div>
+          <h1>Home Audio Brain</h1>
+          <small>个人语音记忆与电子日记</small>
         </div>
       </div>
-      <div class="weekdays">
-        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-    </section>
 
-    <section class="panel" aria-label="当日记忆详情">
-      <div id="detailRoot" class="empty-state">请选择左侧日历中有记忆的日期，或使用顶部搜索框。</div>
-    </section>
-  </main>
+      <form class="search-bar" id="searchForm">
+        <div class="search-input-wrap">
+          <input type="search" id="searchInput" placeholder="搜索任何记忆、对话或灵感（如：实验室、APP、曹昕宇）…" />
+          <span class="kbd-hint" aria-hidden="true">/</span>
+        </div>
+        <select id="sceneSelect" aria-label="场景筛选">
+          <option value="">全部场景</option>
+          <option value="social">💬 生活交流</option>
+          <option value="monologue">💭 独白闪念</option>
+          <option value="meeting">🤝 深度讨论</option>
+          <option value="ambient">🚌 零碎留档</option>
+        </select>
+        <select id="speakerSelect" aria-label="说话人筛选">
+          <option value="">全部说话人</option>
+        </select>
+        <button type="submit" class="btn primary">搜索</button>
+        <button type="button" id="clearSearchBtn" class="btn">重置</button>
+        <button type="button" id="themeBtn" class="btn icon-btn" title="切换浅色/深色主题">🌓 自动</button>
+      </form>
+    </div>
+  </header>
+
+  <div class="shell">
+    <section class="kpi-grid" id="statsStrip" aria-label="记忆库概览"></section>
+
+    <main class="workspace">
+      <section class="panel" aria-label="月度记忆日历">
+        <div class="cal-header">
+          <h2 id="monthTitle">加载中…</h2>
+          <div class="cal-nav">
+            <button type="button" class="btn icon-btn" id="prevMonthBtn">◀ 上月</button>
+            <button type="button" class="btn icon-btn" id="latestBtn">最近记忆</button>
+            <button type="button" class="btn icon-btn" id="nextMonthBtn">下月 ▶</button>
+          </div>
+        </div>
+        <div class="weekdays">
+          <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span class="legend-item"><span class="scene-dot social"></span>💬 生活交流</span>
+          <span class="legend-item"><span class="scene-dot monologue"></span>💭 独白闪念</span>
+          <span class="legend-item"><span class="scene-dot meeting"></span>🤝 深度讨论</span>
+          <span class="legend-item"><span class="scene-dot ambient"></span>🚌 零碎留档</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="当日电子日记与时间线">
+        <div id="detailRoot" class="empty-state">请选择左侧日历中点亮的日期，回顾当天的记忆与日记。</div>
+      </section>
+    </main>
+  </div>
 
   <script>
+    const SCENE_META = {
+      social: { icon: '💬', label: '生活交流' },
+      monologue: { icon: '💭', label: '独白闪念' },
+      meeting: { icon: '🤝', label: '深度讨论' },
+      ambient: { icon: '🚌', label: '零碎留档' },
+    };
+    const WEEKDAYS_ZH = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
     const state = {
       currentMonth: new Date().toISOString().slice(0, 7),
       selectedDate: null,
@@ -457,6 +849,142 @@
       return `${r}秒`;
     }
 
+    function formatDateNice(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return { title: `${m}月${d}日`, weekday: WEEKDAYS_ZH[dt.getDay()], year: y };
+    }
+
+    function speakerAvatarClass(name) {
+      if (name === '我' || name === '我本人') return 'avatar';
+      if (name.includes('公交') || name.includes('Speaker_')) return 'avatar neutral';
+      return 'avatar warm';
+    }
+
+    function speakerInitial(name) {
+      if (!name) return '?';
+      if (name === '我本人') return '我';
+      return name.slice(0, 1);
+    }
+
+    /* Safe, zero-innerHTML inline Markdown renderer (bold + inline code) */
+    function appendInlineMd(parent, text) {
+      const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+      let last = 0;
+      let m;
+      while ((m = regex.exec(text)) !== null) {
+        if (m.index > last) {
+          parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+        }
+        const tok = m[0];
+        if (tok.startsWith('**')) {
+          parent.appendChild(el('strong', '', tok.slice(2, -2)));
+        } else if (tok.startsWith('`')) {
+          parent.appendChild(el('code', '', tok.slice(1, -1)));
+        }
+        last = regex.lastIndex;
+      }
+      if (last < text.length) {
+        parent.appendChild(document.createTextNode(text.slice(last)));
+      }
+    }
+
+    /* Safe DOM Markdown block renderer (headings, lists, tables, paragraphs) */
+    function renderSafeMarkdown(mdText) {
+      const wrap = el('div', 'md-render');
+      const lines = String(mdText || '').split(/\r?\n/);
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i].trim();
+        if (!line) { i++; continue; }
+
+        // Table block
+        if (line.startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|') && lines[i + 1].includes('---')) {
+          const table = el('table');
+          const thead = el('thead');
+          const trHead = el('tr');
+          line.split('|').slice(1, -1).forEach(cell => trHead.appendChild(el('th', '', cell.trim())));
+          thead.appendChild(trHead);
+          table.appendChild(thead);
+          const tbody = el('tbody');
+          i += 2;
+          while (i < lines.length && lines[i].trim().startsWith('|')) {
+            const tr = el('tr');
+            lines[i].trim().split('|').slice(1, -1).forEach(cell => {
+              const td = el('td');
+              appendInlineMd(td, cell.trim());
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+            i++;
+          }
+          table.appendChild(tbody);
+          wrap.appendChild(table);
+          continue;
+        }
+
+        // Headings
+        const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
+        if (hMatch) {
+          const level = hMatch[1].length;
+          const h = el(`h${level}`);
+          appendInlineMd(h, hMatch[2]);
+          wrap.appendChild(h);
+          i++;
+          continue;
+        }
+
+        // Unordered list
+        if (line.startsWith('- ') || line.startsWith('* ')) {
+          const ul = el('ul');
+          while (i < lines.length && (lines[i].trim().startsWith('- ') || lines[i].trim().startsWith('* '))) {
+            const li = el('li');
+            appendInlineMd(li, lines[i].trim().slice(2));
+            ul.appendChild(li);
+            i++;
+          }
+          wrap.appendChild(ul);
+          continue;
+        }
+
+        // Paragraph
+        const p = el('p');
+        appendInlineMd(p, line);
+        wrap.appendChild(p);
+        i++;
+      }
+      return wrap;
+    }
+
+    /* Parse "[MM:SS] [Speaker] text" lines into friendly chat bubbles */
+    function renderChatTranscript(transcript) {
+      const list = el('div', 'chat-list');
+      const lines = String(transcript || '').split(/\r?\n/).filter(l => l.trim());
+      for (const raw of lines) {
+        const m = raw.match(/^\[([^\]]+)\]\s+\[([^\]]+)\]\s*(.*)$/);
+        if (m) {
+          const [, ts, spk, txt] = m;
+          const row = el('div', 'chat-row');
+          row.appendChild(el(speakerAvatarClass(spk), '', speakerInitial(spk)));
+          const isOwner = spk === '我' || spk === '我本人';
+          const isPartner = !isOwner && !spk.includes('公交') && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
+          const bubbleCls = isOwner ? 'chat-bubble owner' : (isPartner ? 'chat-bubble partner' : 'chat-bubble');
+          const bubble = el('div', bubbleCls);
+          bubble.appendChild(el('div', 'chat-meta', `${spk} · ${ts}`));
+          bubble.appendChild(el('div', '', txt));
+          row.appendChild(bubble);
+          list.appendChild(row);
+        } else {
+          const row = el('div', 'chat-row');
+          const bubble = el('div', 'chat-bubble');
+          bubble.appendChild(el('div', '', raw));
+          row.appendChild(bubble);
+          list.appendChild(row);
+        }
+      }
+      return list;
+    }
+
     async function fetchJson(url) {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -469,15 +997,20 @@
 
       const strip = document.getElementById('statsStrip');
       strip.replaceChildren();
-      const pills = [
-        ['累计记忆', `${stats.total_memories} 条`],
-        ['有效时长', fmtDuration(stats.total_duration_sec)],
-        ['已注册声纹', stats.registered_voiceprints.length ? stats.registered_voiceprints.join('、') : '未注册'],
+      const cards = [
+        ['🗂️', '累计语音记忆', `${stats.total_memories} 条`],
+        ['⏱️', '累计有效人声', fmtDuration(stats.total_duration_sec)],
+        ['👥', '识别到的人物', `${(stats.known_speakers || []).length} 位`],
+        ['📅', '最近记录日期', stats.latest_date || '暂无'],
       ];
-      for (const [k, v] of pills) {
-        const p = el('div', 'stat-pill');
-        p.append(document.createTextNode(`${k}：`), el('strong', '', v));
-        strip.appendChild(p);
+      for (const [emoji, label, val] of cards) {
+        const c = el('div', 'stat-card');
+        c.appendChild(el('div', 'stat-emoji', emoji));
+        const body = el('div');
+        body.appendChild(el('div', 'stat-label', label));
+        body.appendChild(el('div', 'stat-value', val));
+        c.appendChild(body);
+        strip.appendChild(c);
       }
 
       const spkSel = document.getElementById('speakerSelect');
@@ -516,7 +1049,7 @@
       grid.replaceChildren();
 
       const firstDay = new Date(year, month - 1, 1);
-      const offset = (firstDay.getDay() + 6) % 7; // Monday = 0
+      const offset = (firstDay.getDay() + 6) % 7;
       const totalDays = new Date(year, month, 0).getDate();
 
       for (let i = 0; i < offset; i++) {
@@ -536,13 +1069,20 @@
         const top = el('div', 'day-top');
         top.appendChild(el('span', '', String(d)));
         if (info) {
-          top.appendChild(el('span', 'day-badge', `${info.count}条`));
+          top.appendChild(el('span', 'day-count', `${info.count}条`));
         }
         btn.appendChild(top);
 
         if (info) {
-          if (info.speakers && info.speakers.length) {
-            btn.appendChild(el('div', 'day-speakers', info.speakers.join(' · ')));
+          const dots = el('div', 'scene-dots');
+          for (const sc of Object.keys(info.scenes || {})) {
+            dots.appendChild(el('span', `scene-dot ${sc}`));
+          }
+          btn.appendChild(dots);
+
+          const humanSpks = (info.speakers || []).filter(s => !s.includes('公交'));
+          if (humanSpks.length) {
+            btn.appendChild(el('div', 'day-speakers', humanSpks.join(' · ')));
           }
           btn.appendChild(el('div', 'day-preview', info.preview || ''));
         }
@@ -560,84 +1100,110 @@
       }
       const root = document.getElementById('detailRoot');
       root.className = '';
-      root.replaceChildren(el('div', 'empty-state', `正在加载 ${dateStr} 的记忆…`));
+      root.replaceChildren(el('div', 'empty-state', `正在翻开 ${dateStr} 的记忆…`));
 
       const day = await fetchJson(`/api/day/${encodeURIComponent(dateStr)}`);
       renderDayDetail(day);
     }
 
-    function renderEpisodeCard(item, clickableDate = false) {
-      const card = el('article', 'episode-card');
-      const head = el('div', 'episode-head');
-      const titleText = clickableDate
-        ? `[${item.date} ${item.time}] ${item.source_name}`
-        : `${item.time} · ${item.source_name}`;
-      const title = el('span', 'episode-title', titleText);
+    function renderTimelineCard(item, clickableDate = false) {
+      const wrap = el('div', 'timeline-item');
+      wrap.appendChild(el('div', `timeline-node ${item.scene}`));
+
+      const card = el('article', 'timeline-card');
+      const top = el('div', 'ep-top');
+
+      const left = el('div');
+      const timeLabel = clickableDate ? `${item.date} ${item.time}` : item.time.slice(0, 5);
+      const timeSpan = el('span', 'ep-time', timeLabel);
       if (clickableDate) {
-        title.style.cursor = 'pointer';
-        title.style.color = 'var(--accent)';
-        title.addEventListener('click', async () => {
+        timeSpan.style.cursor = 'pointer';
+        timeSpan.style.color = 'var(--accent)';
+        timeSpan.addEventListener('click', async () => {
           const ym = item.date.slice(0, 7);
           if (ym !== state.currentMonth) await loadCalendar(ym);
           await selectDay(item.date);
         });
       }
-      head.appendChild(title);
-      head.appendChild(el('span', `chip scene-${item.scene}`, `${item.scene_label} · ${fmtDuration(item.duration_sec)}`));
-      card.appendChild(head);
+      left.appendChild(timeSpan);
+      left.appendChild(el('span', 'ep-source', item.source_name));
+      top.appendChild(left);
+
+      const meta = SCENE_META[item.scene] || { icon: '🎙', label: item.scene_label || item.scene };
+      top.appendChild(el('span', `scene-pill ${item.scene}`, `${meta.icon} ${meta.label} · ${fmtDuration(item.duration_sec)}`));
+      card.appendChild(top);
 
       if (item.speakers && item.speakers.length) {
-        const chips = el('div', 'chips');
+        const row = el('div', 'people-row');
+        row.style.marginTop = '4px';
         for (const spk of item.speakers) {
-          chips.appendChild(el('span', 'chip', spk));
+          const pill = el('span', 'person-pill');
+          pill.appendChild(el(speakerAvatarClass(spk), '', speakerInitial(spk)));
+          pill.appendChild(document.createTextNode(spk));
+          row.appendChild(pill);
         }
-        card.appendChild(chips);
+        card.appendChild(row);
       }
 
       if (item.summary) {
-        card.appendChild(el('div', 'episode-summary', item.summary));
+        card.appendChild(el('div', 'ep-summary', item.summary));
       }
 
       if (item.transcript) {
-        const det = el('details');
-        det.appendChild(el('summary', '', '展开完整对话转写原文'));
-        det.appendChild(el('pre', 'transcript-pre', item.transcript));
+        const det = el('details', 'transcript-box');
+        det.appendChild(el('summary', '', '💬 展开对话气泡原文'));
+        det.appendChild(renderChatTranscript(item.transcript));
         card.appendChild(det);
       }
-      return card;
+
+      wrap.appendChild(card);
+      return wrap;
     }
 
     function renderDayDetail(day) {
       const root = document.getElementById('detailRoot');
       root.replaceChildren();
 
-      const header = el('div', 'detail-header');
-      header.appendChild(el('h2', '', `${day.date} 语音记忆`));
-      header.appendChild(el('div', 'detail-meta', `共 ${day.count} 条记录 · 有效时长 ${fmtDuration(day.total_duration_sec)}`));
-      root.appendChild(header);
+      const nice = formatDateNice(day.date);
+      const hero = el('div', 'day-hero');
+      const heroTop = el('div', 'day-hero-top');
+      const h2 = el('h2', '', nice.title);
+      h2.appendChild(el('span', 'day-weekday', `${nice.year}年 · ${nice.weekday}`));
+      heroTop.appendChild(h2);
+      heroTop.appendChild(el('div', 'day-meta', `${day.count} 段记忆 · 有效人声 ${fmtDuration(day.total_duration_sec)}`));
+      hero.appendChild(heroTop);
+
+      if (day.speakers && day.speakers.length) {
+        const peopleRow = el('div', 'people-row');
+        for (const spk of day.speakers) {
+          const pill = el('span', 'person-pill');
+          pill.appendChild(el(speakerAvatarClass(spk), '', speakerInitial(spk)));
+          pill.appendChild(document.createTextNode(spk));
+          peopleRow.appendChild(pill);
+        }
+        hero.appendChild(peopleRow);
+      }
+      root.appendChild(hero);
 
       if (!day.count && !day.daily_journal) {
         root.appendChild(el('div', 'empty-state', `${day.date} 暂无语音记忆记录。`));
         return;
       }
 
-      if (day.speakers && day.speakers.length) {
-        const chips = el('div', 'chips');
-        for (const spk of day.speakers) {
-          chips.appendChild(el('span', 'chip', `👤 ${spk}`));
-        }
-        root.appendChild(chips);
-      }
-
       if (day.daily_journal) {
-        const box = el('section', 'journal-box');
-        box.appendChild(el('h3', '', '📖 每日语音日记'));
-        box.appendChild(el('div', '', day.daily_journal));
-        root.appendChild(box);
+        const diary = el('section', 'diary-card');
+        diary.appendChild(el('div', 'diary-card-head', '📖 当日语音日记与核心摘录'));
+        diary.appendChild(renderSafeMarkdown(day.daily_journal));
+        root.appendChild(diary);
       }
 
-      for (const item of day.memories || []) {
-        root.appendChild(renderEpisodeCard(item, false));
+      if (day.memories && day.memories.length) {
+        root.appendChild(el('h3', 'timeline-title', '当日记忆时间线'));
+        const tl = el('div', 'timeline');
+        for (const item of day.memories) {
+          tl.appendChild(renderTimelineCard(item, false));
+        }
+        root.appendChild(tl);
       }
     }
 
@@ -655,19 +1221,52 @@
       const root = document.getElementById('detailRoot');
       root.replaceChildren();
 
-      const header = el('div', 'detail-header');
-      header.appendChild(el('h2', '', `搜索结果（${res.count} 条）`));
-      header.appendChild(el('div', 'detail-meta', q ? `关键词：“${q}”` : '按条件筛选'));
-      root.appendChild(header);
+      const hero = el('div', 'day-hero');
+      const heroTop = el('div', 'day-hero-top');
+      heroTop.appendChild(el('h2', '', `搜索结果（${res.count} 条）`));
+      heroTop.appendChild(el('div', 'day-meta', q ? `关键词：“${q}”` : '按条件筛选'));
+      hero.appendChild(heroTop);
+      root.appendChild(hero);
 
       if (!res.results.length) {
-        root.appendChild(el('div', 'empty-state', '未找到匹配的语音记忆。'));
+        root.appendChild(el('div', 'empty-state', '没有找到匹配的语音记忆，换个词试试？'));
         return;
       }
+      const tl = el('div', 'timeline');
       for (const item of res.results) {
-        root.appendChild(renderEpisodeCard(item, true));
+        tl.appendChild(renderTimelineCard(item, true));
       }
+      root.appendChild(tl);
     }
+
+    /* Theme switcher: auto -> light -> dark */
+    const THEME_CYCLE = ['auto', 'light', 'dark'];
+    const THEME_LABELS = { auto: '🌓 自动', light: '☀️ 浅色', dark: '🌙 深色' };
+    function applyTheme(mode) {
+      const root = document.documentElement;
+      if (mode === 'auto') root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', mode);
+      document.getElementById('themeBtn').textContent = THEME_LABELS[mode];
+      localStorage.setItem('hab_theme', mode);
+    }
+    const savedTheme = localStorage.getItem('hab_theme') || 'auto';
+    applyTheme(THEME_CYCLE.includes(savedTheme) ? savedTheme : 'auto');
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      const cur = localStorage.getItem('hab_theme') || 'auto';
+      const next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
+      applyTheme(next);
+    });
+
+    /* Keyboard shortcuts: '/' to search, 'Escape' to clear */
+    document.addEventListener('keydown', (e) => {
+      const input = document.getElementById('searchInput');
+      if (e.key === '/' && document.activeElement !== input && document.activeElement.tagName !== 'INPUT') {
+        e.preventDefault();
+        input.focus();
+      } else if (e.key === 'Escape' && document.activeElement === input) {
+        input.blur();
+      }
+    });
 
     document.getElementById('searchForm').addEventListener('submit', runSearch);
     document.getElementById('clearSearchBtn').addEventListener('click', () => {
