@@ -4,832 +4,722 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>Home Audio Brain · 个人语音记忆日记</title>
+  <title>Home Audio Brain · 语音日记</title>
   <style>
     :root {
-      /* Warm Editorial Paper (Light) & Deep Obsidian (Dark) */
-      --bg-light: #f6f4ef;
-      --bg-dark: #101217;
+      /* Craft.do / Day One / Notion Calendar inspired minimalist paper & ink palette */
+      --canvas-light: #fbfbf9;
+      --canvas-dark: #111214;
+      --sidebar-light: #f4f3ef;
+      --sidebar-dark: #17181c;
       --surface-light: #ffffff;
-      --surface-dark: #181b23;
-      --surface-2-light: #f1eee7;
-      --surface-2-dark: #212633;
-      --surface-hover-light: #ebe7de;
-      --surface-hover-dark: #282e3e;
-      --border-light: #dfd9ce;
-      --border-dark: #2d3446;
-      --border-strong-light: #c8c0b2;
-      --border-strong-dark: #434d66;
-      --text-light: #1c1a17;
-      --text-dark: #f2f1ed;
-      --muted-light: #5c574f;
-      --muted-dark: #9ca3b5;
+      --surface-dark: #1c1e24;
+      --hover-light: #eceae3;
+      --hover-dark: #252830;
+      --hairline-light: #e8e5dd;
+      --hairline-dark: #262932;
+      --ink-light: #1a1917;
+      --ink-dark: #eeede9;
+      --muted-light: #6e6a62;
+      --muted-dark: #8e929e;
+      --subtle-light: #9e9990;
+      --subtle-dark: #636773;
 
-      /* Brand & Scene Tokens (WCAG AA compliant) */
-      --accent-light: #3b5bdb;
-      --accent-dark: #748ffc;
-      --accent-soft-light: #edf2ff;
-      --accent-soft-dark: #1d2747;
+      /* Single warm terracotta accent + quiet sage secondary */
+      --accent-light: #b85d43;
+      --accent-dark: #de856b;
+      --accent-wash-light: #f6e7e1;
+      --accent-wash-dark: #33211c;
+      --sage-light: #5c7566;
+      --sage-dark: #8eb09b;
+      --sage-wash-light: #eaf0ec;
+      --sage-wash-dark: #1d2922;
 
-      --social-fg-light: #92400e;
-      --social-fg-dark: #fbbf24;
-      --social-bg-light: #fef3c7;
-      --social-bg-dark: #3b2d12;
-
-      --monologue-fg-light: #5b21b6;
-      --monologue-fg-dark: #c4b5fd;
-      --monologue-bg-light: #ede9fe;
-      --monologue-bg-dark: #2a2045;
-
-      --meeting-fg-light: #065f46;
-      --meeting-fg-dark: #34d399;
-      --meeting-bg-light: #d1fae5;
-      --meeting-bg-dark: #12362a;
-
-      --ambient-fg-light: #374151;
-      --ambient-fg-dark: #9ca3af;
-      --ambient-bg-light: #e5e7eb;
-      --ambient-bg-dark: #252a36;
-
-      --shadow-sm-light: 0 1px 2px rgba(28, 26, 23, 0.05), 0 4px 12px rgba(28, 26, 23, 0.04);
-      --shadow-sm-dark: 0 2px 8px rgba(0, 0, 0, 0.35);
-      --shadow-md-light: 0 6px 20px rgba(28, 26, 23, 0.08);
-      --shadow-md-dark: 0 8px 24px rgba(0, 0, 0, 0.45);
-
-      --bg: var(--bg-light);
+      --canvas: var(--canvas-light);
+      --sidebar: var(--sidebar-light);
       --surface: var(--surface-light);
-      --surface-2: var(--surface-2-light);
-      --surface-hover: var(--surface-hover-light);
-      --border: var(--border-light);
-      --border-strong: var(--border-strong-light);
-      --text: var(--text-light);
+      --hover: var(--hover-light);
+      --hairline: var(--hairline-light);
+      --ink: var(--ink-light);
       --muted: var(--muted-light);
+      --subtle: var(--subtle-light);
       --accent: var(--accent-light);
-      --accent-soft: var(--accent-soft-light);
-      --social-fg: var(--social-fg-light);
-      --social-bg: var(--social-bg-light);
-      --monologue-fg: var(--monologue-fg-light);
-      --monologue-bg: var(--monologue-bg-light);
-      --meeting-fg: var(--meeting-fg-light);
-      --meeting-bg: var(--meeting-bg-light);
-      --ambient-fg: var(--ambient-fg-light);
-      --ambient-bg: var(--ambient-bg-light);
-      --shadow-sm: var(--shadow-sm-light);
-      --shadow-md: var(--shadow-md-light);
+      --accent-wash: var(--accent-wash-light);
+      --sage: var(--sage-light);
+      --sage-wash: var(--sage-wash-light);
+
+      --font-serif: "Georgia", "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
       color-scheme: light dark;
       accent-color: var(--accent);
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
     }
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: var(--bg-dark);
+        --canvas: var(--canvas-dark);
+        --sidebar: var(--sidebar-dark);
         --surface: var(--surface-dark);
-        --surface-2: var(--surface-2-dark);
-        --surface-hover: var(--surface-hover-dark);
-        --border: var(--border-dark);
-        --border-strong: var(--border-strong-dark);
-        --text: var(--text-dark);
+        --hover: var(--hover-dark);
+        --hairline: var(--hairline-dark);
+        --ink: var(--ink-dark);
         --muted: var(--muted-dark);
+        --subtle: var(--subtle-dark);
         --accent: var(--accent-dark);
-        --accent-soft: var(--accent-soft-dark);
-        --social-fg: var(--social-fg-dark);
-        --social-bg: var(--social-bg-dark);
-        --monologue-fg: var(--monologue-fg-dark);
-        --monologue-bg: var(--monologue-bg-dark);
-        --meeting-fg: var(--meeting-fg-dark);
-        --meeting-bg: var(--meeting-bg-dark);
-        --ambient-fg: var(--ambient-fg-dark);
-        --ambient-bg: var(--ambient-bg-dark);
-        --shadow-sm: var(--shadow-sm-dark);
-        --shadow-md: var(--shadow-md-dark);
+        --accent-wash: var(--accent-wash-dark);
+        --sage: var(--sage-dark);
+        --sage-wash: var(--sage-wash-dark);
       }
     }
 
-    :root[data-theme="light"] {
-      color-scheme: light;
-    }
+    :root[data-theme="light"] { color-scheme: light; }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --bg: var(--bg-dark);
+      --canvas: var(--canvas-dark);
+      --sidebar: var(--sidebar-dark);
       --surface: var(--surface-dark);
-      --surface-2: var(--surface-2-dark);
-      --surface-hover: var(--surface-hover-dark);
-      --border: var(--border-dark);
-      --border-strong: var(--border-strong-dark);
-      --text: var(--text-dark);
+      --hover: var(--hover-dark);
+      --hairline: var(--hairline-dark);
+      --ink: var(--ink-dark);
       --muted: var(--muted-dark);
+      --subtle: var(--subtle-dark);
       --accent: var(--accent-dark);
-      --accent-soft: var(--accent-soft-dark);
-      --social-fg: var(--social-fg-dark);
-      --social-bg: var(--social-bg-dark);
-      --monologue-fg: var(--monologue-fg-dark);
-      --monologue-bg: var(--monologue-bg-dark);
-      --meeting-fg: var(--meeting-fg-dark);
-      --meeting-bg: var(--meeting-bg-dark);
-      --ambient-fg: var(--ambient-fg-dark);
-      --ambient-bg: var(--ambient-bg-dark);
-      --shadow-sm: var(--shadow-sm-dark);
-      --shadow-md: var(--shadow-md-dark);
+      --accent-wash: var(--accent-wash-dark);
+      --sage: var(--sage-dark);
+      --sage-wash: var(--sage-wash-dark);
     }
 
     @supports (color: light-dark(white, black)) {
       :root {
-        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --canvas: light-dark(var(--canvas-light), var(--canvas-dark));
+        --sidebar: light-dark(var(--sidebar-light), var(--sidebar-dark));
         --surface: light-dark(var(--surface-light), var(--surface-dark));
-        --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
-        --surface-hover: light-dark(var(--surface-hover-light), var(--surface-hover-dark));
-        --border: light-dark(var(--border-light), var(--border-dark));
-        --border-strong: light-dark(var(--border-strong-light), var(--border-strong-dark));
-        --text: light-dark(var(--text-light), var(--text-dark));
+        --hover: light-dark(var(--hover-light), var(--hover-dark));
+        --hairline: light-dark(var(--hairline-light), var(--hairline-dark));
+        --ink: light-dark(var(--ink-light), var(--ink-dark));
         --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --subtle: light-dark(var(--subtle-light), var(--subtle-dark));
         --accent: light-dark(var(--accent-light), var(--accent-dark));
-        --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
-        --social-fg: light-dark(var(--social-fg-light), var(--social-fg-dark));
-        --social-bg: light-dark(var(--social-bg-light), var(--social-bg-dark));
-        --monologue-fg: light-dark(var(--monologue-fg-light), var(--monologue-fg-dark));
-        --monologue-bg: light-dark(var(--monologue-bg-light), var(--monologue-bg-dark));
-        --meeting-fg: light-dark(var(--meeting-fg-light), var(--meeting-fg-dark));
-        --meeting-bg: light-dark(var(--meeting-bg-light), var(--meeting-bg-dark));
-        --ambient-fg: light-dark(var(--ambient-fg-light), var(--ambient-fg-dark));
-        --ambient-bg: light-dark(var(--ambient-bg-light), var(--ambient-bg-dark));
+        --accent-wash: light-dark(var(--accent-wash-light), var(--accent-wash-dark));
+        --sage: light-dark(var(--sage-light), var(--sage-dark));
+        --sage-wash: light-dark(var(--sage-wash-light), var(--sage-wash-dark));
       }
     }
 
     @media (forced-colors: active) {
-      .day-cell.selected { outline: 2px solid Highlight; }
-      .chip, .stat-card, .panel, .timeline-card { border: 1px solid CanvasText; }
+      .cal-day.selected { outline: 2px solid Highlight; }
+      .nav-item.active { outline: 1px solid Highlight; }
     }
-
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
 
     * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.65;
+      font-family: var(--font-sans);
+      background: var(--canvas);
+      color: var(--ink);
+      line-height: 1.7;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Top Glass Header */
-    header {
+    /* Two-pane Craft / Day One Desktop Shell */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 292px 1fr;
+      min-height: 100vh;
+    }
+
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 1fr; }
+      aside.sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--hairline); }
+    }
+
+    /* Left Quiet Sidebar */
+    aside.sidebar {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: color-mix(in oklab, var(--surface) 86%, transparent);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-    }
-    .header-inner {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 12px 24px;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--sidebar);
+      border-right: 1px solid var(--hairline);
+      padding: 22px 18px 18px;
       display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .sidebar-top {
+      display: flex;
       align-items: center;
       justify-content: space-between;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
-    }
-    .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 1rem;
-      box-shadow: var(--shadow-sm);
-    }
-    .brand h1 {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 700;
+      gap: 9px;
+      font-weight: 650;
+      font-size: 0.94rem;
       letter-spacing: -0.01em;
     }
-    .brand small {
-      display: block;
-      font-size: 0.74rem;
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
       color: var(--muted);
-      line-height: 1.2;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.14s, color 0.14s;
+    }
+    .icon-btn:hover {
+      background: var(--hover);
+      color: var(--ink);
     }
 
-    .search-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      flex: 1;
-      max-width: 700px;
-    }
-    .search-input-wrap {
+    /* Quiet Search Input */
+    .search-box {
       position: relative;
-      flex: 1;
-      min-width: 210px;
     }
-    .search-input-wrap input {
-      width: 100%;
-      height: 38px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      padding: 0 36px 0 16px;
-      font-size: 0.88rem;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    .search-input-wrap input:focus {
-      outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-    .kbd-hint {
+    .search-box svg {
       position: absolute;
-      right: 11px;
+      left: 11px;
       top: 50%;
       transform: translateY(-50%);
-      font-size: 0.72rem;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 5px;
+      color: var(--subtle);
+      pointer-events: none;
+    }
+    .search-box input {
+      width: 100%;
+      height: 36px;
+      padding: 0 32px 0 34px;
+      border-radius: 10px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 0.85rem;
+      font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .search-box input::placeholder { color: var(--subtle); }
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-wash);
+    }
+    .kbd {
+      position: absolute;
+      right: 9px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.68rem;
+      font-family: var(--font-mono);
+      color: var(--subtle);
+      border: 1px solid var(--hairline);
+      border-radius: 4px;
       padding: 0 5px;
       pointer-events: none;
     }
 
-    select, button {
-      font: inherit;
-    }
-    .search-bar select {
-      height: 38px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
+    /* Borderless Notion-Calendar Style Mini Calendar */
+    .cal-block {
       background: var(--surface);
-      color: var(--text);
-      padding: 0 12px;
-      font-size: 0.84rem;
-      cursor: pointer;
+      border: 1px solid var(--hairline);
+      border-radius: 14px;
+      padding: 14px 12px 12px;
     }
-    .btn {
-      height: 38px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      padding: 0 15px;
-      font-size: 0.84rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: background-color 0.15s, border-color 0.15s, transform 0.12s;
-    }
-    .btn:hover { background: var(--surface-hover); }
-    .btn.primary {
-      background: var(--accent);
-      color: #fff;
-      border-color: transparent;
-      font-weight: 600;
-    }
-    .btn.primary:hover { filter: brightness(1.07); }
-    .btn.icon-btn {
-      padding: 0 11px;
-      height: 34px;
-      font-size: 0.82rem;
-    }
-
-    /* KPI Strip */
-    .shell {
-      max-width: 1400px;
-      margin: 20px auto 48px;
-      padding: 0 24px;
-    }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .stat-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 14px 18px;
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .stat-emoji {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: var(--surface-2);
-      display: grid;
-      place-items: center;
-      font-size: 1.1rem;
-      flex-shrink: 0;
-    }
-    .stat-label { font-size: 0.76rem; color: var(--muted); }
-    .stat-value { font-size: 1.12rem; font-weight: 700; line-height: 1.3; }
-
-    /* Two-column Workspace */
-    .workspace {
-      display: grid;
-      grid-template-columns: minmax(360px, 1.08fr) minmax(420px, 1.15fr);
-      gap: 22px;
-      align-items: start;
-    }
-    @media (max-width: 1020px) {
-      .workspace { grid-template-columns: 1fr; }
-    }
-
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 22px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    /* Calendar Panel */
-    .cal-header {
+    .cal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 10px;
+      padding: 0 4px;
     }
-    .cal-header h2 {
-      margin: 0;
-      font-size: 1.18rem;
-      font-weight: 700;
+    .cal-title {
+      font-size: 0.88rem;
+      font-weight: 650;
       letter-spacing: -0.01em;
     }
-    .cal-nav { display: flex; gap: 6px; }
-
-    .weekdays, .cal-grid {
+    .cal-nav {
+      display: flex;
+      gap: 2px;
+    }
+    .cal-weekdays, .cal-days {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 8px;
-    }
-    .weekdays div {
+      gap: 3px;
       text-align: center;
-      font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--muted);
-      padding-bottom: 6px;
     }
-
-    .day-cell {
-      min-height: 98px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 8px;
-      background: var(--surface);
+    .cal-weekdays span {
+      font-size: 0.7rem;
+      color: var(--subtle);
+      padding-bottom: 6px;
+      font-weight: 500;
+    }
+    .cal-day {
+      position: relative;
+      height: 34px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      text-align: left;
-      cursor: pointer;
-      color: inherit;
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
-    }
-    .day-cell:hover:not(.empty) {
-      transform: translateY(-2px);
-      border-color: var(--border-strong);
-      box-shadow: var(--shadow-md);
-    }
-    .day-cell.empty {
-      border-color: transparent;
-      background: transparent;
-      cursor: default;
-    }
-    .day-cell.has-data {
-      background: var(--surface-2);
-    }
-    .day-cell.selected {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      box-shadow: 0 0 0 2px var(--accent);
-    }
-    .day-top {
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-      font-size: 0.84rem;
+      justify-content: center;
+      transition: background-color 0.12s, color 0.12s;
+    }
+    .cal-day:hover:not(.empty) {
+      background: var(--hover);
+      color: var(--ink);
+    }
+    .cal-day.empty { cursor: default; }
+    .cal-day.has-data {
+      background: var(--accent-wash);
+      color: var(--ink);
+      font-weight: 650;
+    }
+    .cal-day.has-data::after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .cal-day.selected {
+      background: var(--ink);
+      color: var(--canvas);
       font-weight: 700;
     }
-    .day-count {
-      font-size: 0.68rem;
-      background: var(--accent);
-      color: #fff;
-      border-radius: 999px;
-      padding: 1px 6px;
-      font-weight: 600;
+    .cal-day.selected::after {
+      background: var(--canvas);
     }
-    .scene-dots {
+
+    /* Quiet Sidebar Navigation Groups */
+    .nav-group-label {
+      font-size: 0.7rem;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--subtle);
+      padding: 0 8px 6px;
+    }
+    .nav-list {
       display: flex;
-      gap: 4px;
-      align-items: center;
+      flex-direction: column;
+      gap: 2px;
     }
-    .scene-dot {
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 9px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s, color 0.12s;
+    }
+    .nav-item:hover {
+      background: var(--hover);
+      color: var(--ink);
+    }
+    .nav-item.active {
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    .nav-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .nav-count {
+      font-size: 0.74rem;
+      color: var(--subtle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.75rem;
+      color: var(--subtle);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Main Editorial Journal Canvas */
+    main.canvas {
+      padding: 46px 40px 80px;
+      display: flex;
+      justify-content: center;
+    }
+    @media (max-width: 860px) {
+      main.canvas { padding: 28px 18px 60px; }
+    }
+    .journal-column {
+      width: 100%;
+      max-width: 720px;
+    }
+
+    /* Literary Date Header */
+    .entry-header {
+      margin-bottom: 32px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .entry-kicker {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .entry-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 2.1rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    .entry-meta {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .meta-sep { color: var(--hairline); }
+
+    .people-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 14px;
+    }
+    .person-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 3px 6px;
+      border-radius: 999px;
+      background: var(--sidebar);
+      border: 1px solid var(--hairline);
+      font-size: 0.78rem;
+      color: var(--ink);
+    }
+    .person-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
+      background: var(--accent);
     }
-    .scene-dot.social { background: var(--social-fg); }
-    .scene-dot.monologue { background: var(--monologue-fg); }
-    .scene-dot.meeting { background: var(--meeting-fg); }
-    .scene-dot.ambient { background: var(--ambient-fg); }
+    .person-dot.sage { background: var(--sage); }
+    .person-dot.muted { background: var(--subtle); }
 
-    .day-speakers {
-      font-size: 0.7rem;
+    /* Daily Diary Prose Block */
+    .diary-section {
+      margin-bottom: 38px;
+    }
+    .section-eyebrow {
+      font-size: 0.74rem;
+      font-weight: 650;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--subtle);
+      margin: 0 0 14px;
+    }
+    .diary-prose {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      padding: 24px 28px;
+    }
+    .md-prose h1 {
+      font-family: var(--font-serif);
+      font-size: 1.22rem;
+      margin: 0 0 14px;
       font-weight: 600;
+    }
+    .md-prose h2 {
+      font-size: 0.94rem;
+      font-weight: 650;
+      margin: 22px 0 8px;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .md-prose h3 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 14px 0 6px;
+      color: var(--muted);
+    }
+    .md-prose p {
+      margin: 8px 0;
+      font-size: 0.92rem;
+    }
+    .md-prose ul {
+      margin: 6px 0 12px;
+      padding-left: 18px;
+      font-size: 0.89rem;
+    }
+    .md-prose li {
+      margin: 5px 0;
+      color: var(--ink);
+    }
+    .md-prose code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      background: var(--sidebar);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: var(--muted);
+    }
+    .md-prose table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 0.83rem;
+    }
+    .md-prose th, .md-prose td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--hairline);
+      text-align: left;
+    }
+    .md-prose th {
+      font-weight: 600;
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+
+    /* Chronicle Timeline Moments */
+    .moments-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .moment-row {
+      display: grid;
+      grid-template-columns: 68px 1fr;
+      gap: 18px;
+      padding: 20px 0;
+      border-top: 1px solid var(--hairline);
+    }
+    .moment-row:first-child { border-top: none; padding-top: 4px; }
+    .moment-time {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--subtle);
+      padding-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .moment-time.clickable {
       color: var(--accent);
+      cursor: pointer;
+    }
+    .moment-time.clickable:hover { text-decoration: underline; }
+
+    .moment-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .scene-tag {
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--sidebar);
+      color: var(--muted);
+    }
+    .scene-tag.social { background: var(--accent-wash); color: var(--accent); }
+    .scene-tag.meeting { background: var(--sage-wash); color: var(--sage); }
+
+    .moment-dur {
+      font-size: 0.78rem;
+      color: var(--subtle);
+    }
+    .moment-summary {
+      margin: 4px 0 8px;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+
+    /* Quiet Typographic Transcript Drawer */
+    details.dialogue {
+      margin-top: 8px;
+    }
+    details.dialogue summary {
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 3px 0;
+      user-select: none;
+    }
+    details.dialogue summary::-webkit-details-marker { display: none; }
+    details.dialogue summary:hover { color: var(--ink); }
+    details.dialogue[open] summary { color: var(--accent); }
+
+    .dialogue-lines {
+      margin-top: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .d-line {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 12px;
+      font-size: 0.85rem;
+      line-height: 1.55;
+    }
+    .d-who {
+      font-size: 0.76rem;
+      font-weight: 650;
+      color: var(--muted);
+      padding-top: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .day-preview {
-      font-size: 0.71rem;
-      color: var(--muted);
-      line-height: 1.35;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      word-break: break-word;
-    }
-
-    .cal-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 16px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    /* Editorial Day Diary Panel */
-    .day-hero {
-      padding-bottom: 16px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid var(--border);
-    }
-    .day-hero-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .day-hero h2 {
-      margin: 0;
-      font-size: 1.45rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .day-weekday {
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--muted);
-      margin-left: 8px;
-    }
-    .day-meta {
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
-
-    .people-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-    }
-    .person-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px 4px 5px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-    .avatar {
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #fff;
+    .d-who.owner { color: var(--accent); }
+    .d-who.partner { color: var(--sage); }
+    .d-text { color: var(--ink); }
+    .d-ts {
+      font-family: var(--font-mono);
       font-size: 0.7rem;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-    .avatar.warm { background: var(--social-fg); }
-    .avatar.calm { background: var(--meeting-fg); }
-    .avatar.neutral { background: var(--ambient-fg); }
-
-    /* Formatted Markdown Diary Card */
-    .diary-card {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 18px 20px;
-      margin-bottom: 22px;
-    }
-    .diary-card-head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: var(--accent);
-      margin-bottom: 10px;
-    }
-    .md-render h1, .md-render h2, .md-render h3 {
-      margin: 14px 0 6px;
-      font-weight: 700;
-      line-height: 1.35;
-    }
-    .md-render h1 { font-size: 1.08rem; }
-    .md-render h2 { font-size: 0.98rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-    .md-render h3 { font-size: 0.9rem; color: var(--muted); }
-    .md-render p { margin: 6px 0; font-size: 0.88rem; }
-    .md-render ul { margin: 6px 0 10px; padding-left: 20px; font-size: 0.86rem; }
-    .md-render li { margin: 4px 0; }
-    .md-render code {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 1px 5px;
-      font-size: 0.8em;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .md-render table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 10px 0;
-      font-size: 0.82rem;
-      background: var(--surface);
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    .md-render th, .md-render td {
-      padding: 7px 10px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
-    .md-render th {
-      background: var(--surface-hover);
-      font-weight: 600;
-    }
-
-    /* Vertical Connected Timeline */
-    .timeline-title {
-      font-size: 0.84rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      margin: 0 0 14px;
-    }
-    .timeline {
-      position: relative;
-      padding-left: 24px;
-    }
-    .timeline::before {
-      content: "";
-      position: absolute;
-      left: 7px;
-      top: 8px;
-      bottom: 8px;
-      width: 2px;
-      background: var(--border);
-    }
-    .timeline-item {
-      position: relative;
-      margin-bottom: 16px;
-    }
-    .timeline-node {
-      position: absolute;
-      left: -22px;
-      top: 16px;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 2px solid var(--surface);
-      background: var(--accent);
-      box-shadow: 0 0 0 2px var(--border);
-    }
-    .timeline-node.social { background: var(--social-fg); }
-    .timeline-node.monologue { background: var(--monologue-fg); }
-    .timeline-node.meeting { background: var(--meeting-fg); }
-    .timeline-node.ambient { background: var(--ambient-fg); }
-
-    .timeline-card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 14px 16px;
-      background: var(--surface);
-      transition: border-color 0.15s;
-    }
-    .timeline-card:hover { border-color: var(--border-strong); }
-    .ep-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .ep-time {
-      font-weight: 700;
-      font-size: 0.92rem;
-    }
-    .ep-source {
-      font-size: 0.76rem;
-      color: var(--muted);
+      color: var(--subtle);
       margin-left: 6px;
-      font-weight: 400;
-    }
-    .scene-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
-    }
-    .scene-pill.social { background: var(--social-bg); color: var(--social-fg); }
-    .scene-pill.monologue { background: var(--monologue-bg); color: var(--monologue-fg); }
-    .scene-pill.meeting { background: var(--meeting-bg); color: var(--meeting-fg); }
-    .scene-pill.ambient { background: var(--ambient-bg); color: var(--ambient-fg); }
-
-    .ep-summary {
-      font-size: 0.88rem;
-      margin: 6px 0 8px;
     }
 
-    /* Expandable Chat-Bubble Transcript */
-    details.transcript-box {
-      margin-top: 8px;
-      border-top: 1px dashed var(--border);
-      padding-top: 8px;
-    }
-    details.transcript-box summary {
-      cursor: pointer;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--accent);
-      user-select: none;
-    }
-    .chat-list {
-      margin-top: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      max-height: 340px;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-    .chat-row {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-      font-size: 0.84rem;
-    }
-    .chat-bubble {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 6px 10px;
-      flex: 1;
-    }
-    .chat-bubble.owner {
-      background: var(--accent-soft);
-      border-color: transparent;
-    }
-    .chat-bubble.partner {
-      background: var(--social-bg);
-      border-color: transparent;
-    }
-    .chat-meta {
-      font-size: 0.72rem;
-      color: var(--muted);
-      margin-bottom: 2px;
-      font-weight: 600;
-    }
-
-    .empty-state {
-      color: var(--muted);
-      font-size: 0.92rem;
-      padding: 40px 16px;
+    .empty-canvas {
+      padding: 72px 16px;
       text-align: center;
+      color: var(--muted);
     }
+    .empty-canvas p { margin: 8px 0 0; font-size: 0.9rem; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">🎙</div>
-        <div>
-          <h1>Home Audio Brain</h1>
-          <small>个人语音记忆与电子日记</small>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="日历与导航">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>Audio Brain</span>
         </div>
+        <button type="button" id="themeBtn" class="icon-btn" title="切换浅色 / 深色主题" aria-label="切换主题">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
       </div>
 
-      <form class="search-bar" id="searchForm">
-        <div class="search-input-wrap">
-          <input type="search" id="searchInput" placeholder="搜索任何记忆、对话或灵感（如：实验室、APP、曹昕宇）…" />
-          <span class="kbd-hint" aria-hidden="true">/</span>
-        </div>
-        <select id="sceneSelect" aria-label="场景筛选">
-          <option value="">全部场景</option>
-          <option value="social">💬 生活交流</option>
-          <option value="monologue">💭 独白闪念</option>
-          <option value="meeting">🤝 深度讨论</option>
-          <option value="ambient">🚌 零碎留档</option>
-        </select>
-        <select id="speakerSelect" aria-label="说话人筛选">
-          <option value="">全部说话人</option>
-        </select>
-        <button type="submit" class="btn primary">搜索</button>
-        <button type="button" id="clearSearchBtn" class="btn">重置</button>
-        <button type="button" id="themeBtn" class="btn icon-btn" title="切换浅色/深色主题">🌓 自动</button>
+      <form class="search-box" id="searchForm">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" placeholder="搜索记忆、灵感、人物…" />
+        <span class="kbd" aria-hidden="true">/</span>
       </form>
-    </div>
-  </header>
 
-  <div class="shell">
-    <section class="kpi-grid" id="statsStrip" aria-label="记忆库概览"></section>
-
-    <main class="workspace">
-      <section class="panel" aria-label="月度记忆日历">
-        <div class="cal-header">
-          <h2 id="monthTitle">加载中…</h2>
+      <section class="cal-block" aria-label="月度日历">
+        <div class="cal-head">
+          <span class="cal-title" id="monthTitle">2026年 12月</span>
           <div class="cal-nav">
-            <button type="button" class="btn icon-btn" id="prevMonthBtn">◀ 上月</button>
-            <button type="button" class="btn icon-btn" id="latestBtn">最近记忆</button>
-            <button type="button" class="btn icon-btn" id="nextMonthBtn">下月 ▶</button>
+            <button type="button" class="icon-btn" id="prevMonthBtn" aria-label="上个月">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button type="button" class="icon-btn" id="nextMonthBtn" aria-label="下个月">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           </div>
         </div>
-        <div class="weekdays">
-          <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+        <div class="cal-weekdays">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
         </div>
-        <div class="cal-grid" id="calGrid"></div>
-        <div class="cal-legend">
-          <span class="legend-item"><span class="scene-dot social"></span>💬 生活交流</span>
-          <span class="legend-item"><span class="scene-dot monologue"></span>💭 独白闪念</span>
-          <span class="legend-item"><span class="scene-dot meeting"></span>🤝 深度讨论</span>
-          <span class="legend-item"><span class="scene-dot ambient"></span>🚌 零碎留档</span>
-        </div>
+        <div class="cal-days" id="calGrid"></div>
       </section>
 
-      <section class="panel" aria-label="当日电子日记与时间线">
-        <div id="detailRoot" class="empty-state">请选择左侧日历中点亮的日期，回顾当天的记忆与日记。</div>
-      </section>
+      <div>
+        <div class="nav-group-label">场景视角</div>
+        <div class="nav-list" id="sceneNav"></div>
+      </div>
+
+      <div>
+        <div class="nav-group-label">常遇人物</div>
+        <div class="nav-list" id="speakerNav"></div>
+      </div>
+
+      <div class="sidebar-footer" id="sidebarFooter">
+        <span>加载中…</span>
+      </div>
+    </aside>
+
+    <main class="canvas" aria-label="每日语音日记">
+      <div class="journal-column" id="detailRoot">
+        <div class="empty-canvas">正在翻开最近的记忆…</div>
+      </div>
     </main>
   </div>
 
   <script>
-    const SCENE_META = {
-      social: { icon: '💬', label: '生活交流' },
-      monologue: { icon: '💭', label: '独白闪念' },
-      meeting: { icon: '🤝', label: '深度讨论' },
-      ambient: { icon: '🚌', label: '零碎留档' },
-    };
-    const WEEKDAYS_ZH = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+    const SCENES = [
+      { id: '', label: '当日日记' },
+      { id: 'social', label: '生活交流' },
+      { id: 'monologue', label: '独白闪念' },
+      { id: 'meeting', label: '深度讨论' },
+      { id: 'ambient', label: '零碎留档' },
+    ];
+    const SCENE_LABELS = { social: '生活交流', monologue: '独白闪念', meeting: '深度讨论', ambient: '零碎留档' };
+    const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
 
     const state = {
       currentMonth: new Date().toISOString().slice(0, 7),
       selectedDate: null,
       latestDate: null,
-      calendarData: null,
+      calendarDays: {},
+      activeScene: '',
+      activeSpeaker: '',
+      query: '',
+      stats: null,
     };
 
     function el(tag, className, text) {
@@ -844,75 +734,58 @@
       const h = Math.floor(s / 3600);
       const m = Math.floor((s % 3600) / 60);
       const r = s % 60;
-      if (h > 0) return `${h}小时${m}分`;
-      if (m > 0) return `${m}分${r}秒`;
-      return `${r}秒`;
+      if (h > 0) return `${h} 小时 ${m} 分`;
+      if (m > 0) return `${m} 分钟`;
+      return `${r} 秒`;
     }
 
-    function formatDateNice(dateStr) {
+    function parseDateTitle(dateStr) {
       const [y, m, d] = dateStr.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
-      return { title: `${m}月${d}日`, weekday: WEEKDAYS_ZH[dt.getDay()], year: y };
+      return { year: y, md: `${m}月 ${d}日`, weekday: WEEKDAYS[dt.getDay()] };
     }
 
-    function speakerAvatarClass(name) {
-      if (name === '我' || name === '我本人') return 'avatar';
-      if (name.includes('公交') || name.includes('Speaker_')) return 'avatar neutral';
-      return 'avatar warm';
+    function personDotClass(name) {
+      if (name === '我' || name === '我本人') return 'person-dot';
+      if (name.includes('公交') || name.startsWith('Speaker_') || name === 'Misc_Other') return 'person-dot muted';
+      return 'person-dot sage';
     }
 
-    function speakerInitial(name) {
-      if (!name) return '?';
-      if (name === '我本人') return '我';
-      return name.slice(0, 1);
-    }
-
-    /* Safe, zero-innerHTML inline Markdown renderer (bold + inline code) */
     function appendInlineMd(parent, text) {
       const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-      let last = 0;
-      let m;
+      let last = 0, m;
       while ((m = regex.exec(text)) !== null) {
-        if (m.index > last) {
-          parent.appendChild(document.createTextNode(text.slice(last, m.index)));
-        }
+        if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
         const tok = m[0];
-        if (tok.startsWith('**')) {
-          parent.appendChild(el('strong', '', tok.slice(2, -2)));
-        } else if (tok.startsWith('`')) {
-          parent.appendChild(el('code', '', tok.slice(1, -1)));
-        }
+        if (tok.startsWith('**')) parent.appendChild(el('strong', '', tok.slice(2, -2)));
+        else if (tok.startsWith('`')) parent.appendChild(el('code', '', tok.slice(1, -1)));
         last = regex.lastIndex;
       }
-      if (last < text.length) {
-        parent.appendChild(document.createTextNode(text.slice(last)));
-      }
+      if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
     }
 
-    /* Safe DOM Markdown block renderer (headings, lists, tables, paragraphs) */
     function renderSafeMarkdown(mdText) {
-      const wrap = el('div', 'md-render');
+      const wrap = el('div', 'md-prose');
       const lines = String(mdText || '').split(/\r?\n/);
       let i = 0;
       while (i < lines.length) {
         const line = lines[i].trim();
         if (!line) { i++; continue; }
 
-        // Table block
         if (line.startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|') && lines[i + 1].includes('---')) {
           const table = el('table');
           const thead = el('thead');
-          const trHead = el('tr');
-          line.split('|').slice(1, -1).forEach(cell => trHead.appendChild(el('th', '', cell.trim())));
-          thead.appendChild(trHead);
+          const trH = el('tr');
+          line.split('|').slice(1, -1).forEach(c => trH.appendChild(el('th', '', c.trim())));
+          thead.appendChild(trH);
           table.appendChild(thead);
           const tbody = el('tbody');
           i += 2;
           while (i < lines.length && lines[i].trim().startsWith('|')) {
             const tr = el('tr');
-            lines[i].trim().split('|').slice(1, -1).forEach(cell => {
+            lines[i].trim().split('|').slice(1, -1).forEach(c => {
               const td = el('td');
-              appendInlineMd(td, cell.trim());
+              appendInlineMd(td, c.trim());
               tr.appendChild(td);
             });
             tbody.appendChild(tr);
@@ -923,18 +796,15 @@
           continue;
         }
 
-        // Headings
-        const hMatch = line.match(/^(#{1,3})\s+(.*)$/);
-        if (hMatch) {
-          const level = hMatch[1].length;
-          const h = el(`h${level}`);
-          appendInlineMd(h, hMatch[2]);
+        const hm = line.match(/^(#{1,3})\s+(.*)$/);
+        if (hm) {
+          const h = el(`h${hm[1].length}`);
+          appendInlineMd(h, hm[2]);
           wrap.appendChild(h);
           i++;
           continue;
         }
 
-        // Unordered list
         if (line.startsWith('- ') || line.startsWith('* ')) {
           const ul = el('ul');
           while (i < lines.length && (lines[i].trim().startsWith('- ') || lines[i].trim().startsWith('* '))) {
@@ -947,7 +817,6 @@
           continue;
         }
 
-        // Paragraph
         const p = el('p');
         appendInlineMd(p, line);
         wrap.appendChild(p);
@@ -956,33 +825,28 @@
       return wrap;
     }
 
-    /* Parse "[MM:SS] [Speaker] text" lines into friendly chat bubbles */
-    function renderChatTranscript(transcript) {
-      const list = el('div', 'chat-list');
+    function renderDialogueLines(transcript) {
+      const box = el('div', 'dialogue-lines');
       const lines = String(transcript || '').split(/\r?\n/).filter(l => l.trim());
       for (const raw of lines) {
         const m = raw.match(/^\[([^\]]+)\]\s+\[([^\]]+)\]\s*(.*)$/);
+        const row = el('div', 'd-line');
         if (m) {
           const [, ts, spk, txt] = m;
-          const row = el('div', 'chat-row');
-          row.appendChild(el(speakerAvatarClass(spk), '', speakerInitial(spk)));
           const isOwner = spk === '我' || spk === '我本人';
           const isPartner = !isOwner && !spk.includes('公交') && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
-          const bubbleCls = isOwner ? 'chat-bubble owner' : (isPartner ? 'chat-bubble partner' : 'chat-bubble');
-          const bubble = el('div', bubbleCls);
-          bubble.appendChild(el('div', 'chat-meta', `${spk} · ${ts}`));
-          bubble.appendChild(el('div', '', txt));
-          row.appendChild(bubble);
-          list.appendChild(row);
+          row.appendChild(el('div', isOwner ? 'd-who owner' : (isPartner ? 'd-who partner' : 'd-who'), spk));
+          const textWrap = el('div', 'd-text');
+          textWrap.appendChild(document.createTextNode(txt));
+          textWrap.appendChild(el('span', 'd-ts', ts));
+          row.appendChild(textWrap);
         } else {
-          const row = el('div', 'chat-row');
-          const bubble = el('div', 'chat-bubble');
-          bubble.appendChild(el('div', '', raw));
-          row.appendChild(bubble);
-          list.appendChild(row);
+          row.appendChild(el('div', 'd-who', ''));
+          row.appendChild(el('div', 'd-text', raw));
         }
+        box.appendChild(row);
       }
-      return list;
+      return box;
     }
 
     async function fetchJson(url) {
@@ -991,42 +855,67 @@
       return res.json();
     }
 
+    function renderSidebarNav() {
+      const sceneNav = document.getElementById('sceneNav');
+      sceneNav.replaceChildren();
+      const byScene = (state.stats && state.stats.by_scene) || {};
+      for (const sc of SCENES) {
+        const isActive = !state.query && !state.activeSpeaker && state.activeScene === sc.id;
+        const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
+        btn.type = 'button';
+        btn.appendChild(el('span', 'nav-left', sc.label));
+        const cnt = sc.id ? (byScene[sc.id] || 0) : (state.stats ? state.stats.total_memories : 0);
+        btn.appendChild(el('span', 'nav-count', String(cnt)));
+        btn.addEventListener('click', () => {
+          state.activeScene = sc.id;
+          state.activeSpeaker = '';
+          state.query = '';
+          document.getElementById('searchInput').value = '';
+          renderSidebarNav();
+          if (!sc.id && state.selectedDate) selectDay(state.selectedDate);
+          else runFilteredView();
+        });
+        sceneNav.appendChild(btn);
+      }
+
+      const spkNav = document.getElementById('speakerNav');
+      spkNav.replaceChildren();
+      const speakers = ((state.stats && state.stats.known_speakers) || [])
+        .filter(s => !s.includes('公交') && !s.startsWith('Speaker_'))
+        .slice(0, 8);
+      for (const spk of speakers) {
+        const isActive = state.activeSpeaker === spk;
+        const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
+        btn.type = 'button';
+        const left = el('span', 'nav-left');
+        left.appendChild(el('span', personDotClass(spk)));
+        left.appendChild(document.createTextNode(spk));
+        btn.appendChild(left);
+        btn.addEventListener('click', () => {
+          state.activeSpeaker = isActive ? '' : spk;
+          state.activeScene = '';
+          renderSidebarNav();
+          if (!state.activeSpeaker && !state.query && state.selectedDate) selectDay(state.selectedDate);
+          else runFilteredView();
+        });
+        spkNav.appendChild(btn);
+      }
+    }
+
     async function loadStats() {
       const stats = await fetchJson('/api/stats');
+      state.stats = stats;
       state.latestDate = stats.latest_date;
-
-      const strip = document.getElementById('statsStrip');
-      strip.replaceChildren();
-      const cards = [
-        ['🗂️', '累计语音记忆', `${stats.total_memories} 条`],
-        ['⏱️', '累计有效人声', fmtDuration(stats.total_duration_sec)],
-        ['👥', '识别到的人物', `${(stats.known_speakers || []).length} 位`],
-        ['📅', '最近记录日期', stats.latest_date || '暂无'],
-      ];
-      for (const [emoji, label, val] of cards) {
-        const c = el('div', 'stat-card');
-        c.appendChild(el('div', 'stat-emoji', emoji));
-        const body = el('div');
-        body.appendChild(el('div', 'stat-label', label));
-        body.appendChild(el('div', 'stat-value', val));
-        c.appendChild(body);
-        strip.appendChild(c);
-      }
-
-      const spkSel = document.getElementById('speakerSelect');
-      const existing = new Set(['']);
-      for (const spk of stats.known_speakers || []) {
-        if (existing.has(spk)) continue;
-        existing.add(spk);
-        const opt = el('option', '', spk);
-        opt.value = spk;
-        spkSel.appendChild(opt);
-      }
-
       if (stats.latest_date) {
         state.currentMonth = stats.latest_date.slice(0, 7);
         state.selectedDate = stats.latest_date;
       }
+      const footer = document.getElementById('sidebarFooter');
+      footer.replaceChildren(
+        el('span', '', `${stats.total_memories} 条记忆`),
+        el('span', '', fmtDuration(stats.total_duration_sec))
+      );
+      renderSidebarNav();
     }
 
     function shiftMonth(ym, delta) {
@@ -1038,257 +927,236 @@
     async function loadCalendar(ym) {
       state.currentMonth = ym;
       const [y, m] = ym.split('-').map(Number);
-      document.getElementById('monthTitle').textContent = `${y} 年 ${m} 月`;
+      document.getElementById('monthTitle').textContent = `${y}年 ${m}月`;
       const data = await fetchJson(`/api/calendar?month=${encodeURIComponent(ym)}`);
-      state.calendarData = data;
-      renderCalendar(y, m, data.days || {});
+      state.calendarDays = data.days || {};
+      renderCalendar(y, m);
     }
 
-    function renderCalendar(year, month, daysMap) {
+    function renderCalendar(year, month) {
       const grid = document.getElementById('calGrid');
       grid.replaceChildren();
-
       const firstDay = new Date(year, month - 1, 1);
       const offset = (firstDay.getDay() + 6) % 7;
       const totalDays = new Date(year, month, 0).getDate();
 
-      for (let i = 0; i < offset; i++) {
-        grid.appendChild(el('div', 'day-cell empty'));
-      }
+      for (let i = 0; i < offset; i++) grid.appendChild(el('div', 'cal-day empty'));
 
       for (let d = 1; d <= totalDays; d++) {
         const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const info = daysMap[dateStr];
-        const classes = ['day-cell'];
-        if (info) classes.push('has-data');
-        if (state.selectedDate === dateStr) classes.push('selected');
-
-        const btn = el('button', classes.join(' '));
+        const info = state.calendarDays[dateStr];
+        const cls = ['cal-day'];
+        if (info) cls.push('has-data');
+        if (state.selectedDate === dateStr && !state.activeScene && !state.activeSpeaker && !state.query) {
+          cls.push('selected');
+        }
+        const btn = el('button', cls.join(' '), String(d));
         btn.type = 'button';
-
-        const top = el('div', 'day-top');
-        top.appendChild(el('span', '', String(d)));
-        if (info) {
-          top.appendChild(el('span', 'day-count', `${info.count}条`));
-        }
-        btn.appendChild(top);
-
-        if (info) {
-          const dots = el('div', 'scene-dots');
-          for (const sc of Object.keys(info.scenes || {})) {
-            dots.appendChild(el('span', `scene-dot ${sc}`));
-          }
-          btn.appendChild(dots);
-
-          const humanSpks = (info.speakers || []).filter(s => !s.includes('公交'));
-          if (humanSpks.length) {
-            btn.appendChild(el('div', 'day-speakers', humanSpks.join(' · ')));
-          }
-          btn.appendChild(el('div', 'day-preview', info.preview || ''));
-        }
-
-        btn.addEventListener('click', () => selectDay(dateStr));
+        if (info) btn.title = `${dateStr} · ${info.count} 条记忆`;
+        btn.addEventListener('click', () => {
+          state.activeScene = '';
+          state.activeSpeaker = '';
+          state.query = '';
+          document.getElementById('searchInput').value = '';
+          renderSidebarNav();
+          selectDay(dateStr);
+        });
         grid.appendChild(btn);
       }
     }
 
-    async function selectDay(dateStr) {
-      state.selectedDate = dateStr;
-      if (state.calendarData) {
-        const [y, m] = state.currentMonth.split('-').map(Number);
-        renderCalendar(y, m, state.calendarData.days || {});
-      }
-      const root = document.getElementById('detailRoot');
-      root.className = '';
-      root.replaceChildren(el('div', 'empty-state', `正在翻开 ${dateStr} 的记忆…`));
-
-      const day = await fetchJson(`/api/day/${encodeURIComponent(dateStr)}`);
-      renderDayDetail(day);
-    }
-
-    function renderTimelineCard(item, clickableDate = false) {
-      const wrap = el('div', 'timeline-item');
-      wrap.appendChild(el('div', `timeline-node ${item.scene}`));
-
-      const card = el('article', 'timeline-card');
-      const top = el('div', 'ep-top');
-
-      const left = el('div');
-      const timeLabel = clickableDate ? `${item.date} ${item.time}` : item.time.slice(0, 5);
-      const timeSpan = el('span', 'ep-time', timeLabel);
-      if (clickableDate) {
-        timeSpan.style.cursor = 'pointer';
-        timeSpan.style.color = 'var(--accent)';
-        timeSpan.addEventListener('click', async () => {
+    function renderMomentRow(item, showDate = false) {
+      const row = el('article', 'moment-row');
+      const timeText = showDate ? item.date.slice(5) : item.time.slice(0, 5);
+      const timeEl = el('div', showDate ? 'moment-time clickable' : 'moment-time', timeText);
+      if (showDate) {
+        timeEl.title = `跳转到 ${item.date}`;
+        timeEl.addEventListener('click', async () => {
+          state.activeScene = '';
+          state.activeSpeaker = '';
+          state.query = '';
+          document.getElementById('searchInput').value = '';
+          renderSidebarNav();
           const ym = item.date.slice(0, 7);
           if (ym !== state.currentMonth) await loadCalendar(ym);
           await selectDay(item.date);
         });
       }
-      left.appendChild(timeSpan);
-      left.appendChild(el('span', 'ep-source', item.source_name));
-      top.appendChild(left);
+      row.appendChild(timeEl);
 
-      const meta = SCENE_META[item.scene] || { icon: '🎙', label: item.scene_label || item.scene };
-      top.appendChild(el('span', `scene-pill ${item.scene}`, `${meta.icon} ${meta.label} · ${fmtDuration(item.duration_sec)}`));
-      card.appendChild(top);
-
-      if (item.speakers && item.speakers.length) {
-        const row = el('div', 'people-row');
-        row.style.marginTop = '4px';
-        for (const spk of item.speakers) {
-          const pill = el('span', 'person-pill');
-          pill.appendChild(el(speakerAvatarClass(spk), '', speakerInitial(spk)));
-          pill.appendChild(document.createTextNode(spk));
-          row.appendChild(pill);
-        }
-        card.appendChild(row);
+      const body = el('div');
+      const head = el('div', 'moment-head');
+      head.appendChild(el('span', `scene-tag ${item.scene}`, SCENE_LABELS[item.scene] || item.scene_label));
+      head.appendChild(el('span', 'moment-dur', fmtDuration(item.duration_sec)));
+      const humanSpks = (item.speakers || []).filter(s => !s.includes('公交'));
+      if (humanSpks.length) {
+        head.appendChild(el('span', 'moment-dur', `· ${humanSpks.join('、')}`));
       }
+      body.appendChild(head);
 
       if (item.summary) {
-        card.appendChild(el('div', 'ep-summary', item.summary));
+        body.appendChild(el('p', 'moment-summary', item.summary));
       }
 
       if (item.transcript) {
-        const det = el('details', 'transcript-box');
-        det.appendChild(el('summary', '', '💬 展开对话气泡原文'));
-        det.appendChild(renderChatTranscript(item.transcript));
-        card.appendChild(det);
+        const det = el('details', 'dialogue');
+        const lineCount = item.transcript.split(/\r?\n/).filter(Boolean).length;
+        det.appendChild(el('summary', '', `展开对话原文（${lineCount} 句）`));
+        det.appendChild(renderDialogueLines(item.transcript));
+        body.appendChild(det);
       }
 
-      wrap.appendChild(card);
-      return wrap;
+      row.appendChild(body);
+      return row;
     }
 
-    function renderDayDetail(day) {
+    async function selectDay(dateStr) {
+      state.selectedDate = dateStr;
+      const [y, m] = state.currentMonth.split('-').map(Number);
+      renderCalendar(y, m);
+
       const root = document.getElementById('detailRoot');
+      root.replaceChildren(el('div', 'empty-canvas', `正在翻开 ${dateStr} 的记忆…`));
+
+      const day = await fetchJson(`/api/day/${encodeURIComponent(dateStr)}`);
       root.replaceChildren();
 
-      const nice = formatDateNice(day.date);
-      const hero = el('div', 'day-hero');
-      const heroTop = el('div', 'day-hero-top');
-      const h2 = el('h2', '', nice.title);
-      h2.appendChild(el('span', 'day-weekday', `${nice.year}年 · ${nice.weekday}`));
-      heroTop.appendChild(h2);
-      heroTop.appendChild(el('div', 'day-meta', `${day.count} 段记忆 · 有效人声 ${fmtDuration(day.total_duration_sec)}`));
-      hero.appendChild(heroTop);
+      const info = parseDateTitle(day.date);
+      const header = el('header', 'entry-header');
+      header.appendChild(el('div', 'entry-kicker', `${info.year} · ${info.weekday}`));
+      header.appendChild(el('h1', 'entry-title', info.md));
 
-      if (day.speakers && day.speakers.length) {
-        const peopleRow = el('div', 'people-row');
-        for (const spk of day.speakers) {
-          const pill = el('span', 'person-pill');
-          pill.appendChild(el(speakerAvatarClass(spk), '', speakerInitial(spk)));
-          pill.appendChild(document.createTextNode(spk));
-          peopleRow.appendChild(pill);
+      const meta = el('div', 'entry-meta');
+      meta.append(
+        el('span', '', `${day.count} 段记录`),
+        el('span', 'meta-sep', '·'),
+        el('span', '', `有效人声 ${fmtDuration(day.total_duration_sec)}`)
+      );
+      header.appendChild(meta);
+
+      const people = (day.speakers || []).filter(s => !s.includes('公交') && !s.startsWith('Speaker_'));
+      if (people.length) {
+        const strip = el('div', 'people-strip');
+        for (const spk of people) {
+          const tag = el('span', 'person-tag');
+          tag.appendChild(el('span', personDotClass(spk)));
+          tag.appendChild(document.createTextNode(spk));
+          strip.appendChild(tag);
         }
-        hero.appendChild(peopleRow);
+        header.appendChild(strip);
       }
-      root.appendChild(hero);
+      root.appendChild(header);
 
       if (!day.count && !day.daily_journal) {
-        root.appendChild(el('div', 'empty-state', `${day.date} 暂无语音记忆记录。`));
+        const empty = el('div', 'empty-canvas');
+        empty.appendChild(el('p', '', `${info.md} 还没有记录任何语音记忆。`));
+        root.appendChild(empty);
         return;
       }
 
       if (day.daily_journal) {
-        const diary = el('section', 'diary-card');
-        diary.appendChild(el('div', 'diary-card-head', '📖 当日语音日记与核心摘录'));
-        diary.appendChild(renderSafeMarkdown(day.daily_journal));
-        root.appendChild(diary);
+        const sec = el('section', 'diary-section');
+        sec.appendChild(el('h2', 'section-eyebrow', '每日语音日记'));
+        const card = el('div', 'diary-prose');
+        card.appendChild(renderSafeMarkdown(day.daily_journal));
+        sec.appendChild(card);
+        root.appendChild(sec);
       }
 
       if (day.memories && day.memories.length) {
-        root.appendChild(el('h3', 'timeline-title', '当日记忆时间线'));
-        const tl = el('div', 'timeline');
+        const sec = el('section');
+        sec.appendChild(el('h2', 'section-eyebrow', '时间线片段'));
+        const list = el('div', 'moments-list');
         for (const item of day.memories) {
-          tl.appendChild(renderTimelineCard(item, false));
+          list.appendChild(renderMomentRow(item, false));
         }
-        root.appendChild(tl);
+        sec.appendChild(list);
+        root.appendChild(sec);
       }
     }
 
-    async function runSearch(e) {
-      e.preventDefault();
-      const q = document.getElementById('searchInput').value.trim();
-      const scene = document.getElementById('sceneSelect').value;
-      const speaker = document.getElementById('speakerSelect').value;
+    async function runFilteredView() {
       const params = new URLSearchParams();
-      if (q) params.set('q', q);
-      if (scene) params.set('scene', scene);
-      if (speaker) params.set('speaker', speaker);
+      if (state.query) params.set('q', state.query);
+      if (state.activeScene) params.set('scene', state.activeScene);
+      if (state.activeSpeaker) params.set('speaker', state.activeSpeaker);
+
+      const [y, m] = state.currentMonth.split('-').map(Number);
+      renderCalendar(y, m);
 
       const res = await fetchJson(`/api/search?${params.toString()}`);
       const root = document.getElementById('detailRoot');
       root.replaceChildren();
 
-      const hero = el('div', 'day-hero');
-      const heroTop = el('div', 'day-hero-top');
-      heroTop.appendChild(el('h2', '', `搜索结果（${res.count} 条）`));
-      heroTop.appendChild(el('div', 'day-meta', q ? `关键词：“${q}”` : '按条件筛选'));
-      hero.appendChild(heroTop);
-      root.appendChild(hero);
+      const parts = [];
+      if (state.query) parts.push(`“${state.query}”`);
+      if (state.activeScene) parts.push(SCENE_LABELS[state.activeScene] || state.activeScene);
+      if (state.activeSpeaker) parts.push(state.activeSpeaker);
+
+      const header = el('header', 'entry-header');
+      header.appendChild(el('div', 'entry-kicker', '记忆检索'));
+      header.appendChild(el('h1', 'entry-title', parts.join(' · ') || '全部记忆'));
+      header.appendChild(el('div', 'entry-meta', `共找到 ${res.count} 条相关记录`));
+      root.appendChild(header);
 
       if (!res.results.length) {
-        root.appendChild(el('div', 'empty-state', '没有找到匹配的语音记忆，换个词试试？'));
+        const empty = el('div', 'empty-canvas');
+        empty.appendChild(el('p', '', '没有找到匹配的语音记忆，换个关键词或日期看看。'));
+        root.appendChild(empty);
         return;
       }
-      const tl = el('div', 'timeline');
+
+      const list = el('div', 'moments-list');
       for (const item of res.results) {
-        tl.appendChild(renderTimelineCard(item, true));
+        list.appendChild(renderMomentRow(item, true));
       }
-      root.appendChild(tl);
+      root.appendChild(list);
     }
 
-    /* Theme switcher: auto -> light -> dark */
-    const THEME_CYCLE = ['auto', 'light', 'dark'];
-    const THEME_LABELS = { auto: '🌓 自动', light: '☀️ 浅色', dark: '🌙 深色' };
+    /* Theme switcher */
+    const THEMES = ['auto', 'light', 'dark'];
     function applyTheme(mode) {
-      const root = document.documentElement;
-      if (mode === 'auto') root.removeAttribute('data-theme');
-      else root.setAttribute('data-theme', mode);
-      document.getElementById('themeBtn').textContent = THEME_LABELS[mode];
+      if (mode === 'auto') document.documentElement.removeAttribute('data-theme');
+      else document.documentElement.setAttribute('data-theme', mode);
       localStorage.setItem('hab_theme', mode);
     }
-    const savedTheme = localStorage.getItem('hab_theme') || 'auto';
-    applyTheme(THEME_CYCLE.includes(savedTheme) ? savedTheme : 'auto');
+    applyTheme(localStorage.getItem('hab_theme') || 'auto');
     document.getElementById('themeBtn').addEventListener('click', () => {
       const cur = localStorage.getItem('hab_theme') || 'auto';
-      const next = THEME_CYCLE[(THEME_CYCLE.indexOf(cur) + 1) % THEME_CYCLE.length];
-      applyTheme(next);
+      applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
     });
 
-    /* Keyboard shortcuts: '/' to search, 'Escape' to clear */
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.query = document.getElementById('searchInput').value.trim();
+      renderSidebarNav();
+      if (!state.query && !state.activeScene && !state.activeSpeaker && state.selectedDate) {
+        selectDay(state.selectedDate);
+      } else {
+        runFilteredView();
+      }
+    });
+
+    document.getElementById('prevMonthBtn').addEventListener('click', () => loadCalendar(shiftMonth(state.currentMonth, -1)));
+    document.getElementById('nextMonthBtn').addEventListener('click', () => loadCalendar(shiftMonth(state.currentMonth, 1)));
+
     document.addEventListener('keydown', (e) => {
       const input = document.getElementById('searchInput');
-      if (e.key === '/' && document.activeElement !== input && document.activeElement.tagName !== 'INPUT') {
+      if (e.key === '/' && document.activeElement !== input) {
         e.preventDefault();
         input.focus();
       } else if (e.key === 'Escape' && document.activeElement === input) {
+        input.value = '';
         input.blur();
+        state.query = '';
+        if (state.selectedDate && !state.activeScene && !state.activeSpeaker) selectDay(state.selectedDate);
       }
-    });
-
-    document.getElementById('searchForm').addEventListener('submit', runSearch);
-    document.getElementById('clearSearchBtn').addEventListener('click', () => {
-      document.getElementById('searchInput').value = '';
-      document.getElementById('sceneSelect').value = '';
-      document.getElementById('speakerSelect').value = '';
-      if (state.selectedDate) selectDay(state.selectedDate);
-    });
-    document.getElementById('prevMonthBtn').addEventListener('click', () => loadCalendar(shiftMonth(state.currentMonth, -1)));
-    document.getElementById('nextMonthBtn').addEventListener('click', () => loadCalendar(shiftMonth(state.currentMonth, 1)));
-    document.getElementById('latestBtn').addEventListener('click', async () => {
-      if (!state.latestDate) return;
-      await loadCalendar(state.latestDate.slice(0, 7));
-      await selectDay(state.latestDate);
     });
 
     (async function init() {
       await loadStats();
       await loadCalendar(state.currentMonth);
-      if (state.selectedDate) {
-        await selectDay(state.selectedDate);
-      }
+      if (state.selectedDate) await selectDay(state.selectedDate);
     })();
   </script>
 </body>
