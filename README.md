@@ -1,171 +1,252 @@
 <div align="center">
 
-# 🎙️ Home Audio Brain
+<img src="assets/logo.svg" alt="Home Audio Brain Logo" width="84" />
 
-**Turn your everyday spoken thoughts, meetings, and verbal commitments into a private, searchable, actionable Second Brain for every AI Agent.**
+# Home Audio Brain
 
-*Multi-Source Capture (DJI Mic / Desktop Dual-Track Meeting / Phone Upload) · Local ASR & One-Click Voiceprint Learning · Commitments & People Graph · Editorial Diary UI · Hybrid Semantic Search · Universal Multi-Agent Memory (MCP + CLI JSON + Skill)*
+**Give your AI Agents a real-world voice memory — 100% local, zero subscriptions, works with any mic.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Ubuntu%20%7C%20Docker-lightgrey.svg)](#quick-start)
-[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg)](#testing)
-[![Zero Cloud Lock-in](https://img.shields.io/badge/Privacy-100%25%20Local--First-b85d43.svg)](#privacy--data-ownership)
+[![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
+
+<p>
+  <a href="#-see-it-in-action">Demo</a> •
+  <a href="#-the-aha-moment">Aha Moment</a> •
+  <a href="#-why-home-audio-brain">Comparison</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-connect-any-ai-agent">Connect Agents</a>
+</p>
 
 </div>
 
 ---
 
-## ✨ Why Home Audio Brain?
+## 🎬 See It in Action
 
-Typing notes and writing daily journals has too much friction — most of our best ideas, verbal commitments, and life moments happen **while walking, commuting, in online meetings, or talking with friends**.
+> A calm, Craft/Day One–inspired **Editorial Voice Diary** (Light Mode) paired with an actionable **People Graph & Commitments Tracker** (Dark Mode) — served locally with zero frontend build tools.
 
-Commercial AI pendants lock your voice in proprietary clouds with monthly subscriptions and low-bitrate Bluetooth audio. **Home Audio Brain** gives you a sovereign, open-source alternative:
+<p align="center">
+  <img src="assets/demo-light.png" alt="Home Audio Brain — Light Mode Editorial Daily Voice Journal & Calendar" width="100%" />
+</p>
 
-- **Multi-source, high-fidelity capture freedom**: Pair with an 11g **DJI Mic Mini 2S** (32-bit float / 48kHz onboard recording), run **desktop companion capture** (solo anti-playback filter + Windows WASAPI dual-track online meeting recording), or send quick voice notes from your phone via **LAN / iOS Shortcuts upload** (`POST /api/upload`) or Syncthing.
-- **From passive archive to actionable memory**: Automatically tracks **verbal commitments** (who promised what to whom, with resolved due dates) and builds a **People Graph** — directly callable by **Claude Code, Codex CLI, Cursor, Antigravity, and Pi (`pi-coding-agent`)**.
-- **Zero subscriptions, zero lock-in**: Runs 100% locally on CPU or GPU. Memories live forever in plain **Markdown** + a single-file **SQLite** database, complete with **one-click cascading privacy wipe**.
-
----
-
-## 🚀 Key Features
-
-| Capability | What It Does |
-| :--- | :--- |
-| **📅 Editorial Diary Calendar UI** | Zero-dependency local Web dashboard (`python -m core.cli web`) inspired by Craft & Day One: monthly calendar, daily journals, **Commitments view**, **People Profile view**, live **system health indicator**, and **one-click privacy wipe**. |
-| **✅ Actionable Commitments & People Graph** | Extracts verbal promises & action items from both LLM summaries and offline transcripts (resolving relative dates against recording date), aggregates per-person interaction timelines, and exposes them to Agents via MCP & CLI. |
-| **🗣️ One-Click Web Speaker Enroll (`CAM++`)** | Click any `[UNKNOWN]` speaker badge in the Web transcript to assign a real name and **incrementally fuse their voiceprint (`--merge`)** while syncing SQLite, Markdown, and commitments; supports `IGNORED_SPEAKERS` for transit announcements. |
-| **🧠 Deterministic NL Query Parser + Hybrid Search** | Deterministically parses relative dates (*"last Friday"*, *"past 3 days"*), speakers, and scenes in code before running single-file SQLite **FTS5 trigram + local semantic vectors (BGE / Ollama / OpenAI) + RRF**; extensible via the `MemorySource` protocol. |
-| **💻 Desktop Companion & Dual-Track Meetings** | Pure-Python streaming `SpeechSegmenter` (**1s circular PreRoll + 5-min 1s-overlap hard cut**). `solo` mode suppresses computer speaker playback via WASAPI loopback; `meeting` mode concurrently captures mic `[Me]` + system loopback `[Remote]`. |
-| **📱 LAN / iOS Shortcuts Upload** | Built-in `POST /api/upload` (multipart form & raw binary), atomic `.part` writes, MD5 dedup, and optional `WEB_AUTH_TOKEN` write-route protection (see [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md)). |
-| **🏷️ Personal Hotwords & 4-Scene Routing** | Maintain a custom `hotwords.txt` glossary for deterministic ASR typo correction + LLM context hints, paired with automatic `monologue` / `social` / `meeting` / `ambient` classification and verbal bookmarks. |
-| **🔔 Scheduled Daily Digest Push** | Automatically generates and pushes your Daily Voice Journal + open commitments via **Feishu / WeCom / Telegram / Bark / Generic Webhook**, stripping raw transcripts and redacting private memories & private commitments. |
-| **🤖 Universal Multi-Agent Memory** | **stdio MCP Server** (6 native tools for Claude Code, Codex, Cursor, Antigravity), **CLI `--json` + `SKILL.md`** (zero-plugin native fit for **Pi**), and **Local REST API** (`http://127.0.0.1:8765/api/*`). |
+<p align="center">
+  <img src="assets/demo-dark-people.png" alt="Home Audio Brain — Dark Mode People Graph & Open Commitments" width="100%" />
+</p>
 
 ---
 
-## 🏗️ Architecture
+## ⚡ The "Aha Moment"
+
+Your best ideas, verbal promises, and honest conversations don't happen in a Markdown editor — they happen **on walks, over lunch, and in online meetings**.
+
+With **Home Audio Brain**, you clip on an 11g recorder (or run desktop meeting mode) and forget about it. The next day, while coding in **Claude Code, Cursor, Codex, Antigravity, or Pi**, you simply ask:
 
 ```text
-[Capture]     DJI Mic Mini 2S (USB Auto-Pull) | Desktop Solo / WASAPI Dual-Track | Phone Upload / Syncthing
-                   │  Unified AudioSource Contract + .meta.json Timeline + Streaming SpeechSegmenter (PreRoll)
-                   ▼
-[1] Preprocess     FFmpeg 85Hz highpass → EBU R128 loudnorm → 16kHz ASR WAV + 24kHz Opus
-                   ▼
-[2] Transcribe     Silero VAD → SenseVoiceSmall → Hotword Refinement → CAM++ Multi-Speaker Voiceprints
-                   ▼
-[3] Structure      4-Scene Router + Voice Bookmarks + Commitment Extractor + Dual-Mode Privacy LLM (Cloud / Ollama)
-                   ▼
-[4] Memory Hub     Single-file SQLite (FTS5 + Local Vectors + Commitments/People) + Obsidian Markdown Vault
-                   ├── 📅 Editorial Web Diary & REST API  (One-Click Enroll / Health / Privacy Wipe / Upload)
-                   ├── 🤖 MCP Server (stdio)              (6 Tools: Search / Day / Commitments / People)
-                   ├── ⚡ CLI --json + SKILL.md           (Pi / Bash-first Agents)
-                   └── 🔔 Scheduled Webhook Notifier      (Feishu / WeCom / Telegram / Bark / Webhook)
+You:   "What did I promise Alex at hotpot last Friday?"
+
+Agent: → calls list_open_commitments(person="Alex")
+       → calls search_voice_memory(query="last Friday Alex")
+
+Agent: "On 2026-12-16 at 12:20 (Lunch with Alex), you promised to send him
+        the API pricing sheet & architecture diagram by next Wednesday (2026-12-23).
+        Status: OPEN. Want me to draft the email now?"
 ```
+
+No manual note-taking. No cloud vendor holding your private conversations hostage.
 
 ---
 
-## ⚡ Quick Start
+## 🥊 Why Home Audio Brain?
 
-Requirements: **Python >= 3.11** and **FFmpeg** (`ffprobe` included). Runs smoothly on CPU; automatically uses CUDA GPU when available.
+| Dimension | **Home Audio Brain** | Commercial AI Pendants *(Plaud / Limitless / Omi)* | Phone-Only Recording Apps |
+| :--- | :---: | :---: | :---: |
+| **Monthly Subscription** | **\$0 forever (MIT)** | \$19 – \$29 / month | Free / Paid Credits |
+| **Audio Fidelity** | **32-bit float / 48kHz** *(DJI Mic)* + **WASAPI Dual-Track** | Low-bitrate Bluetooth | Phone mic only |
+| **Native Multi-Agent Memory** | **MCP (6 tools) + CLI `--json` + `SKILL.md`** | Locked inside vendor app | Manual webhook push |
+| **Online PC Meetings** | **Dual-track `[Me]` + `[Remote]`** & anti-playback filter | Not designed for desktop | Speaker echo / muted |
+| **Speaker Learning** | **1-Click Web Enroll + `--merge`** *(no drift)* | Cloud-only / Limited | Phone-side only |
+| **Data Sovereignty** | **Plain Markdown + 1 SQLite file + 1-Click Wipe** | Proprietary cloud | Mobile sandbox |
 
-### Windows (PowerShell)
+---
 
-```powershell
-winget install --id Gyan.FFmpeg -e
+## 🔥 Core Capabilities
+
+1. **Multi-Source Capture, One Unified Timeline**
+   - **Wearable**: Native USB auto-pull for **DJI Mic Mini 2S** (`TX_MIC*` / `DJI*`, MD5 dedup, optional HDD raw cold archive + 100% checksum-verified mic cleanup).
+   - **Desktop**: Pure-Python streaming `SpeechSegmenter` (**1s circular PreRoll + 5-min 1s-overlap hard cut**). `solo` mode suppresses YouTube/music speaker playback; `meeting` mode concurrently records mic + Windows WASAPI loopback.
+   - **Mobile Lightweight**: Built-in `POST /api/upload` for **iOS Shortcuts / LAN browser** + Syncthing folder sync — no heavy mobile app required.
+2. **Actionable Commitments & People Graph**
+   - Extracts verbal promises with resolved due dates (anchored to recording date, not today) and builds per-person timelines, directly queryable via MCP, CLI, and Web UI.
+3. **One-Click Speaker Enroll & Personal Hotwords**
+   - Click any `[UNKNOWN]` label in the Web transcript to assign a real name and incrementally fuse their `CAM++` voiceprint (`--merge`), syncing SQLite, Markdown, and commitments.
+   - Maintain `hotwords.txt` for deterministic ASR typo correction + LLM context hints.
+4. **Deterministic Query Parser + Single-File Hybrid Search**
+   - Deterministically parses relative dates (*"last Friday"*, *"past 3 days"*), speakers, and scenes in code before running **SQLite FTS5 trigram + local semantic vectors (`BGE` / `Ollama` / `OpenAI`) + RRF** — extensible via `MemorySource`.
+5. **Privacy-First Automation & Scheduled Digest**
+   - Sensitive keywords (`PRIVATE_KEYWORDS`) force local **Ollama** inference; scheduled daily digests push to **Feishu / WeCom / Telegram / Bark / Generic Webhook** with automatic redaction of private memories and private commitments.
+
+<details>
+<summary><b>📄 Peek at Real Outputs (Obsidian Daily Journal + MCP JSON)</b></summary>
+
+```markdown
+---
+type: daily-journal
+date: 2026-12-16
+episode_count: 3
+total_duration_sec: 3665.0
+---
+# 2026-12-16 Voice Journal
+
+## Highlights
+- Morning walk: designed the Commitments + People Graph MCP loop for coding agents.
+- Lunch with Alex: reviewed one-click speaker enrollment and open-source launch plan.
+
+## Open Commitments
+- [ ] Send API pricing sheet & architecture diagram to Alex — Me — 2026-12-23
+```
+
+```json
+{
+  "tool": "list_open_commitments",
+  "count": 1,
+  "commitments": [
+    {
+      "id": 1,
+      "owner": "Me",
+      "counterparty": "Alex",
+      "content": "Send API pricing sheet & architecture diagram",
+      "due_date": "2026-12-23",
+      "status": "open",
+      "recorded_date": "2026-12-16"
+    }
+  ]
+}
+```
+
+</details>
+
+---
+
+## 🚀 Quick Start
+
+### Option A: 30-Second Zero-GPU Trial (Web UI + 111 Tests, No PyTorch)
+
+```bash
 git clone https://github.com/Hubert-hwk/home-audio-brain.git
 cd home-audio-brain
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[asr]"              # Optional desktop/WASAPI capture: pip install -e ".[asr,desktop]"
-Copy-Item .env.example .env
-python -m core.cli doctor
+# Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q                      # Verify all 111 pure-CPU tests pass
+python -m core.cli web --open  # Open http://127.0.0.1:8765
 ```
 
-### Ubuntu / Debian (22.04 / 24.04)
+### Option B: Full Local ASR + Desktop Dual-Track Capture
+
+Requirements: **Python >= 3.11** and **FFmpeg** (`winget install Gyan.FFmpeg` / `sudo apt install ffmpeg`).
 
 ```bash
-sudo apt update && sudo apt install -y ffmpeg libsndfile1 python3-venv python3-pip
-git clone https://github.com/Hubert-hwk/home-audio-brain.git
-cd home-audio-brain
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[asr,linux]"
+pip install -e ".[asr,desktop]"   # Linux USB events: add ",linux"
 cp .env.example .env
 python -m core.cli doctor
 ```
 
-> Dev / CI without PyTorch: `pip install -e ".[dev]"` runs all **111 pure-CPU unit tests** (`pytest -q`).
-
----
-
-## 🛠️ Daily Workflow
+<details>
+<summary><b>🛠️ Essential Daily Commands</b></summary>
 
 ```bash
-# 1. Register or incrementally calibrate voiceprints (or click any speaker directly in Web UI)
+# Voiceprints (or click any speaker directly in Web UI)
 python -m core.cli register-voice ./my_voice.wav
 python -m core.cli register-voice ./alex.wav --name Alex --merge
 
-# 2. Multi-source capture: DJI USB pull / desktop solo / online dual-track meeting
+# Multi-source capture
 python -m core.cli pull-usb --once --raw-archive D:/VoiceArchive/raw --delete-source
-python -m core.cli listen --mode solo                   # PC mic with speaker-playback suppression
-python -m core.cli listen --mode meeting                # Windows WASAPI dual-track meeting capture
+python -m core.cli listen --mode solo      # PC mic + speaker playback suppression
+python -m core.cli listen --mode meeting   # Windows WASAPI dual-track meeting capture
 
-# 3. Personal hotwords & deterministic natural-language hybrid search
+# Hotwords, deterministic NL search, commitments & people
 python -m core.cli hotwords add Antigravity --alias anti-gravity
-python -m core.cli search "last Friday architecture" --json
-
-# 4. Track verbal commitments & inspect People Graph
+python -m core.cli search "last Friday Alex" --json
 python -m core.cli commitments list --status open --json
-python -m core.cli commitments done 12
 python -m core.cli person Alex --json
 
-# 5. Launch the Editorial Web UI + REST API (speaker enroll / phone upload / health / wipe)
-python -m core.cli web --open                           # http://127.0.0.1:8765
-
-# 6. Synthesize & push Daily Voice Journal
+# Daily journal + scheduled webhook digest
 python -m core.cli daily --date today --push
-python -m core.cli daily --schedule                     # Auto-push daily at DAILY_SUMMARY_TIME
+python -m core.cli daily --schedule
 ```
+
+</details>
 
 ---
 
 ## 🤖 Connect Any AI Agent (One Command)
-
-Different people use different agents — **Home Audio Brain** adapts to all of them out of the box:
 
 ```bash
 python -m core.cli setup-agent claude-code
 python -m core.cli setup-agent codex
 python -m core.cli setup-agent cursor
 python -m core.cli setup-agent antigravity
-python -m core.cli setup-agent pi --install-skill   # installs ~/.agents/skills/home-audio-brain/SKILL.md
+python -m core.cli setup-agent pi --install-skill   # Installs ~/.agents/skills/home-audio-brain/SKILL.md
 ```
 
-| Agent | Integration Mode | Capabilities |
+| Agent Ecosystem | Integration | What It Gets |
 | :--- | :--- | :--- |
-| **Claude Code / Codex / Cursor / Antigravity** | **MCP Server** (`python -m core.cli mcp`) | 6 native tools: `search_voice_memory`, `get_day_memories`, `list_recent_memories`, `get_memory_stats`, `list_open_commitments`, `get_person_history` |
-| **Pi (`pi-coding-agent`) & Shell Agents** | **CLI `--json` + `SKILL.md`** | Zero plugins, minimal token overhead (`search`, `day`, `commitments`, `person`, `hotwords`, `status` with `--json`) |
-| **Apps / iOS Shortcuts / n8n / Mobile** | **Local REST API** (`localhost:8765`) | `/api/stats`, `/api/health`, `/api/calendar`, `/api/day/{date}`, `/api/search`, `/api/commitments`, `/api/people`, `/api/person/{name}`, `/api/upload` |
+| **Claude Code / Codex / Cursor / Antigravity** | **MCP Server** (`python -m core.cli mcp`) | 6 tools: `search_voice_memory`, `get_day_memories`, `list_recent_memories`, `get_memory_stats`, `list_open_commitments`, `get_person_history` |
+| **Pi (`pi-coding-agent`) & Shell Agents** | **CLI `--json` + `SKILL.md`** | Zero plugins, minimal token footprint (`search`, `day`, `commitments`, `person`, `hotwords`, `status`) |
+| **iOS Shortcuts / n8n / Mobile** | **REST API** (`localhost:8765`) | `/api/stats`, `/api/health`, `/api/calendar`, `/api/day/{date}`, `/api/search`, `/api/commitments`, `/api/people`, `/api/upload` |
 
 ---
 
-## 🔒 Privacy & Data Ownership
+## 🏗️ Architecture & Project Map
 
-- All `.env`, `data/`, `models/`, `*.db`, `*.npy`, and audio files are gitignored by default.
-- Hits on `PRIVATE_KEYWORDS` automatically force local **Ollama** inference; daily webhook pushes automatically redact private memories and private commitments.
-- **One-click cascading privacy wipe** (`DELETE /api/memory/{id}`) removes SQLite indices, vectors, commitments, `tasks.db` transcripts, Markdown files, archived audio, and sidecar metadata with an audit trail. Set `WEB_AUTH_TOKEN` when exposing on LAN/Tailscale.
-- Your entire memory archive lives in portable Markdown (`data/vault/`) + a single SQLite file (`data/memory.db`).
+```text
+home-audio-brain/
+├── core/
+│   ├── audio_source.py      # Unified 16kHz PCM AudioSource contract + .meta.json timeline
+│   ├── speech_segmenter.py  # Pure-Python 1s PreRoll + 5-min overlap segmenter + playback guard
+│   ├── desktop_capture.py   # PC mic solo anti-playback + concurrent WASAPI dual-track meeting
+│   ├── usb_auto_pull.py     # DJI Mic Mini 2S auto-pull + HDD cold archive + verified cleanup
+│   ├── asr_diarize.py       # Silero VAD + SenseVoiceSmall + CAM++ multi-speaker voiceprints
+│   ├── hotwords.py          # Personal glossary deterministic correction + LLM hint injection
+│   ├── query_parser.py      # Deterministic NL date/speaker/scene parser
+│   ├── memory.py            # Single-file SQLite (FTS5 + local vectors + commitments + people)
+│   ├── memory_sources.py    # Pluggable MemorySource registry (voice, notes, future sources)
+│   ├── mcp_server.py        # Zero-dependency stdio MCP Server (6 tools)
+│   ├── web_server.py        # Zero-dependency REST API + LAN upload + WEB_AUTH_TOKEN + health
+│   ├── web_ui.html          # Editorial Diary Calendar, Commitments, People Graph, 1-Click Enroll
+│   └── notifier.py          # Privacy-safe daily digest push (Feishu/WeCom/Telegram/Bark/Webhook)
+├── docs/                    # Architecture decisions, roadmap, mobile sync guide
+├── skills/                  # Portable SKILL.md for CLI/Bash-first Agents
+└── tests/                   # 111 fast pure-CPU unit & integration tests
+```
+
+---
+
+## 🔒 Privacy & Data Sovereignty
+
+- **100% Local-First**: `.env`, `data/`, `models/`, `*.db`, `*.npy`, and audio files are gitignored by default.
+- **Private Routing & Push Redaction**: Hitting `PRIVATE_KEYWORDS` forces local **Ollama**; daily digests automatically redact private memories and private commitments.
+- **Cascading Privacy Wipe**: `DELETE /api/memory/{id}` purges SQLite indices, vectors, commitments, `tasks.db` transcripts, Markdown, audio, and sidecar metadata. Set `WEB_AUTH_TOKEN` when exposing on LAN/Tailscale.
 
 ## 🧪 Testing
 
-See [`docs/decisions.md`](docs/decisions.md), [`docs/roadmap.md`](docs/roadmap.md), and [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md).
-
 ```bash
-pytest -q             # Run all 111 pure-CPU unit tests
-pytest --cov=core -q  # Check coverage
+pytest -q             # 111 pure-CPU tests (~10s, zero GPU required)
+pytest --cov=core -q
 ```
+
+---
+
+## 🌟 Star History
+
+If **Home Audio Brain** gives your AI Agents a superpower or saves you from paying monthly pendant subscriptions, consider leaving a ⭐!
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Hubert-hwk/home-audio-brain&type=Date)](https://star-history.com/#Hubert-hwk/home-audio-brain&Date)
 
 ## 📄 License
 

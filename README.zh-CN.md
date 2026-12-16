@@ -1,139 +1,190 @@
 <div align="center">
 
-# 🎙️ Home Audio Brain
+<img src="assets/logo.svg" alt="Home Audio Brain Logo" width="84" />
 
-**把你每天随口说出的想法、对话与口头承诺，沉淀为私密、可检索、所有 AI Agent 都能直接行动的「个人语音第二大脑」。**
+# Home Audio Brain
 
-*多源无感采集（DJI 录音笔 / 桌面会议双轨 / 手机一键传）· 本地 ASR 与一键认人声纹进化 · 承诺闭环与人物档案 · 杂志风电子日记看板 · 混合语义检索 · 全 Agent 通用记忆层（MCP + CLI JSON + Skill）*
+**给你的 Claude Code / Cursor / Pi 装上「现实世界的耳朵与长期记忆」——100% 本地、零订阅、不绑死硬件。**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Ubuntu%20%7C%20Docker-lightgrey.svg)](#快速开始)
-[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg)](#测试与架构文档)
-[![Zero Cloud Lock-in](https://img.shields.io/badge/Privacy-100%25%20Local--First-b85d43.svg)](#隐私与数据主权)
+[![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
+[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
+
+<p>
+  <a href="#-实机效果一览">实机效果</a> •
+  <a href="#-顿悟时刻-aha-moment">使用场景</a> •
+  <a href="#-为什么选-home-audio-brain">横向对比</a> •
+  <a href="#-快速开始">快速开始</a> •
+  <a href="#-一键接入任意-ai-agent">接入 Agent</a>
+</p>
 
 </div>
 
 ---
 
-## ✨ 为什么做 Home Audio Brain？
+## 🎬 实机效果一览
 
-人的信息输出方式，第一是思想，第二就是说话；靠打字和写日记的摩擦成本太高——我们最好的灵感、口头约定和珍贵的生活瞬间，大多发生在**散步、通勤、开线上会议、和朋友吃饭聊天**的时候。
+> 借鉴 Craft / Day One 的**极简暖纸风《每日语音日记》**（浅色模式），叠加可闭环的**人物关系档案与口头承诺追踪**（深色模式）——纯标准库本地运行，零前端构建依赖。
 
-商业 AI 录音吊坠普遍受限于蓝牙低码率、云端隐私隐患和按月付费。**Home Audio Brain** 提供了一条更自由的开源路径：
+<p align="center">
+  <img src="assets/demo-light.png" alt="Home Audio Brain — 浅色模式电子日记与月度日历看板" width="100%" />
+</p>
 
-- **多源高保真硬件自由**：主力搭配 **DJI Mic Mini 2S**（11g 超轻、48kHz / 32-bit float 机内无损录制），桌面端支持 **PC 伴随收音（防外放污染）与 Windows WASAPI 线上会议双轨收音**，手机端免装重型 App 支持 **局域网/iOS 快捷指令一键上传** 与 Syncthing 同步。
-- **从“能搜”升级到“能行动”**：自动沉淀**口头承诺待办（Commitments）**与**人物关系档案（People Graph）**，不仅人在 Web 看板里可勾选闭环，你的 **Claude Code、Codex、Cursor、Antigravity、Pi** 在写代码或处理日程时也能直接调用。
-- **零商业订阅、永不锁死**：纯本地 CPU/GPU 即可运行，所有记忆以**纯 Markdown** + **单文件 SQLite** 永久保存在你自己的硬盘上，支持**一键彻底隐私抹除**。
-
----
-
-## 🚀 核心特性
-
-| 核心模块 | 能力说明 |
-| :--- | :--- |
-| **📅 电子日记日历 Web 看板** | 零外部依赖本地 Web 服务（`python -m core.cli web`），借鉴 Craft / Day One / Notion Calendar 极简暖纸排版：月度日历、当日语音日记、待办承诺视图、人物档案页、系统健康状态灯与一键隐私抹除。 |
-| **✅ 口头承诺闭环 + 人物档案** | 自动从对话中提取「谁答应了谁什么事 + 截止时间」，按录音真实日期解析相对时间；点击人物即可回顾历次对话脉络、累计时长与未闭环约定，并通过 MCP / CLI 直接暴露给外部 Agent。 |
-| **🗣️ 一键认人 + 声纹增量进化（CAM++）** | 在 Web 看板剧本原文里**点击 `[UNKNOWN]` 即可一键指定姓名并同步 `--merge` 增量融合声纹**（同时回填数据库、Markdown 与承诺关联）；支持 `IGNORED_SPEAKERS` 自动屏蔽公交/地铁报站。 |
-| **🧠 确定性时间/人物解析 + 混合语义检索** | 先在代码中确定性拆解「上周五和老王聊的方案」「最近3天」等过滤条件，再在单文件 `memory.db` 中融合 **FTS5 中文 trigram** + **本地语义向量（BGE / Ollama / OpenAI）** + **RRF 融合排序**；预留可插拔 `MemorySource` 契约。 |
-| **💻 桌面伴随收音 & 会议双轨模式** | 内置纯 Python 流式切段器（**1 秒环形前滚 PreRoll + 5 分钟 1 秒重叠硬切**）；`solo` 模式利用 WASAPI 自动过滤电脑刷视频/听歌外放，`meeting` 模式双线程并发混录麦克风 `[我]` 与系统回采 `[对方]`。 |
-| **📱 局域网一键上传 + 手机轻量补位** | 内置 `POST /api/upload`（兼容网页表单、curl 与 iOS 快捷指令），`.part` 原子落盘 + MD5 去重自动入队；支持可选 `WEB_AUTH_TOKEN` 保护写接口（详见 [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md)）。 |
-| **🏷️ 个人热词表（Hotwords）+ 4 场景分流** | 配置个人专有名词/人名热词表（`hotwords.txt`）自动纠偏同音错字并注入 LLM 精校提示；自动区分 `monologue`、`social`、`meeting`、`ambient` 四类场景与口头标记。 |
-| **🔔 定时每日简报 + 多渠道脱敏推送** | 每天固定时间（如 `22:30`）自动合成《每日语音日记》与未闭环承诺，推送到 **飞书 / 企业微信 / Telegram / Bark / 通用 Webhook**，自动剥离原文并屏蔽私密记忆与私密承诺。 |
-| **🤖 跨 Agent 三栖适配层** | **stdio MCP Server**（6 个原生工具，适配 Claude Code / Codex / Cursor / Antigravity）、**CLI `--json` + `SKILL.md`**（零插件适配 **Pi**）、**本地 REST API**，内置 `setup-agent` 一键生成配置。 |
+<p align="center">
+  <img src="assets/demo-dark-people.png" alt="Home Audio Brain — 深色模式人物档案与待闭环口头承诺" width="100%" />
+</p>
 
 ---
 
-## 🏗️ 系统架构与数据流
+## ⚡ 顿悟时刻（Aha Moment）
+
+最好的灵感、口头约定和真诚交流，从来不发生在文档编辑器里——它们发生在**散步、吃火锅、通勤和线上会议**时。
+
+用 **Home Audio Brain**，出门别上一颗 11g 录音麦（或在电脑前开会议双轨模式），完全不用操心。第二天你在 **Claude Code / Cursor / Codex / Antigravity / Pi** 里写代码时，随口问一句：
 
 ```text
-[多源采集]  DJI Mic Mini 2S (USB 自动拉取) | 桌面伴随/WASAPI 会议双轨 | 手机快捷上传/Syncthing
-                 │  统一 AudioSource 契约 + .meta.json 真实时间轴 + 流式前滚切段 (PreRoll)
-                 ▼
-[1] 声学预处理   FFmpeg 85Hz 高通 → EBU R128 loudnorm → 16kHz ASR WAV + 24kHz Opus 归档
-                 ▼
-[2] 转写与声纹   Silero VAD → SenseVoiceSmall → 热词纠偏 (Hotwords) → CAM++ 多人声纹
-                 ▼
-[3] 认知与闭环   4 场景分流 + 口头标记 + 承诺抽取 (Commitments) + 双模隐私 LLM (云端 / Ollama)
-                 ▼
-[4] 个人记忆库   单文件 SQLite（FTS5 + 本地向量 + 承诺/人物图谱）+ Obsidian Markdown Vault
-                 ├── 📅 暖纸风 Web 看板 & REST API （一键认人 / 健康诊断 / 隐私抹除 / 手机上传）
-                 ├── 🤖 本地 MCP Server (stdio)    （6 大工具：检索 / 日记 / 承诺 / 人物档案）
-                 ├── ⚡ CLI --json + SKILL.md      （Pi / 极简 Bash Agent 零插件调用）
-                 └── 🔔 多渠道定时简报推送          （飞书 / 企微 / Telegram / Bark / Webhook）
+你：   「上周五和老王吃火锅时，我答应他发什么来着？」
+
+Agent：→ 自动调用 list_open_commitments(person="老王")
+       → 自动调用 search_voice_memory(query="上周五和老王")
+
+Agent：「12 月 16 日 12:20（和老王吃重庆火锅），你答应下周三（2026-12-23）前
+        把接口报价单和架构图发给他。当前状态：未闭环。要我现在帮你起草邮件吗？」
 ```
+
+不用手动记笔记，不用按月给商业硬件交订阅费，隐私原声永远留在你自己的硬盘里。
 
 ---
 
-## ⚡ 快速开始
+## 🥊 为什么选 Home Audio Brain？
 
-环境要求：**Python >= 3.11**、**FFmpeg**（含 `ffprobe`）。纯 CPU 即可运行，有 NVIDIA GPU 时自动启用 CUDA。
+| 维度 | **Home Audio Brain** | 商业 AI 录音吊坠 *（Plaud / Limitless / Omi）* | 纯手机录音 App |
+| :--- | :---: | :---: | :---: |
+| **订阅费用** | **¥0 永久开源（MIT）** | ¥140 – ¥210 / 月 | 免费 / 按量计费 |
+| **收音音质与场景** | **32-bit float / 48kHz** *（DJI Mic）* + **PC 会议双轨** | 蓝牙低码率压缩 | 仅手机麦克风 |
+| **AI Agent 原生记忆** | **MCP 6 大工具 + CLI `--json` + `SKILL.md`** | 数据锁在厂商 App 内 | 仅单向 Webhook 推送 |
+| **电脑线上会议** | **WASAPI 双轨 `[我]` + `[对方]`** & 自动防外放污染 | 非桌面场景 | 外放回声 / 易被抢麦 |
+| **认人与声纹进化** | **看板点击一键认人 + `--merge` 增量融合** | 云端托管 / 受限 | 仅手机端局部生效 |
+| **数据主权与隐私** | **纯 Markdown + 单文件 SQLite + 一键级联抹除** | 依赖厂商云端 | 手机沙盒内 |
 
-### Windows 10 / 11（PowerShell）
+---
 
-```powershell
-winget install --id Gyan.FFmpeg -e
+## 🔥 五大核心能力
+
+1. **多源采集，自动拼入同一条人生时间轴**
+   - **随身主力**：深度适配 **DJI Mic Mini 2S**（识别 `TX_MIC*` / `DJI*` 无卷标目录，MD5 去重、可选机械硬盘冷归档 + 100% 校验后清理）。
+   - **桌面办公**：内置纯 Python 流式 `SpeechSegmenter`（**1 秒环形前滚 PreRoll + 5 分钟 1 秒重叠硬切**）；`solo` 模式自动过滤刷视频/听歌外放，`meeting` 模式双线程并发混录麦克风与 Windows WASAPI 系统回采。
+   - **手机轻量补位**：内置 `POST /api/upload` 适配 **iOS 快捷指令 / 局域网网页一键上传** + Syncthing 目录同步，免装重型手机 App。
+2. **口头承诺闭环 + 人物关系档案（People Graph）**
+   - 自动抽取「谁答应了谁什么事 + 按录音真实日期解析的截止日」，点击人物即见历次对话脉络与未完成约定，并直接开放给外部 AI Agent。
+3. **Web 看板一键认人 + 个人热词表**
+   - 在剧本原文里点击任意 `[UNKNOWN]` 即可指定真实姓名并同步触发 `CAM++ --merge` 增量学习声纹（同步回填数据库、Markdown 与承诺关联）。
+   - 配置 `hotwords.txt` 个人专有名词表，自动纠偏同音错字并注入 LLM 精校上下文。
+4. **确定性查询解析 + 单文件混合语义检索**
+   - 先用确定性代码解析「上周五」「最近 3 天」「和老王」等条件，再在单文件 `memory.db` 内融合 **FTS5 中文 trigram + 本地语义向量（BGE / Ollama / OpenAI）+ RRF 排序**；内置可插拔 `MemorySource` 契约。
+5. **隐私前置 + 多渠道定时简报**
+   - 命中 `PRIVATE_KEYWORDS` 强制走本地 **Ollama**；每晚定时合成《每日语音日记》与未闭环承诺推送到 **飞书 / 企业微信 / Telegram / Bark / 通用 Webhook**，自动脱敏原文并屏蔽私密记忆与私密承诺。
+
+<details>
+<summary><b>📄 展开查看真实产出样例（Obsidian 每日语音日记 + MCP 返回 JSON）</b></summary>
+
+```markdown
+---
+type: daily-journal
+date: 2026-12-16
+episode_count: 3
+total_duration_sec: 3665.0
+---
+# 2026-12-16 语音日记
+
+## 今日概览
+早上散步把语音第二大脑的「承诺闭环」想透了，中午和老王吃火锅聊完开源路线，下午开线上架构同步会定了发布节奏。
+
+## 推进事项与待办承诺
+- [ ] 下周三前把接口报价单和架构图发给老王 — 我 — 2026-12-23
+- [ ] 本周五前在 GitHub 发布亮暗双色看板截图 — 我 — 2026-12-18
+```
+
+```json
+{
+  "tool": "list_open_commitments",
+  "count": 1,
+  "commitments": [
+    {
+      "id": 1,
+      "owner": "我",
+      "counterparty": "老王",
+      "content": "下周三前把接口报价单和架构图发给老王",
+      "due_date": "2026-12-23",
+      "status": "open",
+      "recorded_date": "2026-12-16"
+    }
+  ]
+}
+```
+
+</details>
+
+---
+
+## 🚀 快速开始
+
+### 方式一：30 秒免 GPU 轻装体验（跑通 111 个单测 + 打开 Web 看板，免装 PyTorch）
+
+```bash
 git clone https://github.com/Hubert-hwk/home-audio-brain.git
 cd home-audio-brain
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[asr]"              # 如需桌面实时收音/WASAPI 会议双轨：pip install -e ".[asr,desktop]"
-Copy-Item .env.example .env
-python -m core.cli doctor
+# Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q                      # 验证全部 111 个纯 CPU 单元测试
+python -m core.cli web --open  # 启动本地看板：http://127.0.0.1:8765
 ```
 
-### Ubuntu / Debian（22.04 / 24.04）
+### 方式二：完整本地 ASR + 桌面会议双轨收音
+
+环境要求：**Python >= 3.11** 与 **FFmpeg**（Windows：`winget install Gyan.FFmpeg`；Ubuntu：`sudo apt install ffmpeg`）。
 
 ```bash
-sudo apt update && sudo apt install -y ffmpeg libsndfile1 python3-venv python3-pip
-git clone https://github.com/Hubert-hwk/home-audio-brain.git
-cd home-audio-brain
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[asr,linux]"
+pip install -e ".[asr,desktop]"   # Linux USB 事件驱动可追加 ",linux"
 cp .env.example .env
 python -m core.cli doctor
 ```
 
-> 仅开发或跑单测（免装 PyTorch）：`pip install -e ".[dev]"` 即可运行全部 **111 个纯 CPU 单元测试**（`pytest -q`）。
-
----
-
-## 🛠️ 日常使用速查
+<details>
+<summary><b>🛠️ 日常高频命令速查</b></summary>
 
 ```bash
-# 1. 注册或增量校准声纹（也可在 Web 看板里点击说话人一键学习）
+# 声纹注册与增量校准（也可直接在 Web 看板里点击说话人学习）
 python -m core.cli register-voice ./my_voice.wav
 python -m core.cli register-voice ./friend.wav --name 老王 --merge
 
-# 2. 多源采集：DJI USB 拉取 / 桌面独白防外放 / 线上会议双轨
+# 多源采集：DJI USB / PC 独白防外放 / Windows WASAPI 会议双轨
 python -m core.cli pull-usb --once --raw-archive D:\VoiceArchive\raw --delete-source
-python -m core.cli listen --mode solo                   # 桌面伴随收音（自动过滤电脑外放）
-python -m core.cli listen --mode meeting                # Windows WASAPI 会议双轨收音
+python -m core.cli listen --mode solo
+python -m core.cli listen --mode meeting
 
-# 3. 个人热词表与自然语言检索（确定性拆解时间/人物/场景 + 混合语义召回）
+# 热词表、自然语言混合检索、承诺闭环与人物档案
 python -m core.cli hotwords add 王建国 --alias 网建国,王见国
 python -m core.cli search "上周五和老王聊的方案" --json
-
-# 4. 承诺闭环与人物档案
 python -m core.cli commitments list --status open --json
 python -m core.cli commitments done 12
 python -m core.cli person 老王 --json
 
-# 5. 启动本地 Web 看板（含一键认人 / 手机上传 / 健康诊断 / 隐私抹除）
-python -m core.cli web --open                           # http://127.0.0.1:8765
-
-# 6. 每日语音日记生成与定时推送（飞书 / 企微 / Telegram / Bark / Webhook）
+# 每日语音日记与多渠道定时推送
 python -m core.cli daily --date today --push
-python -m core.cli daily --schedule                     # 每天 22:30 自动汇总推送
+python -m core.cli daily --schedule
 ```
+
+</details>
 
 ---
 
 ## 🤖 一键接入任意 AI Agent
-
-不同人、不同场景用的 Agent 不一样——**Home Audio Brain** 用一条命令帮你生成带本机真实路径的配置：
 
 ```bash
 python -m core.cli setup-agent claude-code
@@ -143,29 +194,61 @@ python -m core.cli setup-agent antigravity
 python -m core.cli setup-agent pi --install-skill   # 安装通用 SKILL.md 到 ~/.agents/skills/home-audio-brain/
 ```
 
-| Agent 生态 | 推荐接入方式 | 能力一览 |
+| Agent 生态 | 接入方式 | 能力一览 |
 | :--- | :--- | :--- |
 | **Claude Code / Codex / Cursor / Antigravity** | **MCP Server**（`python -m core.cli mcp`） | 6 个原生工具：`search_voice_memory`、`get_day_memories`、`list_recent_memories`、`get_memory_stats`、`list_open_commitments`、`get_person_history` |
 | **Pi (`pi-coding-agent`) 等极简 Agent** | **CLI `--json` + `SKILL.md`** | 零插件、极低 Token 消耗（`search`、`day`、`commitments`、`person`、`hotwords`、`status` 均支持 `--json`） |
-| **手机快捷指令 / n8n / 其他软件** | **本地 REST API**（`localhost:8765`） | `/api/stats`、`/api/health`、`/api/calendar`、`/api/day/{date}`、`/api/search`、`/api/commitments`、`/api/people`、`/api/person/{name}`、`/api/upload` |
+| **iOS 快捷指令 / n8n / 手机浏览器** | **本地 REST API**（`localhost:8765`） | `/api/stats`、`/api/health`、`/api/calendar`、`/api/day/{date}`、`/api/search`、`/api/commitments`、`/api/people`、`/api/upload` |
+
+---
+
+## 🏗️ 架构与目录速览
+
+```text
+home-audio-brain/
+├── core/
+│   ├── audio_source.py      # 统一 16kHz PCM 输入契约 + .meta.json 真实时间轴
+│   ├── speech_segmenter.py  # 纯 Python 1s 前滚 + 5min 重叠硬切 + 外放抑制
+│   ├── desktop_capture.py   # 桌面 solo 外放过滤 + 并发 WASAPI 会议双轨
+│   ├── usb_auto_pull.py     # DJI Mic Mini 2S 自动拉取 + 冷归档 + 校验清理
+│   ├── asr_diarize.py       # Silero VAD + SenseVoiceSmall + CAM++ 多人声纹
+│   ├── hotwords.py          # 个人热词表确定性纠偏 + LLM 精校上下文
+│   ├── query_parser.py      # 确定性自然语言时间/人物/场景解析器
+│   ├── memory.py            # 单文件 SQLite（FTS5 + 本地向量 + 承诺/人物图谱）
+│   ├── memory_sources.py    # 可插拔多源记忆契约（MemorySource）
+│   ├── mcp_server.py        # 零依赖 stdio MCP Server（6 工具）
+│   ├── web_server.py        # 零依赖 REST API + 局域网上传 + WEB_AUTH_TOKEN + 健康诊断
+│   ├── web_ui.html          # 暖纸风电子日记、承诺闭环、人物档案、一键认人
+│   └── notifier.py          # 隐私脱敏定时推送（飞书 / 企微 / Telegram / Bark / Webhook）
+├── docs/                    # 架构决策、路线图、手机轻量补位指南
+├── skills/                  # 跨 Agent 通用 SKILL.md
+└── tests/                   # 111 个纯 CPU 单元与端到端测试
+```
 
 ---
 
 ## 🔒 隐私与数据主权
 
-- `.env`、`data/`、`models/`、`*.db`、`*.npy` 及所有音频文件均在 `.gitignore` 中，绝不会意外上传。
-- 命中 `PRIVATE_KEYWORDS` 自动强制切换本地 **Ollama** 处理；每日推送自动屏蔽私密记忆与关联私密承诺。
-- 支持 **一键彻底隐私抹除**（同步清理 `memory.db`、`tasks.db` 原文、Markdown、归档音频及伴随元数据并写审计日志）；局域网暴露时可配置 `WEB_AUTH_TOKEN` 保护全部写接口。
-- 所有记忆永久沉淀为可读 Markdown（`data/vault/`）+ 单文件 SQLite（`data/memory.db`），随时一键带走。
+- **100% 本地优先**：`.env`、`data/`、`models/`、`*.db`、`*.npy` 与全部音频默认在 `.gitignore` 中隔离。
+- **私密离线路由与脱敏推送**：命中 `PRIVATE_KEYWORDS` 强制走本地 **Ollama**；每日推送自动屏蔽私密记忆与私密承诺。
+- **级联彻底隐私抹除**：`DELETE /api/memory/{id}` 同步清除 `memory.db`、`tasks.db` 转写原文、Markdown、归档音频与伴随元数据并写审计日志；局域网暴露时可配 `WEB_AUTH_TOKEN` 保护全部写接口。
 
 ## 🧪 测试与架构文档
 
-设计决策详见 [`docs/decisions.md`](docs/decisions.md)，路线图详见 [`docs/roadmap.md`](docs/roadmap.md)，手机补位配置详见 [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md)。
+设计决策见 [`docs/decisions.md`](docs/decisions.md)，路线图见 [`docs/roadmap.md`](docs/roadmap.md)，手机补位配置见 [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md)。
 
 ```bash
-pytest -q             # 运行全部 111 个纯 CPU 单元测试
-pytest --cov=core -q  # 查看测试覆盖率
+pytest -q             # 运行全部 111 个纯 CPU 单元测试（约 10 秒）
+pytest --cov=core -q
 ```
+
+---
+
+## 🌟 Star History
+
+如果 **Home Audio Brain** 帮你的 AI Agent 拥有了现实世界的长期记忆、或者帮你省下了昂贵的商业录音硬件月费，欢迎点一颗 ⭐ 支持！
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Hubert-hwk/home-audio-brain&type=Date)](https://star-history.com/#Hubert-hwk/home-audio-brain&Date)
 
 ## 📄 开源协议
 
