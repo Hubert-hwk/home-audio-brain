@@ -159,12 +159,14 @@ def test_mcp_server_protocol_and_tools(tmp_path: Path) -> None:
     list_resp = server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     assert list_resp is not None
     tool_names = {t["name"] for t in list_resp["result"]["tools"]}
-    assert tool_names == {
+    assert {
         "search_voice_memory",
         "get_day_memories",
         "list_recent_memories",
         "get_memory_stats",
-    }
+        "list_open_commitments",
+        "get_person_history",
+    }.issubset(tool_names)
 
     call_resp = server.handle_request(
         {

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import threading
 import time
@@ -23,7 +24,9 @@ from typing import TYPE_CHECKING, Any, Final, Iterator
 
 import numpy as np
 
+from core.audio_source import SOURCE_KIND_LABELS, SourceKind
 from core.embeddings import EmbeddingConfig, LocalEmbedder, blob_to_vector, vector_to_blob
+from core.query_parser import ParsedQuery, parse_query
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config
 from core.summarizer import _chat, _make_client
@@ -46,7 +49,9 @@ CREATE TABLE IF NOT EXISTS memories (
     summary        TEXT    NOT NULL DEFAULT '',
     transcript     TEXT    NOT NULL DEFAULT '',
     markdown_path  TEXT    NOT NULL UNIQUE,
-    private        INTEGER NOT NULL DEFAULT 0
+    private        INTEGER NOT NULL DEFAULT 0,
+    source_id      TEXT    NOT NULL DEFAULT '',
+    source_kind    TEXT    NOT NULL DEFAULT 'file_import'
 );
 
 CREATE INDEX IF NOT EXISTS idx_memories_date ON memories(recorded_date);
@@ -88,6 +93,22 @@ CREATE TABLE IF NOT EXISTS memory_embeddings (
     vector_blob BLOB    NOT NULL,
     updated_at  REAL    NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS commitments (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    memory_id     INTEGER REFERENCES memories(id) ON DELETE CASCADE,
+    owner         TEXT    NOT NULL DEFAULT '我',
+    counterparty  TEXT    NOT NULL DEFAULT '',
+    content       TEXT    NOT NULL,
+    due_hint      TEXT    NOT NULL DEFAULT '',
+    due_date      TEXT,
+    status        TEXT    NOT NULL DEFAULT 'open',
+    created_at    REAL    NOT NULL,
+    updated_at    REAL    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_commitments_status ON commitments(status);
+CREATE INDEX IF NOT EXISTS idx_commitments_memory ON commitments(memory_id);
 """
 
 _DAILY_DIARY_PROMPT: Final[str] = """你是一个懂生活、有洞察力的个人语音日记整理助手。
@@ -112,6 +133,61 @@ _DAILY_DIARY_PROMPT: Final[str] = """你是一个懂生活、有洞察力的个�
 """
 
 
+VALID_COMMITMENT_STATUSES: Final[frozenset[str]] = frozenset({"open", "done", "dismissed"})
+
+
+@dataclass(frozen=True, slots=True)
+class CommitmentItem:
+    """一条可追踪的口头承诺/待办."""
+
+    id: int
+    memory_id: int | None
+    owner: str
+    counterparty: str
+    content: str
+    due_hint: str
+    due_date: str | None
+    status: str
+    created_at: float
+    updated_at: float
+    recorded_date: str | None = None
+    source_name: str | None = None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "CommitmentItem":
+        keys = set(row.keys())
+        return cls(
+            id=int(row["id"]),
+            memory_id=int(row["memory_id"]) if row["memory_id"] is not None else None,
+            owner=row["owner"],
+            counterparty=row["counterparty"],
+            content=row["content"],
+            due_hint=row["due_hint"],
+            due_date=row["due_date"],
+            status=row["status"],
+            created_at=float(row["created_at"]),
+            updated_at=float(row["updated_at"]),
+            recorded_date=row["recorded_date"] if "recorded_date" in keys else None,
+            source_name=row["source_name"] if "source_name" in keys else None,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "memory_id": self.memory_id,
+            "owner": self.owner,
+            "counterparty": self.counterparty,
+            "content": self.content,
+            "due_hint": self.due_hint,
+            "due_date": self.due_date,
+            "status": self.status,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "recorded_date": self.recorded_date,
+            "source_name": self.source_name,
+        }
+
+
 @dataclass(frozen=True, slots=True)
 class MemoryItem:
     """一条已入库的语音记忆."""
@@ -128,9 +204,12 @@ class MemoryItem:
     transcript: str
     markdown_path: Path
     private: bool
+    source_id: str = ""
+    source_kind: str = SourceKind.FILE_IMPORT.value
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "MemoryItem":
+        keys = set(row.keys())
         return cls(
             id=row["id"],
             recorded_date=row["recorded_date"],
@@ -144,6 +223,12 @@ class MemoryItem:
             transcript=row["transcript"],
             markdown_path=Path(row["markdown_path"]),
             private=bool(row["private"]),
+            source_id=str(row["source_id"]) if "source_id" in keys and row["source_id"] else "",
+            source_kind=(
+                str(row["source_kind"])
+                if "source_kind" in keys and row["source_kind"]
+                else SourceKind.FILE_IMPORT.value
+            ),
         )
 
     def to_dict(self, *, include_transcript: bool = False) -> dict[str, Any]:
@@ -153,6 +238,9 @@ class MemoryItem:
             "date": self.recorded_date,
             "time": datetime.fromtimestamp(self.created_at).strftime("%H:%M:%S"),
             "source_name": self.source_name,
+            "source_id": self.source_id,
+            "source_kind": self.source_kind,
+            "source_kind_label": SOURCE_KIND_LABELS.get(self.source_kind, self.source_kind),
             "scene": self.scene,
             "scene_label": SCENE_LABELS_ZH.get(SceneType(self.scene), self.scene)
             if self.scene in {s.value for s in SceneType}
@@ -190,6 +278,7 @@ class MemoryStore:
     def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self._db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
         try:
             yield conn
             conn.commit()
@@ -202,6 +291,18 @@ class MemoryStore:
     def _init_schema(self) -> None:
         with self._lock, self._connect() as conn:
             conn.executescript(_MEMORY_SCHEMA)
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(memories)").fetchall()
+            }
+            if "source_id" not in cols:
+                conn.execute(
+                    "ALTER TABLE memories ADD COLUMN source_id TEXT NOT NULL DEFAULT ''"
+                )
+            if "source_kind" not in cols:
+                conn.execute(
+                    "ALTER TABLE memories ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'file_import'"
+                )
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
 
@@ -219,6 +320,8 @@ class MemoryStore:
         markdown_path: Path,
         private: bool = False,
         created_at: float | None = None,
+        source_id: str = "",
+        source_kind: str = SourceKind.FILE_IMPORT.value,
     ) -> int:
         """写入或更新一条语音记忆（按 markdown_path 幂等）."""
         ts = time.time() if created_at is None else created_at
@@ -231,9 +334,10 @@ class MemoryStore:
                 """
                 INSERT INTO memories (
                     recorded_date, created_at, source_name, scene, duration_sec,
-                    speakers_json, bookmarks_json, summary, transcript, markdown_path, private
+                    speakers_json, bookmarks_json, summary, transcript, markdown_path, private,
+                    source_id, source_kind
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(markdown_path) DO UPDATE SET
                     recorded_date = excluded.recorded_date,
                     scene = excluded.scene,
@@ -242,7 +346,9 @@ class MemoryStore:
                     bookmarks_json = excluded.bookmarks_json,
                     summary = excluded.summary,
                     transcript = excluded.transcript,
-                    private = excluded.private
+                    private = excluded.private,
+                    source_id = excluded.source_id,
+                    source_kind = excluded.source_kind
                 """,
                 (
                     recorded_date,
@@ -256,6 +362,8 @@ class MemoryStore:
                     transcript,
                     md_str,
                     1 if private else 0,
+                    source_id,
+                    source_kind,
                 ),
             )
             row = conn.execute(
@@ -341,27 +449,86 @@ class MemoryStore:
             count += 1
         return count
 
+    @staticmethod
+    def _build_filter_clauses(
+        *,
+        scene: str | None = None,
+        date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        speaker: str | None = None,
+        speaker_loose: bool = False,
+        alias: str = "m.",
+    ) -> tuple[list[str], list[Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if scene:
+            clauses.append(f"{alias}scene = ?")
+            params.append(scene)
+        eff_from = date or date_from
+        eff_to = date or date_to
+        if eff_from and eff_to and eff_from == eff_to:
+            clauses.append(f"{alias}recorded_date = ?")
+            params.append(eff_from)
+        else:
+            if eff_from:
+                clauses.append(f"{alias}recorded_date >= ?")
+                params.append(eff_from)
+            if eff_to:
+                clauses.append(f"{alias}recorded_date <= ?")
+                params.append(eff_to)
+        if speaker:
+            pat = f"%{speaker}%"
+            if speaker_loose:
+                clauses.append(
+                    f"({alias}speakers_json LIKE ? OR {alias}summary LIKE ? OR {alias}transcript LIKE ?)"
+                )
+                params.extend([pat, pat, pat])
+            else:
+                clauses.append(f"{alias}speakers_json LIKE ?")
+                params.append(pat)
+        return clauses, params
+
+    def known_speakers(self) -> list[str]:
+        """返回库中出现过的所有去重说话人名称（不含 UNKNOWN）."""
+        seen: list[str] = []
+        seen_set: set[str] = set()
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT speakers_json FROM memories").fetchall()
+        for row in rows:
+            try:
+                speakers = json.loads(row["speakers_json"] or "[]")
+            except ValueError:
+                continue
+            for spk in speakers:
+                name = str(spk).strip()
+                if name and name != "UNKNOWN" and name not in seen_set:
+                    seen_set.add(name)
+                    seen.append(name)
+        return seen
+
     def _search_keyword(
         self,
         clean_q: str,
         *,
         scene: str | None = None,
         date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
         speaker: str | None = None,
+        speaker_loose: bool = False,
         limit: int = 10,
     ) -> list[MemoryItem]:
         """纯关键词检索（FTS5 trigram + 1-2 字中文 LIKE 兜底）."""
-        filters: list[str] = []
-        params: list[Any] = []
-        if scene:
-            filters.append("m.scene = ?")
-            params.append(scene)
-        if date:
-            filters.append("m.recorded_date = ?")
-            params.append(date)
-        if speaker:
-            filters.append("m.speakers_json LIKE ?")
-            params.append(f"%{speaker}%")
+        filters, params = self._build_filter_clauses(
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            speaker=speaker,
+            speaker_loose=speaker_loose,
+            alias="m.",
+        )
 
         where_extra = (" AND " + " AND ".join(filters)) if filters else ""
 
@@ -404,7 +571,10 @@ class MemoryStore:
         embedder: LocalEmbedder | None = None,
         scene: str | None = None,
         date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
         speaker: str | None = None,
+        speaker_loose: bool = False,
         limit: int = 10,
         min_score: float | None = None,
     ) -> list[tuple[MemoryItem, float]]:
@@ -416,17 +586,17 @@ class MemoryStore:
         q_vec = active.embed(query.strip())
         threshold = self._min_semantic_score if min_score is None else min_score
 
-        clauses: list[str] = ["e.dim = ?"]
-        params: list[Any] = [int(q_vec.size)]
-        if scene:
-            clauses.append("m.scene = ?")
-            params.append(scene)
-        if date:
-            clauses.append("m.recorded_date = ?")
-            params.append(date)
-        if speaker:
-            clauses.append("m.speakers_json LIKE ?")
-            params.append(f"%{speaker}%")
+        extra_clauses, extra_params = self._build_filter_clauses(
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            speaker=speaker,
+            speaker_loose=speaker_loose,
+            alias="m.",
+        )
+        clauses: list[str] = ["e.dim = ?", *extra_clauses]
+        params: list[Any] = [int(q_vec.size), *extra_params]
 
         where_sql = " AND ".join(clauses)
         with self._lock, self._connect() as conn:
@@ -454,22 +624,43 @@ class MemoryStore:
                 break
         return results
 
-    def search(
+    def search_parsed(
         self,
-        query: str,
+        parsed: ParsedQuery,
         *,
         scene: str | None = None,
         date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
         speaker: str | None = None,
         limit: int = 10,
     ) -> list[MemoryItem]:
-        """混合检索（FTS5 关键词 + 本地语义向量 RRF 融合；未启用向量时无缝回退 FTS5）."""
-        clean_q = query.strip()
+        """按已解析的结构化查询执行混合检索（显式参数优先覆盖解析结果）."""
+        eff_scene = scene or parsed.scene
+        eff_from = date or date_from or parsed.date_from
+        eff_to = date or date_to or parsed.date_to
+        eff_speaker = speaker or parsed.speaker
+        speaker_loose = bool(speaker is None and parsed.speaker and not parsed.speaker_from_known)
+        clean_q = parsed.clean_query.strip()
+
         if not clean_q:
-            return self.list_recent(limit=limit, scene=scene, date=date, speaker=speaker)
+            return self.list_recent(
+                limit=limit,
+                scene=eff_scene,
+                date_from=eff_from,
+                date_to=eff_to,
+                speaker=eff_speaker,
+                speaker_loose=speaker_loose,
+            )
 
         kw_items = self._search_keyword(
-            clean_q, scene=scene, date=date, speaker=speaker, limit=limit * 2
+            clean_q,
+            scene=eff_scene,
+            date_from=eff_from,
+            date_to=eff_to,
+            speaker=eff_speaker,
+            speaker_loose=speaker_loose,
+            limit=limit * 2,
         )
         if self._embedder is None or not self._embedder.enabled:
             return kw_items[:limit]
@@ -478,9 +669,11 @@ class MemoryStore:
             sem_hits = self.search_semantic(
                 clean_q,
                 embedder=self._embedder,
-                scene=scene,
-                date=date,
-                speaker=speaker,
+                scene=eff_scene,
+                date_from=eff_from,
+                date_to=eff_to,
+                speaker=eff_speaker,
+                speaker_loose=speaker_loose,
                 limit=limit * 2,
             )
         except Exception as exc:  # noqa: BLE001 — 语义向量失败自动降级为关键词检索
@@ -503,6 +696,214 @@ class MemoryStore:
         ordered_ids = sorted(rrf_scores.keys(), key=lambda mid: rrf_scores[mid], reverse=True)
         return [item_map[mid] for mid in ordered_ids[:limit]]
 
+    def search_with_parsed(
+        self,
+        query: str,
+        *,
+        scene: str | None = None,
+        date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        speaker: str | None = None,
+        limit: int = 10,
+        use_query_parser: bool = True,
+    ) -> tuple[list[MemoryItem], ParsedQuery]:
+        """执行混合检索并同时返回确定性解析结果."""
+        clean_q = query.strip()
+        if not clean_q:
+            parsed = ParsedQuery(raw_query=query, clean_query="")
+            items = self.list_recent(
+                limit=limit,
+                scene=scene,
+                date=date,
+                date_from=date_from,
+                date_to=date_to,
+                speaker=speaker,
+            )
+            return items, parsed
+
+        if use_query_parser:
+            parsed = parse_query(clean_q, known_speakers=self.known_speakers())
+        else:
+            parsed = ParsedQuery(raw_query=query, clean_query=clean_q)
+
+        items = self.search_parsed(
+            parsed,
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            speaker=speaker,
+            limit=limit,
+        )
+        return items, parsed
+
+    def search(
+        self,
+        query: str,
+        *,
+        scene: str | None = None,
+        date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        speaker: str | None = None,
+        limit: int = 10,
+        use_query_parser: bool = True,
+    ) -> list[MemoryItem]:
+        """混合检索（确定性查询解析 + FTS5 关键词 + 本地语义向量 RRF 融合）."""
+        items, _parsed = self.search_with_parsed(
+            query,
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            speaker=speaker,
+            limit=limit,
+            use_query_parser=use_query_parser,
+        )
+        return items
+
+    def get_memory(self, memory_id: int) -> MemoryItem | None:
+        """按 ID 查询单条语音记忆."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM memories WHERE id = ?", (memory_id,)
+            ).fetchone()
+        return MemoryItem.from_row(row) if row else None
+
+    def delete_memory(self, memory_id: int) -> MemoryItem | None:
+        """从记忆库彻底删除指定记录（级联清理向量、承诺与 FTS5 索引）."""
+        item = self.get_memory(memory_id)
+        if item is None:
+            return None
+        with self._lock, self._connect() as conn:
+            conn.execute("DELETE FROM memory_embeddings WHERE memory_id = ?", (memory_id,))
+            conn.execute("DELETE FROM commitments WHERE memory_id = ?", (memory_id,))
+            conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
+        return item
+
+    def embedding_coverage(self) -> tuple[int, int]:
+        """返回 (已建语义向量条数, 记忆总条数)."""
+        with self._lock, self._connect() as conn:
+            total = int(conn.execute("SELECT COUNT(*) AS c FROM memories").fetchone()["c"])
+            embedded = int(
+                conn.execute("SELECT COUNT(*) AS c FROM memory_embeddings").fetchone()["c"]
+            )
+        return embedded, total
+
+    def rename_speaker_in_memory(
+        self,
+        memory_id: int,
+        old_label: str,
+        new_name: str,
+    ) -> MemoryItem | None:
+        """把单条记忆中的说话人标签（如 UNKNOWN / Speaker_1）回填为真实姓名并同步 Markdown."""
+        old_clean = old_label.strip()
+        new_clean = new_name.strip()
+        if not old_clean or not new_clean:
+            raise ValueError("原说话人标签与新名称均不能为空")
+
+        item = self.get_memory(memory_id)
+        if item is None:
+            return None
+
+        old_tag = f"[{old_clean}]"
+        new_tag = f"[{new_clean}]"
+        updated_transcript = item.transcript.replace(old_tag, new_tag)
+        updated_bookmarks = [bm.replace(old_tag, new_tag) for bm in item.bookmarks]
+
+        new_speakers: list[str] = []
+        seen_spk: set[str] = set()
+        replaced_in_list = False
+        for spk in item.speakers:
+            target = new_clean if spk == old_clean else spk
+            if spk == old_clean:
+                replaced_in_list = True
+            if target and target != "UNKNOWN" and target not in seen_spk:
+                seen_spk.add(target)
+                new_speakers.append(target)
+        if not replaced_in_list and new_clean not in seen_spk:
+            new_speakers.append(new_clean)
+
+        updated_summary = item.summary.replace(old_tag, new_tag)
+        if old_clean.startswith(("UNKNOWN", "Speaker_", "Misc_")):
+            updated_summary = updated_summary.replace(old_clean, new_clean)
+
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE memories
+                SET speakers_json = ?, bookmarks_json = ?, summary = ?, transcript = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(new_speakers, ensure_ascii=False),
+                    json.dumps(updated_bookmarks, ensure_ascii=False),
+                    updated_summary,
+                    updated_transcript,
+                    memory_id,
+                ),
+            )
+            now = time.time()
+            conn.execute(
+                "UPDATE commitments SET owner = ?, updated_at = ? WHERE memory_id = ? AND owner = ?",
+                (new_clean, now, memory_id, old_clean),
+            )
+            conn.execute(
+                "UPDATE commitments SET counterparty = ?, updated_at = ? WHERE memory_id = ? AND counterparty = ?",
+                (new_clean, now, memory_id, old_clean),
+            )
+
+        if item.markdown_path.is_file():
+            try:
+                md_text = item.markdown_path.read_text(encoding="utf-8")
+                md_updated = md_text.replace(old_tag, new_tag)
+                if old_clean.startswith(("UNKNOWN", "Speaker_", "Misc_")):
+                    md_updated = md_updated.replace(old_clean, new_clean)
+                if md_updated != md_text:
+                    item.markdown_path.write_text(md_updated, encoding="utf-8")
+            except OSError as exc:
+                logger.warning("同步更新 Markdown 说话人失败 %s：%s", item.markdown_path, exc)
+
+        refreshed = self.get_memory(memory_id)
+        if refreshed is not None and self._embedder is not None and self._embedder.enabled:
+            doc = self._build_embedding_text(
+                source_name=refreshed.source_name,
+                speakers=refreshed.speakers,
+                bookmarks=refreshed.bookmarks,
+                summary=refreshed.summary,
+                transcript=refreshed.transcript,
+            )
+            if doc:
+                try:
+                    vec = self._embedder.embed(doc)
+                    self.upsert_embedding(memory_id, vec, self._embedder.model_name)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("说话人更新后重建向量失败：%s", exc)
+        return refreshed
+
+    @staticmethod
+    def find_speaker_time_spans(transcript: str, speaker_label: str) -> list[tuple[float, float]]:
+        """从带时间戳的转写文本提取指定说话人对应的起止秒数区间."""
+        ts_re = re.compile(r"^\[(?:(\d{2}):)?(\d{2}):(\d{2})\]\s*\[([^\]]+)\]")
+        entries: list[tuple[float, str]] = []
+        for raw_line in transcript.splitlines():
+            m = ts_re.match(raw_line.strip())
+            if not m:
+                continue
+            hh, mm, ss, spk = m.groups()
+            sec = int(hh or 0) * 3600 + int(mm) * 60 + int(ss)
+            entries.append((float(sec), spk.strip()))
+
+        spans: list[tuple[float, float]] = []
+        for idx, (start_s, spk) in enumerate(entries):
+            if spk != speaker_label.strip():
+                continue
+            next_s = entries[idx + 1][0] if idx + 1 < len(entries) else start_s + 15.0
+            end_s = max(start_s + 3.0, min(next_s, start_s + 30.0))
+            spans.append((start_s, end_s))
+        return spans
+
     def list_by_date(self, date_str: str) -> list[MemoryItem]:
         """按时间正序列出某一天的全部记忆片段."""
         with self._lock, self._connect() as conn:
@@ -518,20 +919,21 @@ class MemoryStore:
         limit: int = 20,
         scene: str | None = None,
         date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
         speaker: str | None = None,
+        speaker_loose: bool = False,
     ) -> list[MemoryItem]:
         """列出最近的记忆片段."""
-        clauses: list[str] = []
-        params: list[Any] = []
-        if scene:
-            clauses.append("scene = ?")
-            params.append(scene)
-        if date:
-            clauses.append("recorded_date = ?")
-            params.append(date)
-        if speaker:
-            clauses.append("speakers_json LIKE ?")
-            params.append(f"%{speaker}%")
+        clauses, params = self._build_filter_clauses(
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            speaker=speaker,
+            speaker_loose=speaker_loose,
+            alias="",
+        )
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         with self._lock, self._connect() as conn:
             rows = conn.execute(
@@ -553,6 +955,11 @@ class MemoryStore:
                 "SELECT recorded_date, COUNT(*) AS cnt FROM memories "
                 "GROUP BY recorded_date ORDER BY recorded_date DESC LIMIT 14"
             ).fetchall()
+            open_commitments = int(
+                conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM commitments WHERE status = 'open'"
+                ).fetchone()["cnt"]
+            )
         return {
             "total_memories": int(total_row["cnt"]),
             "total_duration_sec": round(float(total_row["dur"]), 1),
@@ -561,7 +968,244 @@ class MemoryStore:
                 {"date": row["recorded_date"], "count": int(row["cnt"])}
                 for row in date_rows
             ],
+            "open_commitments": open_commitments,
         }
+
+    # ---------- 口头承诺追踪（Commitments）与人物关系档案（People Graph） ----------
+
+    def add_commitment(
+        self,
+        *,
+        memory_id: int | None = None,
+        owner: str = "我",
+        counterparty: str = "",
+        content: str,
+        due_hint: str = "",
+        due_date: str | None = None,
+        status: str = "open",
+    ) -> int:
+        """新增一条口头承诺/待办."""
+        clean_content = content.strip()
+        if not clean_content:
+            raise ValueError("承诺内容不能为空")
+        if status not in VALID_COMMITMENT_STATUSES:
+            raise ValueError(f"非法承诺状态：{status!r}")
+        now = time.time()
+        with self._lock, self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO commitments (
+                    memory_id, owner, counterparty, content, due_hint, due_date, status, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    memory_id,
+                    owner.strip() or "我",
+                    counterparty.strip(),
+                    clean_content,
+                    due_hint.strip(),
+                    due_date,
+                    status,
+                    now,
+                    now,
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def replace_commitments_for_memory(
+        self,
+        memory_id: int,
+        drafts: list[dict[str, Any]],
+    ) -> list[int]:
+        """按 memory_id 幂等同步提取出的口头承诺，保留已人工完成/忽略的条目状态."""
+        now = time.time()
+        inserted_ids: list[int] = []
+        with self._lock, self._connect() as conn:
+            existing = conn.execute(
+                "SELECT id, owner, content, status FROM commitments WHERE memory_id = ?",
+                (memory_id,),
+            ).fetchall()
+            preserved_keys = {
+                (r["owner"], r["content"])
+                for r in existing
+                if r["status"] in {"done", "dismissed"}
+            }
+            conn.execute(
+                "DELETE FROM commitments WHERE memory_id = ? AND status = 'open'",
+                (memory_id,),
+            )
+            seen_keys = set(preserved_keys)
+            for item in drafts:
+                content = str(item.get("content", "")).strip()
+                if not content:
+                    continue
+                owner = str(item.get("owner") or "我").strip() or "我"
+                key = (owner, content)
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
+                cursor = conn.execute(
+                    """
+                    INSERT INTO commitments (
+                        memory_id, owner, counterparty, content, due_hint, due_date, status, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)
+                    """,
+                    (
+                        memory_id,
+                        owner,
+                        str(item.get("counterparty") or "").strip(),
+                        content,
+                        str(item.get("due_hint") or "").strip(),
+                        item.get("due_date"),
+                        now,
+                        now,
+                    ),
+                )
+                inserted_ids.append(int(cursor.lastrowid))
+        return inserted_ids
+
+    def list_commitments(
+        self,
+        *,
+        status: str | None = "open",
+        person: str | None = None,
+        exclude_private: bool = False,
+        limit: int = 50,
+    ) -> list[CommitmentItem]:
+        """查询口头承诺列表（支持按状态、相关人及隐私过滤）."""
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status and status != "all":
+            if status not in VALID_COMMITMENT_STATUSES:
+                raise ValueError(f"非法承诺状态：{status!r}")
+            clauses.append("c.status = ?")
+            params.append(status)
+        if exclude_private:
+            clauses.append("COALESCE(m.private, 0) = 0")
+        if person and person.strip():
+            pat = f"%{person.strip()}%"
+            clauses.append(
+                "(c.owner LIKE ? OR c.counterparty LIKE ? OR COALESCE(m.speakers_json, '') LIKE ?)"
+            )
+            params.extend([pat, pat, pat])
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        sql = (
+            "SELECT c.*, m.recorded_date, m.source_name "
+            "FROM commitments c "
+            "LEFT JOIN memories m ON c.memory_id = m.id "
+            f"{where} "
+            "ORDER BY CASE c.status WHEN 'open' THEN 0 WHEN 'done' THEN 1 ELSE 2 END, "
+            "c.created_at DESC LIMIT ?"
+        )
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(sql, [*params, limit]).fetchall()
+        return [CommitmentItem.from_row(r) for r in rows]
+
+    def update_commitment_status(self, commitment_id: int, status: str) -> CommitmentItem | None:
+        """更新口头承诺状态（open / done / dismissed）."""
+        if status not in VALID_COMMITMENT_STATUSES:
+            raise ValueError(f"非法承诺状态：{status!r}，允许：{sorted(VALID_COMMITMENT_STATUSES)}")
+        now = time.time()
+        with self._lock, self._connect() as conn:
+            cursor = conn.execute(
+                "UPDATE commitments SET status = ?, updated_at = ? WHERE id = ?",
+                (status, now, commitment_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = conn.execute(
+                "SELECT c.*, m.recorded_date, m.source_name "
+                "FROM commitments c LEFT JOIN memories m ON c.memory_id = m.id "
+                "WHERE c.id = ?",
+                (commitment_id,),
+            ).fetchone()
+            return CommitmentItem.from_row(row) if row else None
+
+    def get_person_profile(self, name: str, *, limit: int = 20) -> dict[str, Any]:
+        """聚合某个联系人/说话人的互动档案、相关记忆与未闭环承诺."""
+        target = name.strip()
+        if not target:
+            raise ValueError("人物姓名不能为空")
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM memories WHERE speakers_json LIKE ? ORDER BY created_at DESC",
+                (f"%{target}%",),
+            ).fetchall()
+        all_items = [MemoryItem.from_row(r) for r in rows]
+        matched = [it for it in all_items if target in it.speakers]
+        if not matched:
+            matched = all_items
+
+        scene_counts: dict[str, int] = {}
+        total_dur = 0.0
+        for item in matched:
+            scene_counts[item.scene] = scene_counts.get(item.scene, 0) + 1
+            total_dur += item.duration_sec
+
+        dates = sorted(it.recorded_date for it in matched)
+        open_commitments = self.list_commitments(status="open", person=target, limit=30)
+        return {
+            "name": target,
+            "interaction_count": len(matched),
+            "total_duration_sec": round(total_dur, 1),
+            "first_seen": dates[0] if dates else None,
+            "last_seen": dates[-1] if dates else None,
+            "top_scenes": scene_counts,
+            "open_commitments": [c.to_dict() for c in open_commitments],
+            "recent_memories": [it.to_dict(include_transcript=False) for it in matched[:limit]],
+        }
+
+    def list_people(self, *, limit: int = 30) -> list[dict[str, Any]]:
+        """列出常遇人物及互动次数、未完成承诺数."""
+        with self._lock, self._connect() as conn:
+            mem_rows = conn.execute(
+                "SELECT recorded_date, duration_sec, speakers_json FROM memories"
+            ).fetchall()
+            comm_rows = conn.execute(
+                "SELECT owner, counterparty FROM commitments WHERE status = 'open'"
+            ).fetchall()
+
+        agg: dict[str, dict[str, Any]] = {}
+        for row in mem_rows:
+            try:
+                speakers = json.loads(row["speakers_json"] or "[]")
+            except ValueError:
+                continue
+            d = str(row["recorded_date"])
+            dur = float(row["duration_sec"] or 0.0)
+            for raw in speakers:
+                name = str(raw).strip()
+                if not name or name == "UNKNOWN":
+                    continue
+                entry = agg.setdefault(
+                    name,
+                    {
+                        "name": name,
+                        "is_owner": name in {"我", "我本人"},
+                        "interaction_count": 0,
+                        "total_duration_sec": 0.0,
+                        "last_seen": d,
+                        "open_commitments": 0,
+                    },
+                )
+                entry["interaction_count"] += 1
+                entry["total_duration_sec"] = round(entry["total_duration_sec"] + dur, 1)
+                if d > entry["last_seen"]:
+                    entry["last_seen"] = d
+
+        for crow in comm_rows:
+            for person_col in (crow["owner"], crow["counterparty"]):
+                p = str(person_col or "").strip()
+                if p and p in agg:
+                    agg[p]["open_commitments"] += 1
+
+        people = sorted(
+            agg.values(),
+            key=lambda x: (x["is_owner"], -x["interaction_count"], x["name"]),
+        )
+        return people[:limit]
 
 
 def open_memory_store(config: Config) -> MemoryStore:

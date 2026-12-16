@@ -622,9 +622,70 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      cursor: pointer;
+      border-radius: 4px;
     }
+    .d-who:hover { text-decoration: underline; }
     .d-who.owner { color: var(--accent); }
     .d-who.partner { color: var(--sage); }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 18, 20, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.16);
+    }
+    .modal-title { font-size: 1rem; font-weight: 650; margin: 0 0 6px; }
+    .modal-sub { font-size: 0.82rem; color: var(--muted); margin: 0 0 14px; }
+    .modal-input {
+      width: 100%;
+      height: 38px;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      background: var(--canvas);
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .modal-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .modal-check { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .btn-ghost {
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-primary {
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      padding: 7px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-weight: 600;
+      font-family: inherit;
+    }
     .d-text { color: var(--ink); }
     .d-ts {
       font-family: var(--font-mono);
@@ -639,6 +700,113 @@
       color: var(--muted);
     }
     .empty-canvas p { margin: 8px 0 0; font-size: 0.9rem; }
+
+    /* Commitments & Person Profile */
+    .filter-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 20px; }
+    .pill-btn {
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .pill-btn.active {
+      background: var(--accent-wash);
+      color: var(--accent);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .commit-list { display: flex; flex-direction: column; gap: 10px; }
+    .commit-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .commit-card.done { opacity: 0.62; }
+    .commit-check { margin-top: 4px; width: 16px; height: 16px; cursor: pointer; }
+    .commit-main { flex: 1; min-width: 0; }
+    .commit-text { font-size: 0.92rem; color: var(--ink); }
+    .commit-card.done .commit-text { text-decoration: line-through; }
+    .commit-meta {
+      margin-top: 4px;
+      font-size: 0.77rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .commit-dismiss {
+      border: none;
+      background: transparent;
+      color: var(--subtle);
+      cursor: pointer;
+      font-size: 0.78rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .commit-dismiss:hover { background: var(--hover); color: var(--ink); }
+    .person-tag.clickable { cursor: pointer; }
+    .person-tag.clickable:hover { border-color: var(--accent); color: var(--accent); }
+    .profile-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin: 16px 0 24px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 0.74rem; color: var(--subtle); }
+    .stat-val { font-size: 1.05rem; font-weight: 650; margin-top: 2px; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .health-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--sage);
+      display: inline-block;
+    }
+    .health-dot.warn { background: #d99b26; }
+    .health-dot.error { background: #d14343; }
+    .moment-del {
+      margin-left: auto;
+      border: none;
+      background: transparent;
+      color: var(--subtle);
+      font-size: 0.74rem;
+      cursor: pointer;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .moment-del:hover { background: var(--accent-wash); color: var(--accent); }
+    .health-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--ink);
+      color: var(--canvas);
+      padding: 10px 15px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      z-index: 120;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      max-width: 340px;
+    }
+    .toast.show { opacity: 0.95; }
   </style>
 </head>
 <body>
@@ -649,9 +817,17 @@
           <span class="brand-dot" aria-hidden="true"></span>
           <span>Audio Brain</span>
         </div>
-        <button type="button" id="themeBtn" class="icon-btn" title="切换浅色 / 深色主题" aria-label="切换主题">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        </button>
+        <div class="top-actions">
+          <button type="button" id="uploadBtn" class="icon-btn" title="手机 / 快捷上传录音" aria-label="上传录音">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </button>
+          <button type="button" id="healthBtn" class="icon-btn" title="系统健康与存储状态" aria-label="系统健康状态">
+            <span class="health-dot" id="healthDot"></span>
+          </button>
+          <button type="button" id="themeBtn" class="icon-btn" title="切换浅色 / 深色主题" aria-label="切换主题">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+        </div>
       </div>
 
       <form class="search-box" id="searchForm">
@@ -679,6 +855,11 @@
       </section>
 
       <div>
+        <div class="nav-group-label">记忆闭环</div>
+        <div class="nav-list" id="actionNav"></div>
+      </div>
+
+      <div>
         <div class="nav-group-label">场景视角</div>
         <div class="nav-list" id="sceneNav"></div>
       </div>
@@ -700,6 +881,48 @@
     </main>
   </div>
 
+  <div class="modal-backdrop" id="assignModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="assignTitle">
+      <h3 class="modal-title" id="assignTitle">指定说话人</h3>
+      <p class="modal-sub" id="assignSub"></p>
+      <div class="modal-chips" id="assignChips"></div>
+      <input type="text" class="modal-input" id="assignInput" placeholder="输入真实姓名（如：我、老王）" />
+      <label class="modal-check">
+        <input type="checkbox" id="assignVoiceprint" checked />
+        <span>同步截取该段音频增量学习声纹（--merge）</span>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="assignCancel">取消</button>
+        <button type="button" class="btn-primary" id="assignSave">保存并回填</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="healthModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="healthTitle">
+      <h3 class="modal-title" id="healthTitle">系统健康诊断</h3>
+      <p class="modal-sub" id="healthSub">正在检测…</p>
+      <div class="health-grid" id="healthGrid"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" id="healthClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="uploadModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
+      <h3 class="modal-title" id="uploadTitle">手机 / 快捷上传录音</h3>
+      <p class="modal-sub">支持 wav / m4a / mp3 / opus / flac，上传后原子写入 inbox 并自动进入转写队列。</p>
+      <input type="file" class="modal-input" id="uploadFile" accept="audio/*" style="padding-top:6px;" />
+      <p class="modal-sub" id="uploadStatus" style="min-height:1.2em;"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="uploadCancel">关闭</button>
+        <button type="button" class="btn-primary" id="uploadSubmit">上传到 Inbox</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
   <script>
     const SCENES = [
       { id: '', label: '当日日记' },
@@ -718,6 +941,8 @@
       calendarDays: {},
       activeScene: '',
       activeSpeaker: '',
+      activeView: 'day', // 'day' | 'search' | 'commitments' | 'person'
+      commitStatus: 'open',
       query: '',
       stats: null,
     };
@@ -825,7 +1050,73 @@
       return wrap;
     }
 
-    function renderDialogueLines(transcript) {
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.remove('show'), 3600);
+    }
+
+    function getAuthToken() {
+      const urlTok = new URLSearchParams(window.location.search).get('token');
+      if (urlTok) {
+        sessionStorage.setItem('hab_token', urlTok);
+        return urlTok;
+      }
+      return sessionStorage.getItem('hab_token') || '';
+    }
+
+    let assignTarget = null;
+    function openAssignModal(memoryId, oldLabel) {
+      assignTarget = { memoryId, oldLabel };
+      document.getElementById('assignSub').textContent = `将 [${oldLabel}] 回填为实际说话人（同时更新 Markdown 与承诺关联）：`;
+      const input = document.getElementById('assignInput');
+      input.value = oldLabel.startsWith('UNKNOWN') || oldLabel.startsWith('Speaker_') ? '' : oldLabel;
+      const chips = document.getElementById('assignChips');
+      chips.replaceChildren();
+      const candidates = ['我', ...((state.stats && state.stats.known_speakers) || [])]
+        .filter((v, idx, arr) => v && !v.startsWith('UNKNOWN') && !v.startsWith('Speaker_') && arr.indexOf(v) === idx)
+        .slice(0, 10);
+      for (const name of candidates) {
+        const b = el('button', 'pill-btn', name);
+        b.type = 'button';
+        b.addEventListener('click', () => { input.value = name; });
+        chips.appendChild(b);
+      }
+      document.getElementById('assignModal').classList.add('open');
+      input.focus();
+    }
+
+    document.getElementById('assignCancel')?.addEventListener('click', () => {
+      document.getElementById('assignModal').classList.remove('open');
+    });
+    document.getElementById('assignSave')?.addEventListener('click', async () => {
+      if (!assignTarget) return;
+      const newName = document.getElementById('assignInput').value.trim();
+      if (!newName) return;
+      const updateVp = document.getElementById('assignVoiceprint').checked;
+      try {
+        const res = await postJson('/api/speakers/assign', {
+          memory_id: assignTarget.memoryId,
+          old_label: assignTarget.oldLabel,
+          new_name: newName,
+          update_voiceprint: updateVp,
+        });
+        document.getElementById('assignModal').classList.remove('open');
+        showToast(res.voiceprint_note || `已将 [${assignTarget.oldLabel}] 改为 ${newName}`);
+        await loadStats();
+        if (state.activeView === 'person' && state.activeSpeaker) await loadPersonView(state.activeSpeaker);
+        else if (state.activeView === 'search') await runFilteredView();
+        else if (state.selectedDate) await selectDay(state.selectedDate);
+      } catch (err) {
+        showToast(`认人失败：${err.message}`);
+      }
+    });
+
+    function renderDialogueLines(transcript, memoryId) {
       const box = el('div', 'dialogue-lines');
       const lines = String(transcript || '').split(/\r?\n/).filter(l => l.trim());
       for (const raw of lines) {
@@ -835,7 +1126,12 @@
           const [, ts, spk, txt] = m;
           const isOwner = spk === '我' || spk === '我本人';
           const isPartner = !isOwner && !spk.includes('公交') && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
-          row.appendChild(el('div', isOwner ? 'd-who owner' : (isPartner ? 'd-who partner' : 'd-who'), spk));
+          const who = el('div', isOwner ? 'd-who owner' : (isPartner ? 'd-who partner' : 'd-who'), spk);
+          if (memoryId) {
+            who.title = '点击认人 / 修改说话人';
+            who.addEventListener('click', () => openAssignModal(memoryId, spk));
+          }
+          row.appendChild(who);
           const textWrap = el('div', 'd-text');
           textWrap.appendChild(document.createTextNode(txt));
           textWrap.appendChild(el('span', 'd-ts', ts));
@@ -849,18 +1145,55 @@
       return box;
     }
 
-    async function fetchJson(url) {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    async function fetchJson(url, options = {}) {
+      const token = getAuthToken();
+      const headers = new Headers(options.headers || {});
+      if (token && !headers.has('X-Token')) headers.set('X-Token', token);
+      const res = await fetch(url, { ...options, headers });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errBody = await res.json();
+          if (errBody && errBody.error) detail = errBody.error;
+        } catch (_e) {}
+        throw new Error(detail);
+      }
       return res.json();
     }
 
+    async function postJson(url, body) {
+      return fetchJson(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+      });
+    }
+
     function renderSidebarNav() {
+      const actionNav = document.getElementById('actionNav');
+      if (actionNav) {
+        actionNav.replaceChildren();
+        const isCommit = state.activeView === 'commitments';
+        const btn = el('button', isCommit ? 'nav-item active' : 'nav-item');
+        btn.type = 'button';
+        btn.appendChild(el('span', 'nav-left', '待办承诺'));
+        btn.appendChild(el('span', 'nav-count', String((state.stats && state.stats.open_commitments) || 0)));
+        btn.addEventListener('click', () => {
+          state.activeView = 'commitments';
+          state.activeScene = '';
+          state.activeSpeaker = '';
+          state.query = '';
+          renderSidebarNav();
+          loadCommitmentsView();
+        });
+        actionNav.appendChild(btn);
+      }
+
       const sceneNav = document.getElementById('sceneNav');
       sceneNav.replaceChildren();
       const byScene = (state.stats && state.stats.by_scene) || {};
       for (const sc of SCENES) {
-        const isActive = !state.query && !state.activeSpeaker && state.activeScene === sc.id;
+        const isActive = state.activeView !== 'commitments' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === sc.id;
         const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
         btn.appendChild(el('span', 'nav-left', sc.label));
@@ -870,6 +1203,7 @@
           state.activeScene = sc.id;
           state.activeSpeaker = '';
           state.query = '';
+          state.activeView = sc.id ? 'search' : 'day';
           document.getElementById('searchInput').value = '';
           renderSidebarNav();
           if (!sc.id && state.selectedDate) selectDay(state.selectedDate);
@@ -884,7 +1218,7 @@
         .filter(s => !s.includes('公交') && !s.startsWith('Speaker_'))
         .slice(0, 8);
       for (const spk of speakers) {
-        const isActive = state.activeSpeaker === spk;
+        const isActive = state.activeSpeaker === spk && (state.activeView === 'person' || state.activeView === 'search');
         const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
         const left = el('span', 'nav-left');
@@ -892,11 +1226,18 @@
         left.appendChild(document.createTextNode(spk));
         btn.appendChild(left);
         btn.addEventListener('click', () => {
-          state.activeSpeaker = isActive ? '' : spk;
-          state.activeScene = '';
-          renderSidebarNav();
-          if (!state.activeSpeaker && !state.query && state.selectedDate) selectDay(state.selectedDate);
-          else runFilteredView();
+          if (isActive) {
+            state.activeSpeaker = '';
+            state.activeView = 'day';
+            renderSidebarNav();
+            if (state.selectedDate) selectDay(state.selectedDate);
+          } else {
+            state.activeSpeaker = spk;
+            state.activeScene = '';
+            state.activeView = 'person';
+            renderSidebarNav();
+            loadPersonView(spk);
+          }
         });
         spkNav.appendChild(btn);
       }
@@ -906,7 +1247,7 @@
       const stats = await fetchJson('/api/stats');
       state.stats = stats;
       state.latestDate = stats.latest_date;
-      if (stats.latest_date) {
+      if (!state.selectedDate && stats.latest_date) {
         state.currentMonth = stats.latest_date.slice(0, 7);
         state.selectedDate = stats.latest_date;
       }
@@ -956,6 +1297,7 @@
         btn.addEventListener('click', () => {
           state.activeScene = '';
           state.activeSpeaker = '';
+          state.activeView = 'day';
           state.query = '';
           document.getElementById('searchInput').value = '';
           renderSidebarNav();
@@ -987,11 +1329,32 @@
       const body = el('div');
       const head = el('div', 'moment-head');
       head.appendChild(el('span', `scene-tag ${item.scene}`, SCENE_LABELS[item.scene] || item.scene_label));
+      if (item.source_kind_label && item.source_kind !== 'file_import') {
+        head.appendChild(el('span', 'scene-tag', item.source_kind_label));
+      }
       head.appendChild(el('span', 'moment-dur', fmtDuration(item.duration_sec)));
       const humanSpks = (item.speakers || []).filter(s => !s.includes('公交'));
       if (humanSpks.length) {
         head.appendChild(el('span', 'moment-dur', `· ${humanSpks.join('、')}`));
       }
+      const delBtn = el('button', 'moment-del', '彻底抹除');
+      delBtn.type = 'button';
+      delBtn.title = '隐私删除：同步清除数据库索引、Markdown 与归档音频';
+      delBtn.addEventListener('click', async () => {
+        if (!window.confirm(`确认彻底抹除这条记忆（${item.source_name}）？此操作将同步删除索引、Markdown 与对应音频，不可恢复。`)) return;
+        try {
+          await fetchJson(`/api/memory/${item.id}`, { method: 'DELETE' });
+          showToast('已彻底抹除该条记忆及对应文件');
+          await loadStats();
+          await loadHealth();
+          if (state.activeView === 'person' && state.activeSpeaker) await loadPersonView(state.activeSpeaker);
+          else if (state.activeView === 'search') await runFilteredView();
+          else if (state.selectedDate) await selectDay(state.selectedDate);
+        } catch (err) {
+          showToast(`抹除失败：${err.message}`);
+        }
+      });
+      head.appendChild(delBtn);
       body.appendChild(head);
 
       if (item.summary) {
@@ -1002,7 +1365,7 @@
         const det = el('details', 'dialogue');
         const lineCount = item.transcript.split(/\r?\n/).filter(Boolean).length;
         det.appendChild(el('summary', '', `展开对话原文（${lineCount} 句）`));
-        det.appendChild(renderDialogueLines(item.transcript));
+        det.appendChild(renderDialogueLines(item.transcript, item.id));
         body.appendChild(det);
       }
 
@@ -1011,6 +1374,7 @@
     }
 
     async function selectDay(dateStr) {
+      state.activeView = 'day';
       state.selectedDate = dateStr;
       const [y, m] = state.currentMonth.split('-').map(Number);
       renderCalendar(y, m);
@@ -1038,9 +1402,18 @@
       if (people.length) {
         const strip = el('div', 'people-strip');
         for (const spk of people) {
-          const tag = el('span', 'person-tag');
+          const tag = el('button', 'person-tag clickable');
+          tag.type = 'button';
+          tag.title = `查看 ${spk} 的人物档案`;
           tag.appendChild(el('span', personDotClass(spk)));
           tag.appendChild(document.createTextNode(spk));
+          tag.addEventListener('click', () => {
+            state.activeSpeaker = spk;
+            state.activeScene = '';
+            state.activeView = 'person';
+            renderSidebarNav();
+            loadPersonView(spk);
+          });
           strip.appendChild(tag);
         }
         header.appendChild(strip);
@@ -1076,6 +1449,7 @@
     }
 
     async function runFilteredView() {
+      state.activeView = 'search';
       const params = new URLSearchParams();
       if (state.query) params.set('q', state.query);
       if (state.activeScene) params.set('scene', state.activeScene);
@@ -1111,6 +1485,126 @@
         list.appendChild(renderMomentRow(item, true));
       }
       root.appendChild(list);
+    }
+
+    function renderCommitmentCard(c, onChanged) {
+      const card = el('div', c.status === 'done' ? 'commit-card done' : 'commit-card');
+      const chk = el('input', 'commit-check');
+      chk.type = 'checkbox';
+      chk.checked = c.status === 'done';
+      chk.addEventListener('change', async () => {
+        await postJson(`/api/commitments/${c.id}/status`, { status: chk.checked ? 'done' : 'open' });
+        await loadStats();
+        if (onChanged) await onChanged();
+      });
+      card.appendChild(chk);
+
+      const main = el('div', 'commit-main');
+      main.appendChild(el('div', 'commit-text', c.content));
+      const meta = el('div', 'commit-meta');
+      meta.appendChild(el('span', '', `责任人：${c.owner}`));
+      if (c.counterparty) meta.appendChild(el('span', '', `对象：${c.counterparty}`));
+      if (c.due_date || c.due_hint) meta.appendChild(el('span', '', `时间：${c.due_date || c.due_hint}`));
+      if (c.recorded_date) meta.appendChild(el('span', '', `来源：${c.recorded_date}`));
+      main.appendChild(meta);
+      card.appendChild(main);
+
+      if (c.status !== 'dismissed') {
+        const dis = el('button', 'commit-dismiss', '忽略');
+        dis.type = 'button';
+        dis.addEventListener('click', async () => {
+          await postJson(`/api/commitments/${c.id}/status`, { status: 'dismissed' });
+          await loadStats();
+          if (onChanged) await onChanged();
+        });
+        card.appendChild(dis);
+      }
+      return card;
+    }
+
+    async function loadCommitmentsView() {
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren(el('div', 'empty-canvas', '正在加载待办承诺…'));
+      const data = await fetchJson(`/api/commitments?status=${encodeURIComponent(state.commitStatus)}`);
+      root.replaceChildren();
+
+      const header = el('header', 'entry-header');
+      header.appendChild(el('div', 'entry-kicker', 'Actionable Memory'));
+      header.appendChild(el('h1', 'entry-title', '口头承诺与待办'));
+      header.appendChild(el('div', 'entry-meta', `当前共 ${data.count} 条`));
+      root.appendChild(header);
+
+      const pills = el('div', 'filter-pills');
+      for (const [st, lbl] of [['open', '未闭环'], ['done', '已完成'], ['all', '全部']]) {
+        const b = el('button', state.commitStatus === st ? 'pill-btn active' : 'pill-btn', lbl);
+        b.type = 'button';
+        b.addEventListener('click', () => { state.commitStatus = st; loadCommitmentsView(); });
+        pills.appendChild(b);
+      }
+      root.appendChild(pills);
+
+      if (!data.commitments.length) {
+        const empty = el('div', 'empty-canvas');
+        empty.appendChild(el('p', '', '当前没有符合条件的口头承诺。'));
+        root.appendChild(empty);
+        return;
+      }
+
+      const list = el('div', 'commit-list');
+      for (const c of data.commitments) {
+        list.appendChild(renderCommitmentCard(c, loadCommitmentsView));
+      }
+      root.appendChild(list);
+    }
+
+    async function loadPersonView(name) {
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren(el('div', 'empty-canvas', `正在整理 ${name} 的记忆档案…`));
+      const profile = await fetchJson(`/api/person/${encodeURIComponent(name)}`);
+      root.replaceChildren();
+
+      const header = el('header', 'entry-header');
+      header.appendChild(el('div', 'entry-kicker', 'People Graph'));
+      header.appendChild(el('h1', 'entry-title', profile.name));
+      header.appendChild(el('div', 'entry-meta', profile.last_seen ? `最近交流：${profile.last_seen}` : '暂无日期记录'));
+      root.appendChild(header);
+
+      const cards = el('div', 'profile-cards');
+      for (const [lbl, val] of [
+        ['互动次数', `${profile.interaction_count} 次`],
+        ['累计对话时长', fmtDuration(profile.total_duration_sec)],
+        ['未闭环承诺', `${profile.open_commitments.length} 条`],
+      ]) {
+        const sc = el('div', 'stat-card');
+        sc.appendChild(el('div', 'stat-label', lbl));
+        sc.appendChild(el('div', 'stat-val', val));
+        cards.appendChild(sc);
+      }
+      root.appendChild(cards);
+
+      if (profile.open_commitments.length) {
+        const sec = el('section', 'diary-section');
+        sec.appendChild(el('h2', 'section-eyebrow', '待闭环口头约定'));
+        const clist = el('div', 'commit-list');
+        for (const c of profile.open_commitments) {
+          clist.appendChild(renderCommitmentCard(c, () => loadPersonView(name)));
+        }
+        sec.appendChild(clist);
+        root.appendChild(sec);
+      }
+
+      const sec2 = el('section');
+      sec2.appendChild(el('h2', 'section-eyebrow', '相关对话脉络'));
+      if (!profile.recent_memories.length) {
+        sec2.appendChild(el('div', 'empty-canvas', '暂无关联录音记录。'));
+      } else {
+        const mlist = el('div', 'moments-list');
+        for (const item of profile.recent_memories) {
+          mlist.appendChild(renderMomentRow(item, true));
+        }
+        sec2.appendChild(mlist);
+      }
+      root.appendChild(sec2);
     }
 
     /* Theme switcher */
@@ -1153,8 +1647,81 @@
       }
     });
 
+    async function loadHealth() {
+      try {
+        const h = await fetchJson('/api/health');
+        const dot = document.getElementById('healthDot');
+        if (dot) dot.className = `health-dot ${h.status === 'healthy' ? '' : h.status}`.trim();
+        return h;
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    document.getElementById('healthBtn')?.addEventListener('click', async () => {
+      const h = await loadHealth();
+      const modal = document.getElementById('healthModal');
+      const sub = document.getElementById('healthSub');
+      const grid = document.getElementById('healthGrid');
+      if (!h) {
+        sub.textContent = '暂时无法获取健康状态。';
+        grid.replaceChildren();
+      } else {
+        sub.textContent = (h.warnings && h.warnings.length)
+          ? h.warnings.join('；')
+          : `运行正常 · 最近入库：${h.memories.last_ingest_at || '暂无'}`;
+        grid.replaceChildren();
+        for (const [lbl, val] of [
+          ['待处理 / 失败任务', `${h.queue.PENDING || 0} / ${h.queue.FAILED || 0}`],
+          ['已注册声纹数', `${h.voiceprints_count} 个`],
+          ['语义向量覆盖', `${h.memories.embedded}/${h.memories.total}`],
+          ['磁盘可用（Inbox）', h.disk_free_gb.inbox !== null ? `${h.disk_free_gb.inbox} GB` : '未知'],
+        ]) {
+          const card = el('div', 'stat-card');
+          card.appendChild(el('div', 'stat-label', lbl));
+          card.appendChild(el('div', 'stat-val', val));
+          grid.appendChild(card);
+        }
+      }
+      modal.classList.add('open');
+    });
+    document.getElementById('healthClose')?.addEventListener('click', () => {
+      document.getElementById('healthModal').classList.remove('open');
+    });
+
+    document.getElementById('uploadBtn')?.addEventListener('click', () => {
+      document.getElementById('uploadStatus').textContent = '';
+      document.getElementById('uploadModal').classList.add('open');
+    });
+    document.getElementById('uploadCancel')?.addEventListener('click', () => {
+      document.getElementById('uploadModal').classList.remove('open');
+    });
+    document.getElementById('uploadSubmit')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('uploadFile');
+      const statusEl = document.getElementById('uploadStatus');
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) { statusEl.textContent = '请先选择一个音频文件。'; return; }
+      statusEl.textContent = '正在上传…';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const token = getAuthToken();
+        const headers = token ? { 'X-Token': token } : {};
+        const res = await fetch('/api/upload', { method: 'POST', body: fd, headers });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        statusEl.textContent = data.deduplicated
+          ? `已存在相同内容：${data.filename}（已自动跳过重复）`
+          : `上传成功：${data.filename}（已入队 #${data.task_id || ''}）`;
+        await loadHealth();
+      } catch (err) {
+        statusEl.textContent = `上传失败：${err.message}`;
+      }
+    });
+
     (async function init() {
       await loadStats();
+      await loadHealth();
       await loadCalendar(state.currentMonth);
       if (state.selectedDate) await selectDay(state.selectedDate);
     })();

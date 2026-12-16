@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from core.audio_source import SourceKind, SourceMeta, parse_recorded_timestamp, write_source_meta
 from core.settings import Config, UsbConfig
 from core.state import TaskStore, compute_md5
 from core.watcher import AUDIO_EXTENSIONS
@@ -235,6 +236,18 @@ def pull_from_volume(
                 failed += 1
                 continue
             copied.append(target)
+            try:
+                write_source_meta(
+                    target,
+                    SourceMeta(
+                        source_id=f"dji:{volume.label or 'usb'}",
+                        source_kind=SourceKind.DJI_USB.value,
+                        device_name=volume.label or "DJI Mic",
+                        recorded_at=parse_recorded_timestamp(src),
+                    ),
+                )
+            except OSError:
+                pass
             logger.info("已从 USB 拷贝：%s -> %s", src.name, target.name)
             if delete_source and archive_verified and inbox_verified:
                 src.unlink()

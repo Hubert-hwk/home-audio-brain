@@ -146,6 +146,16 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             if extra == "基础":
                 ok = False
 
+    # 桌面实时采音可选依赖
+    for module in ("sounddevice", "pyaudiowpatch"):
+        if module == "pyaudiowpatch" and sys.platform != "win32":
+            continue
+        try:
+            __import__(module)
+            print(f"[OK]   {module} 已安装（桌面伴随收音可用）")
+        except ImportError:
+            print(f"[INFO] {module} 未安装（如需 PC 麦/会议双轨收音，可执行 pip install -e \".[desktop]\"）")
+
     # Linux 额外检查 pyudev（可选，缺省会自动回退 psutil 轮询）
     if sys.platform.startswith("linux"):
         try:
@@ -548,16 +558,19 @@ def cmd_search(args: argparse.Namespace) -> int:
 
     config = load_config()
     mem_store = open_memory_store(config)
-    items = mem_store.search(
+    items, parsed = mem_store.search_with_parsed(
         args.query,
         scene=args.scene,
         date=args.date,
+        date_from=getattr(args, "date_from", None),
+        date_to=getattr(args, "date_to", None),
         speaker=args.speaker,
         limit=args.limit,
     )
     if getattr(args, "json_output", False):
         payload = {
             "query": args.query,
+            "parsed_filters": parsed.to_filter_dict(),
             "count": len(items),
             "results": [item.to_dict(include_transcript=args.full) for item in items],
         }
@@ -641,13 +654,35 @@ def cmd_setup_agent(args: argparse.Namespace) -> int:
 
 
 def cmd_daily(args: argparse.Namespace) -> int:
-    """生成某一天的《每日语音日记》."""
+    """生成某一天的《每日语音日记》，并支持可选推送与定时守护."""
     from core.memory import MemoryStore, generate_daily_journal
+    from core.notifier import DailyDigestScheduler, Notifier, build_daily_digest_message
     from core.summarizer import SummarizeError
 
     config = load_config()
-    date_str = args.date or datetime.now().strftime("%Y-%m-%d")
     mem_store = MemoryStore(config.paths.memory_db)
+
+    if getattr(args, "schedule", False):
+        stop_event = threading.Event()
+        _install_shutdown_signals(stop_event)
+        scheduler = DailyDigestScheduler(
+            config,
+            store=mem_store,
+            use_llm=not args.no_llm,
+        )
+        print(
+            f"每日简报定时推送守护已启动（每天 {config.daily_summary_time}，"
+            f"渠道={config.notify.channel}，Ctrl+C 退出）"
+        )
+        scheduler.run_forever(stop_event=stop_event)
+        return _EXIT_OK
+
+    raw_date = (args.date or "").strip()
+    date_str = (
+        datetime.now().strftime("%Y-%m-%d")
+        if (not raw_date or raw_date.lower() == "today")
+        else raw_date
+    )
 
     try:
         out_path = generate_daily_journal(
@@ -661,6 +696,18 @@ def cmd_daily(args: argparse.Namespace) -> int:
         return _EXIT_ERROR
 
     print(f"每日语音日记已生成：{out_path}")
+    if getattr(args, "push", False):
+        title, body = build_daily_digest_message(
+            date_str,
+            store=mem_store,
+            daily_path=out_path,
+            summary_only=config.notify.summary_only,
+        )
+        res = Notifier(config.notify).send(title, body, date_str=date_str)
+        if res.sent:
+            print(f"[OK] 已推送每日简报到 {res.channel}")
+        else:
+            print(f"[WARN] 推送未发出（{res.channel}）：{res.error}")
     return _EXIT_OK
 
 
@@ -725,6 +772,200 @@ def cmd_mcp(args: argparse.Namespace) -> int:
     config = load_config()
     store = open_memory_store(config)
     serve_stdio(store)
+    return _EXIT_OK
+
+
+def cmd_commitments(args: argparse.Namespace) -> int:
+    """查看或更新口头承诺/待办闭环状态."""
+    import json
+
+    from core.memory import MemoryStore
+
+    config = load_config()
+    store = MemoryStore(config.paths.memory_db)
+    action = args.comm_action
+
+    if action == "list":
+        items = store.list_commitments(
+            status=args.status,
+            person=args.person,
+            limit=args.limit,
+        )
+        if getattr(args, "json_output", False):
+            print(
+                json.dumps(
+                    {
+                        "count": len(items),
+                        "commitments": [c.to_dict() for c in items],
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return _EXIT_OK
+        if not items:
+            print("暂无符合条件的口头承诺")
+            return _EXIT_OK
+        for c in items:
+            due = f"（{c.due_date or c.due_hint}）" if (c.due_date or c.due_hint) else ""
+            cp = f" -> {c.counterparty}" if c.counterparty else ""
+            print(f"#{c.id} [{c.status}] [{c.owner}{cp}] {c.content}{due}")
+        return _EXIT_OK
+
+    new_status = {"done": "done", "dismiss": "dismissed", "reopen": "open"}[action]
+    updated = store.update_commitment_status(args.id, new_status)
+    if updated is None:
+        print(f"未找到承诺 #{args.id}", file=sys.stderr)
+        return _EXIT_ERROR
+    if getattr(args, "json_output", False):
+        print(json.dumps(updated.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        print(f"[OK] 承诺 #{updated.id} 已标记为 {updated.status}：{updated.content}")
+    return _EXIT_OK
+
+
+def cmd_person(args: argparse.Namespace) -> int:
+    """查看某位联系人的互动档案与未闭环承诺."""
+    import json
+
+    from core.memory import MemoryStore
+
+    config = load_config()
+    store = MemoryStore(config.paths.memory_db)
+    try:
+        profile = store.get_person_profile(args.name, limit=args.limit)
+    except ValueError as exc:
+        print(f"参数错误：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    if getattr(args, "json_output", False):
+        print(json.dumps(profile, ensure_ascii=False, indent=2))
+        return _EXIT_OK
+
+    print(
+        f"# 人物档案：{profile['name']}（互动 {profile['interaction_count']} 次，"
+        f"最近 {profile['last_seen'] or '无'}）"
+    )
+    if profile["open_commitments"]:
+        print("\n未闭环承诺：")
+        for c in profile["open_commitments"]:
+            print(f"- #{c['id']} [{c['owner']}] {c['content']}")
+    if profile["recent_memories"]:
+        print("\n最近对话：")
+        for m in profile["recent_memories"]:
+            print(f"- [{m['date']} {m['time']}] {m['summary'] or m['source_name']}")
+    return _EXIT_OK
+
+
+def cmd_hotwords(args: argparse.Namespace) -> int:
+    """查看或追加个人热词表."""
+    import json
+
+    from core.hotwords import HotwordGlossary, add_hotword
+
+    config = load_config()
+    hw_path = config.paths.effective_hotwords_path
+    if args.hw_action == "list":
+        glossary = HotwordGlossary.from_file(hw_path)
+        items = [
+            {"canonical": e.canonical, "aliases": list(e.aliases)}
+            for e in glossary.entries
+        ]
+        if getattr(args, "json_output", False):
+            print(
+                json.dumps(
+                    {"path": str(hw_path), "count": len(items), "entries": items},
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return _EXIT_OK
+        if not items:
+            print(f"热词表为空（路径：{hw_path}）")
+            return _EXIT_OK
+        for item in items:
+            al = f" <= {', '.join(item['aliases'])}" if item["aliases"] else ""
+            print(f"- {item['canonical']}{al}")
+        return _EXIT_OK
+
+    aliases = [a.strip() for a in (args.alias or "").split(",") if a.strip()]
+    entry = add_hotword(hw_path, args.canonical, aliases)
+    if getattr(args, "json_output", False):
+        print(
+            json.dumps(
+                {
+                    "path": str(hw_path),
+                    "canonical": entry.canonical,
+                    "aliases": list(entry.aliases),
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+    else:
+        print(f"[OK] 已写入热词：{entry.canonical}（路径：{hw_path}）")
+    return _EXIT_OK
+
+
+def cmd_listen(args: argparse.Namespace) -> int:
+    """启动桌面端伴随收音（solo 防外放独白模式 / meeting 会议双轨模式）."""
+    from core.desktop_capture import (
+        DesktopCaptureUnavailable,
+        DualTrackMeetingSession,
+        LoopbackPlaybackMonitor,
+        SoloCaptureSession,
+        SoundDeviceMicSource,
+        WasapiLoopbackSource,
+    )
+    from core.speech_segmenter import SegmentPolicy
+
+    config = load_config()
+    config.paths.ensure_dirs()
+    stop_event = threading.Event()
+    _install_shutdown_signals(stop_event)
+
+    device = int(args.device) if args.device and args.device.isdigit() else args.device
+    policy = SegmentPolicy(skip_high_playback=not args.no_playback_filter)
+
+    playback_monitor: LoopbackPlaybackMonitor | None = None
+    try:
+        mic = SoundDeviceMicSource(device=device, stop_event=stop_event)
+        if args.mode == "meeting":
+            loopback = WasapiLoopbackSource(stop_event=stop_event)
+            session = DualTrackMeetingSession(
+                config.paths.inbox,
+                policy=policy,
+                on_saved=lambda p: print(f"[OK] 已保存会议片段：{p.name}"),
+            )
+            print("桌面会议双轨收音已启动（Ctrl+C 停止）…")
+            session.run_paired(mic, loopback)
+        else:
+            playback_cb = None
+            if not args.no_playback_filter and sys.platform == "win32":
+                try:
+                    __import__("pyaudiowpatch")
+                    playback_monitor = LoopbackPlaybackMonitor(
+                        WasapiLoopbackSource(stop_event=stop_event),
+                        stop_event=stop_event,
+                    )
+                    playback_monitor.start()
+                    playback_cb = playback_monitor.is_active
+                    print("已启用 WASAPI 系统外放过滤。")
+                except ImportError:
+                    print("[INFO] 未安装 pyaudiowpatch，solo 模式暂不启用外放检测。")
+            solo = SoloCaptureSession(
+                config.paths.inbox,
+                policy=policy,
+                on_saved=lambda p: print(f"[OK] 已保存桌面片段：{p.name}"),
+            )
+            print("桌面伴随收音已启动（Ctrl+C 停止）…")
+            solo.run(mic, is_playback_active=playback_cb)
+    except DesktopCaptureUnavailable as exc:
+        print(f"桌面收音不可用：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+    finally:
+        if playback_monitor is not None:
+            playback_monitor.stop()
     return _EXIT_OK
 
 
@@ -835,6 +1076,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="按场景过滤",
     )
     p_search.add_argument("--date", default=None, help="按日期过滤（YYYY-MM-DD）")
+    p_search.add_argument("--date-from", default=None, help="起始日期（YYYY-MM-DD）")
+    p_search.add_argument("--date-to", default=None, help="结束日期（YYYY-MM-DD）")
     p_search.add_argument("--speaker", default=None, help="按说话人过滤（如 我 / 老王）")
     p_search.add_argument("--limit", type=int, default=10, help="最多返回条数")
     p_search.add_argument("--full", action="store_true", help="同时打印原始转写")
@@ -870,14 +1113,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_setup.set_defaults(func=cmd_setup_agent)
 
-    p_daily = sub.add_parser("daily", help="生成某一天的《每日语音日记》")
+    p_daily = sub.add_parser("daily", help="生成某一天的《每日语音日记》并可选推送")
     p_daily.add_argument(
-        "--date", default=None, help="日期 YYYY-MM-DD（默认今天）"
+        "--date", default=None, help="日期 YYYY-MM-DD 或 today（默认今天）"
     )
     p_daily.add_argument(
         "--no-llm",
         action="store_true",
         help="不调用 LLM，直接按时间线 + 口头标记生成离线版每日日记",
+    )
+    p_daily.add_argument(
+        "--push",
+        action="store_true",
+        help="生成后按 NOTIFY_CHANNEL 推送简报",
+    )
+    p_daily.add_argument(
+        "--schedule",
+        action="store_true",
+        help="常驻按 DAILY_SUMMARY_TIME 每天定时自动汇总并推送",
     )
     p_daily.set_defaults(func=cmd_daily)
 
@@ -909,6 +1162,63 @@ def build_parser() -> argparse.ArgumentParser:
         "mcp", help="启动本地 stdio MCP Server（供本机其他 Agent 调用个人记忆）"
     )
     p_mcp.set_defaults(func=cmd_mcp)
+
+    p_comm = sub.add_parser("commitments", help="查看与管理口头承诺闭环状态")
+    comm_sub = p_comm.add_subparsers(dest="comm_action", required=True)
+    p_comm_list = comm_sub.add_parser("list", help="列出承诺待办")
+    p_comm_list.add_argument("--person", default=None, help="按相关人物过滤")
+    p_comm_list.add_argument(
+        "--status",
+        default="open",
+        choices=["open", "done", "dismissed", "all"],
+        help="按状态过滤（默认 open）",
+    )
+    p_comm_list.add_argument("--limit", type=int, default=30, help="最多返回条数")
+    p_comm_list.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_comm_list.set_defaults(func=cmd_commitments)
+
+    for act, help_text in (
+        ("done", "标记承诺已完成"),
+        ("dismiss", "忽略该承诺"),
+        ("reopen", "重新打开承诺"),
+    ):
+        p_act = comm_sub.add_parser(act, help=help_text)
+        p_act.add_argument("id", type=int, help="承诺 ID")
+        p_act.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+        p_act.set_defaults(func=cmd_commitments)
+
+    p_person = sub.add_parser("person", help="查看人物互动档案与未闭环承诺")
+    p_person.add_argument("name", help="说话人或联系人姓名")
+    p_person.add_argument("--limit", type=int, default=15, help="最近对话条数")
+    p_person.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_person.set_defaults(func=cmd_person)
+
+    p_hw = sub.add_parser("hotwords", help="查看或添加个人专有名词热词表")
+    hw_sub = p_hw.add_subparsers(dest="hw_action", required=True)
+    p_hw_list = hw_sub.add_parser("list", help="列出当前热词表")
+    p_hw_list.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_hw_list.set_defaults(func=cmd_hotwords)
+
+    p_hw_add = hw_sub.add_parser("add", help="新增或更新一条热词")
+    p_hw_add.add_argument("canonical", help="规范词（如 Antigravity 或 王建国）")
+    p_hw_add.add_argument("--alias", default="", help="常见同音错词，逗号分隔（如 王建国<=王建国,网建国）")
+    p_hw_add.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_hw_add.set_defaults(func=cmd_hotwords)
+
+    p_listen = sub.add_parser("listen", help="桌面实时伴随收音（solo 独白防外放 / meeting 会议双轨）")
+    p_listen.add_argument(
+        "--mode",
+        default="solo",
+        choices=["solo", "meeting"],
+        help="收音模式：solo（独白防外放）或 meeting（WASAPI 会议双轨）",
+    )
+    p_listen.add_argument("--device", default=None, help="指定输入设备序号或名称")
+    p_listen.add_argument(
+        "--no-playback-filter",
+        action="store_true",
+        help="关闭外放污染抑制（solo 模式）",
+    )
+    p_listen.set_defaults(func=cmd_listen)
 
     return parser
 

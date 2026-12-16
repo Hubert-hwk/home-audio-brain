@@ -20,6 +20,8 @@ from pathlib import Path
 from typing import Callable
 
 from core.asr_diarize import DiarizeResult, transcribe_and_diarize
+from core.audio_source import read_source_meta
+from core.hotwords import HotwordGlossary
 from core.memory import MemoryStore, open_memory_store
 from core.model_manager import ModelManager
 from core.preprocessor import PreprocessResult, preprocess
@@ -31,6 +33,7 @@ from core.summarizer import (
     _safe_filename,
     build_markdown_file,
     detect_private,
+    extract_commitments,
     summarize,
 )
 
@@ -183,9 +186,13 @@ def process_audio_file(
             manager=active_manager,
             language=language,
         )
-        transcript = diarized.to_transcript(
+        raw_transcript = diarized.to_transcript(
             ignored_speakers=config.asr.ignored_speakers
         )
+        glossary = HotwordGlossary.from_file(config.paths.effective_hotwords_path)
+        transcript, hw_hits = glossary.apply(raw_transcript)
+        if hw_hits:
+            logger.info("热词确定性纠偏：%d 处", hw_hits)
         classification = classify_scene(
             transcript,
             duration_sec=prep.duration_sec,
@@ -198,6 +205,8 @@ def process_audio_file(
             len(classification.bookmarks),
         )
         date_str = extract_recorded_date(source)
+        source_meta = read_source_meta(source)
+        recorded_ts = source_meta.recorded_at
 
         if skip_summary or not transcript.strip():
             reason = (
@@ -218,7 +227,7 @@ def process_audio_file(
                 bookmarks=classification.bookmarks,
                 private_triggered=private_hit,
             )
-            mem_store.upsert_memory(
+            mem_id = mem_store.upsert_memory(
                 recorded_date=date_str,
                 source_name=source.name,
                 scene=classification.scene.value,
@@ -229,6 +238,18 @@ def process_audio_file(
                 transcript=transcript,
                 markdown_path=summary_path,
                 private=private_hit,
+                created_at=recorded_ts,
+                source_id=source_meta.source_id,
+                source_kind=source_meta.source_kind,
+            )
+            drafts = extract_commitments(
+                "",
+                transcript,
+                speakers=classification.speakers,
+                reference_date=datetime.strptime(date_str, "%Y-%m-%d").date(),
+            )
+            mem_store.replace_commitments_for_memory(
+                mem_id, [d.to_dict() for d in drafts]
             )
             return PipelineResult(
                 source_path=source,
@@ -246,18 +267,28 @@ def process_audio_file(
                 bookmarks=classification.bookmarks,
             )
 
+        hotwords_hint = glossary.prompt_hint()
         try:
             summary_res = summarize_fn(
                 transcript,
                 config=config.llm,
                 title_hint=source.stem,
                 scene=classification.scene,
+                hotwords_hint=hotwords_hint,
             )
         except TypeError:
-            # 兼容不接收 scene 参数的自定义/测试 summarize_fn
-            summary_res = summarize_fn(
-                transcript, config=config.llm, title_hint=source.stem
-            )
+            try:
+                summary_res = summarize_fn(
+                    transcript,
+                    config=config.llm,
+                    title_hint=source.stem,
+                    scene=classification.scene,
+                )
+            except TypeError:
+                # 兼容不接收 scene 参数的自定义/测试 summarize_fn
+                summary_res = summarize_fn(
+                    transcript, config=config.llm, title_hint=source.stem
+                )
 
         summary_path = build_markdown_file(
             summary_res,
@@ -269,7 +300,7 @@ def process_audio_file(
             scene=classification.scene,
             bookmarks=classification.bookmarks,
         )
-        mem_store.upsert_memory(
+        mem_id = mem_store.upsert_memory(
             recorded_date=date_str,
             source_name=source.name,
             scene=classification.scene.value,
@@ -280,6 +311,22 @@ def process_audio_file(
             transcript=transcript,
             markdown_path=summary_path,
             private=summary_res.private_triggered,
+            created_at=recorded_ts,
+            source_id=source_meta.source_id,
+            source_kind=source_meta.source_kind,
+        )
+        drafts = (
+            list(summary_res.commitments)
+            if summary_res.commitments
+            else extract_commitments(
+                summary_res.markdown,
+                transcript,
+                speakers=classification.speakers,
+                reference_date=datetime.strptime(date_str, "%Y-%m-%d").date(),
+            )
+        )
+        mem_store.replace_commitments_for_memory(
+            mem_id, [d.to_dict() for d in drafts]
         )
         return PipelineResult(
             source_path=source,

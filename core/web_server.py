@@ -11,22 +11,34 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import re
+import shutil
 from collections import Counter
 from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from core import __version__
-from core.asr_diarize import load_voiceprint_gallery
+from core.asr_diarize import enroll_from_segment, load_voiceprint_gallery
+from core.audio_source import (
+    SourceKind,
+    SourceMeta,
+    meta_sidecar_path,
+    parse_recorded_timestamp,
+    write_source_meta,
+)
 from core.memory import MemoryItem, MemoryStore
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config, load_config
+from core.state import TaskState, TaskStore
+from core.watcher import AUDIO_EXTENSIONS
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +171,7 @@ class MemoryWebApp:
         limit: int = 20,
     ) -> dict[str, Any]:
         safe_limit = max(1, min(50, int(limit)))
-        items = self._store.search(
+        items, parsed = self._store.search_with_parsed(
             query,
             scene=scene or None,
             speaker=speaker or None,
@@ -168,9 +180,358 @@ class MemoryWebApp:
         )
         return {
             "query": query,
+            "parsed_filters": parsed.to_filter_dict(),
             "count": len(items),
             "results": [it.to_dict(include_transcript=True) for it in items],
         }
+
+    def list_commitments(
+        self,
+        *,
+        status: str | None = "open",
+        person: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        safe_limit = max(1, min(100, int(limit)))
+        items = self._store.list_commitments(
+            status=status or "open",
+            person=person or None,
+            limit=safe_limit,
+        )
+        return {
+            "count": len(items),
+            "commitments": [c.to_dict() for c in items],
+        }
+
+    def update_commitment_status(self, commitment_id: int, status: str) -> dict[str, Any]:
+        updated = self._store.update_commitment_status(commitment_id, status)
+        if updated is None:
+            raise KeyError(f"未找到承诺 #{commitment_id}")
+        return {"commitment": updated.to_dict()}
+
+    def list_people(self, *, limit: int = 30) -> dict[str, Any]:
+        people = self._store.list_people(limit=max(1, min(100, int(limit))))
+        return {"count": len(people), "people": people}
+
+    def get_person(self, name: str, *, limit: int = 20) -> dict[str, Any]:
+        return self._store.get_person_profile(name, limit=max(1, min(50, int(limit))))
+
+    def _locate_audio_file(self, source_name: str) -> Path | None:
+        """按文件名在 inbox 或 archive 中定位可用音频."""
+        stem = Path(source_name).stem
+        candidates = [
+            self._config.paths.inbox / source_name,
+            self._config.paths.archive / f"{stem}.{self._config.storage.archive_format}",
+            self._config.paths.archive / f"{stem}.opus",
+            self._config.paths.archive / f"{stem}.flac",
+            self._config.paths.archive / f"{stem}.wav",
+        ]
+        for cand in candidates:
+            if cand.is_file():
+                return cand
+        return None
+
+    def assign_speaker(
+        self,
+        *,
+        memory_id: int,
+        old_label: str,
+        new_name: str,
+        update_voiceprint: bool = False,
+        start_sec: float | None = None,
+        end_sec: float | None = None,
+        enroll_fn: Any = None,
+    ) -> dict[str, Any]:
+        """将某条记忆中的说话人回填为真实姓名，并可选增量更新声纹."""
+        before = self._store.get_memory(memory_id)
+        if before is None:
+            raise KeyError(f"未找到记忆 #{memory_id}")
+        updated = self._store.rename_speaker_in_memory(memory_id, old_label, new_name)
+        if updated is None:
+            raise KeyError(f"未找到记忆 #{memory_id}")
+
+        voiceprint_updated = False
+        voiceprint_note = ""
+        if update_voiceprint:
+            audio_path = self._locate_audio_file(before.source_name)
+            if audio_path is None:
+                voiceprint_note = f"未找到 {before.source_name} 对应音频文件，仅更新文本标签"
+            else:
+                spans = MemoryStore.find_speaker_time_spans(before.transcript, old_label)
+                if start_sec is not None and end_sec is not None:
+                    s_sec, e_sec = float(start_sec), float(end_sec)
+                elif spans:
+                    # 选最长一段作为干净样本
+                    s_sec, e_sec = max(spans, key=lambda sp: sp[1] - sp[0])
+                else:
+                    s_sec, e_sec = 0.0, min(30.0, max(5.0, before.duration_sec))
+                runner = enroll_fn or enroll_from_segment
+                try:
+                    saved_path, sample_cnt = runner(
+                        audio_path,
+                        start_sec=s_sec,
+                        end_sec=e_sec,
+                        speaker_name=new_name,
+                        vad_config=self._config.vad,
+                        asr_config=self._config.asr,
+                        merge=True,
+                    )
+                    voiceprint_updated = True
+                    voiceprint_note = f"已增量融合声纹（{saved_path.name}，累计样本 {sample_cnt}）"
+                except Exception as exc:  # noqa: BLE001 — 声纹提取失败不影响标签回填
+                    voiceprint_note = f"文本已更新，声纹融合跳过：{exc}"
+
+        return {
+            "memory": updated.to_dict(include_transcript=True),
+            "voiceprint_updated": voiceprint_updated,
+            "voiceprint_note": voiceprint_note,
+        }
+
+    @staticmethod
+    def _disk_free_gb(path: Path) -> float | None:
+        target = path if path.exists() else path.parent
+        if not target.exists():
+            return None
+        try:
+            usage = shutil.disk_usage(target)
+            return round(usage.free / (1024**3), 2)
+        except OSError:
+            return None
+
+    def get_health(self) -> dict[str, Any]:
+        """返回队列、磁盘、声纹与向量覆盖率健康状态."""
+        task_counts = {s.value: 0 for s in TaskState}
+        if self._config.paths.db.is_file():
+            task_store = TaskStore(self._config.paths.db)
+            raw_counts = task_store.count_by_state()
+            task_counts = {k.value: v for k, v in raw_counts.items()}
+
+        mem_stats = self._store.stats()
+        embedded, total = self._store.embedding_coverage()
+        gallery = load_voiceprint_gallery(self._config.asr.voiceprint_path)
+        latest = self._store.list_recent(limit=1)
+        last_ingest_at = (
+            datetime.fromtimestamp(latest[0].created_at).isoformat(timespec="seconds")
+            if latest
+            else None
+        )
+
+        inbox_free = self._disk_free_gb(self._config.paths.inbox)
+        archive_free = self._disk_free_gb(self._config.paths.archive)
+        min_free = min(
+            [v for v in (inbox_free, archive_free) if v is not None],
+            default=999.0,
+        )
+
+        warnings: list[str] = []
+        status = "healthy"
+        if task_counts.get(TaskState.FAILED.value, 0) > 0:
+            status = "warn"
+            warnings.append(f"有 {task_counts[TaskState.FAILED.value]} 个失败任务待重试")
+        if min_free < 0.5:
+            status = "error"
+            warnings.append(f"磁盘剩余空间不足（{min_free:.2f} GB）")
+        elif min_free < 2.0:
+            status = "warn"
+            warnings.append(f"磁盘空间偏低（{min_free:.2f} GB）")
+
+        return {
+            "status": status,
+            "warnings": warnings,
+            "queue": task_counts,
+            "memories": {
+                "total": total,
+                "open_commitments": mem_stats.get("open_commitments", 0),
+                "embedded": embedded,
+                "embedding_coverage": round((embedded / total), 3) if total else 1.0,
+                "last_ingest_at": last_ingest_at,
+            },
+            "voiceprints_count": len(gallery),
+            "disk_free_gb": {
+                "inbox": inbox_free,
+                "archive": archive_free,
+            },
+        }
+
+    def delete_memory(self, memory_id: int, *, delete_audio: bool = True) -> dict[str, Any]:
+        """一键彻底隐私抹除：删除 SQLite 索引/向量/承诺、Markdown 文件及归档音频."""
+        deleted = self._store.delete_memory(memory_id)
+        if deleted is None:
+            raise KeyError(f"未找到记忆 #{memory_id}")
+
+        removed_files: list[str] = []
+        if deleted.markdown_path.is_file():
+            try:
+                deleted.markdown_path.unlink()
+                removed_files.append(str(deleted.markdown_path))
+            except OSError as exc:
+                logger.warning("删除 Markdown 失败 %s：%s", deleted.markdown_path, exc)
+
+        if delete_audio:
+            stem = Path(deleted.source_name).stem
+            inbox_raw = self._config.paths.inbox / deleted.source_name
+            candidates = [
+                inbox_raw,
+                meta_sidecar_path(inbox_raw),
+                self._config.paths.inbox / f"{stem}.asr.wav",
+                self._config.paths.archive / f"{stem}.{self._config.storage.archive_format}",
+                self._config.paths.archive / f"{stem}.opus",
+                self._config.paths.archive / f"{stem}.flac",
+                self._config.paths.archive / f"{stem}.wav",
+            ]
+            for audio_file in candidates:
+                if audio_file.is_file():
+                    try:
+                        audio_file.unlink()
+                        removed_files.append(str(audio_file))
+                    except OSError as exc:
+                        logger.warning("删除音频文件失败 %s：%s", audio_file, exc)
+
+        # 同步清理 tasks.db 里的原始转写与 MD5 去重记录，防止原文残留
+        if self._config.paths.db.is_file():
+            try:
+                TaskStore(self._config.paths.db).delete_by_summary_or_source(
+                    summary_path=deleted.markdown_path,
+                    source_name=deleted.source_name,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("清理任务状态库记录失败：%s", exc)
+
+        # 操作留痕（不记录敏感文本内容，仅记录删除元数据）
+        audit_log = self._config.paths.db.with_name("privacy_delete.log")
+        try:
+            audit_log.parent.mkdir(parents=True, exist_ok=True)
+            with audit_log.open("a", encoding="utf-8") as fh:
+                fh.write(
+                    json.dumps(
+                        {
+                            "at": datetime.now().isoformat(timespec="seconds"),
+                            "memory_id": memory_id,
+                            "source_name": deleted.source_name,
+                            "recorded_date": deleted.recorded_date,
+                            "removed_files": removed_files,
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n"
+                )
+        except OSError:
+            pass
+
+        return {
+            "deleted_id": memory_id,
+            "source_name": deleted.source_name,
+            "removed_files": removed_files,
+        }
+
+    def upload_audio(
+        self,
+        *,
+        filename: str,
+        payload: bytes,
+        source_kind: str = SourceKind.PHONE_UPLOAD.value,
+        recorded_at: float | None = None,
+        device_name: str = "Phone Upload",
+    ) -> dict[str, Any]:
+        """接收手机/局域网上传的音频，原子写入 inbox 并幂等入队."""
+        if not payload:
+            raise ValueError("上传音频内容为空")
+        clean_name = Path(filename or "voice_note.m4a").name
+        clean_name = re.sub(r'[\\/:*?"<>|\s]+', "_", clean_name).strip("_.") or "voice_note.m4a"
+        suffix = Path(clean_name).suffix.lower()
+        if suffix not in AUDIO_EXTENSIONS:
+            raise ValueError(
+                f"不支持的音频格式 {suffix or '无扩展名'}，支持：{sorted(AUDIO_EXTENSIONS)}"
+            )
+
+        self._config.paths.ensure_dirs()
+        md5 = hashlib.md5(payload).hexdigest()  # noqa: S324 — 非密码学去重标识
+        task_store = TaskStore(self._config.paths.db)
+        existing = task_store.get_by_md5(md5)
+        if existing is not None:
+            return {
+                "filename": existing.source_path.name,
+                "path": str(existing.source_path),
+                "md5": md5,
+                "deduplicated": True,
+                "task_id": existing.id,
+            }
+
+        target = self._config.paths.inbox / clean_name
+        if target.exists():
+            try:
+                existing_md5 = hashlib.md5(target.read_bytes()).hexdigest()  # noqa: S324
+                if existing_md5 == md5:
+                    task = task_store.enqueue(target)
+                    return {
+                        "filename": target.name,
+                        "path": str(target),
+                        "md5": md5,
+                        "deduplicated": True,
+                        "task_id": task.id if task else None,
+                    }
+            except OSError:
+                pass
+            target = self._config.paths.inbox / f"{target.stem}_{md5[:8]}{target.suffix}"
+
+        part_path = self._config.paths.inbox / f".{target.name}.{md5[:8]}.part"
+        try:
+            part_path.write_bytes(payload)
+            part_path.replace(target)
+        except Exception:
+            part_path.unlink(missing_ok=True)
+            raise
+
+        ts = recorded_at if recorded_at is not None else parse_recorded_timestamp(target)
+        if ts is None:
+            ts = datetime.now().timestamp()
+        write_source_meta(
+            target,
+            SourceMeta(
+                source_id=source_kind,
+                source_kind=source_kind,
+                device_name=device_name,
+                recorded_at=ts,
+            ),
+        )
+        task = task_store.enqueue(target)
+        return {
+            "filename": target.name,
+            "path": str(target),
+            "md5": md5,
+            "deduplicated": task is None,
+            "task_id": task.id if task else None,
+        }
+
+
+def _parse_multipart_file(content_type: str, body: bytes) -> tuple[str, bytes]:
+    """零废弃警告的轻量 multipart/form-data 单文件解析."""
+    m = re.search(r'boundary=([^;\s"]+)|boundary="([^"]+)"', content_type, re.IGNORECASE)
+    if not m:
+        raise ValueError("multipart 请求缺少 boundary")
+    boundary = (m.group(1) or m.group(2)).encode("latin-1")
+    delim = b"--" + boundary
+    for part in body.split(delim):
+        if b"Content-Disposition" not in part:
+            continue
+        header_end = part.find(b"\r\n\r\n")
+        sep_len = 4
+        if header_end == -1:
+            header_end = part.find(b"\n\n")
+            sep_len = 2
+        if header_end == -1:
+            continue
+        headers_raw = part[:header_end].decode("utf-8", errors="replace")
+        file_match = re.search(r'filename="([^"]+)"', headers_raw)
+        if not file_match:
+            continue
+        content = part[header_end + sep_len :]
+        if content.endswith(b"\r\n"):
+            content = content[:-2]
+        elif content.endswith(b"\n"):
+            content = content[:-1]
+        return file_match.group(1), content
+    raise ValueError("multipart 表单中未找到文件字段")
 
 
 def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
@@ -196,6 +557,23 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(html_bytes)
+
+        def _read_json_body(self) -> dict[str, Any]:
+            length_raw = self.headers.get("Content-Length", "0")
+            try:
+                length = int(length_raw)
+            except ValueError as exc:
+                raise ValueError("非法的 Content-Length") from exc
+            if length <= 0:
+                return {}
+            raw = self.rfile.read(min(length, 2 * 1024 * 1024))
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(f"JSON 请求体解析失败：{exc}") from exc
+            if not isinstance(data, dict):
+                raise ValueError("JSON 请求体必须是对象")
+            return data
 
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlparse(self.path)
@@ -236,11 +614,150 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                     )
                     return
 
+                if path == "/api/commitments":
+                    status = qs.get("status", ["open"])[0]
+                    person = qs.get("person", [None])[0]
+                    limit_raw = qs.get("limit", ["50"])[0]
+                    limit = int(limit_raw) if limit_raw.isdigit() else 50
+                    self._send_json(app.list_commitments(status=status, person=person, limit=limit))
+                    return
+
+                if path == "/api/people":
+                    limit_raw = qs.get("limit", ["30"])[0]
+                    limit = int(limit_raw) if limit_raw.isdigit() else 30
+                    self._send_json(app.list_people(limit=limit))
+                    return
+
+                if path.startswith("/api/person/"):
+                    person_name = unquote(path[len("/api/person/") :]).strip()
+                    limit_raw = qs.get("limit", ["20"])[0]
+                    limit = int(limit_raw) if limit_raw.isdigit() else 20
+                    self._send_json(app.get_person(person_name, limit=limit))
+                    return
+
+                if path == "/api/health":
+                    self._send_json(app.get_health())
+                    return
+
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
+            except KeyError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
             except ValueError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("Web API 异常")
+                self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def _require_write_auth(self, qs: dict[str, list[str]]) -> bool:
+            expected = app._config.web_auth_token
+            if not expected:
+                return True
+            auth_hdr = self.headers.get("Authorization", "")
+            bearer = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
+            token = self.headers.get("X-Token", "").strip() or bearer or (qs.get("token", [""])[0].strip())
+            if token and hmac.compare_digest(token, expected):
+                return True
+            self._send_json(
+                {"error": "Unauthorized: missing or invalid WEB_AUTH_TOKEN"},
+                HTTPStatus.UNAUTHORIZED,
+            )
+            return False
+
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path.rstrip("/") or "/"
+            qs = parse_qs(parsed.query)
+            if not self._require_write_auth(qs):
+                return
+            try:
+                if path == "/api/upload":
+                    length_raw = self.headers.get("Content-Length", "0")
+                    length = int(length_raw) if length_raw.isdigit() else 0
+                    if length <= 0 or length > 200 * 1024 * 1024:
+                        raise ValueError("上传文件大小非法（需在 1B ~ 200MB 之间）")
+                    raw_body = self.rfile.read(length)
+                    ctype = self.headers.get("Content-Type", "")
+                    if "multipart/form-data" in ctype.lower():
+                        filename, file_bytes = _parse_multipart_file(ctype, raw_body)
+                    else:
+                        raw_hdr = self.headers.get("X-Filename", "")
+                        filename = qs.get("filename", [unquote(raw_hdr) if raw_hdr else "voice_note.m4a"])[0]
+                        file_bytes = raw_body
+                    kind = qs.get("source_kind", [SourceKind.PHONE_UPLOAD.value])[0]
+                    rec_raw = qs.get("recorded_at", [None])[0]
+                    rec_at = float(rec_raw) if rec_raw else None
+                    self._send_json(
+                        app.upload_audio(
+                            filename=filename,
+                            payload=file_bytes,
+                            source_kind=kind,
+                            recorded_at=rec_at,
+                        )
+                    )
+                    return
+
+                m_comm = re.fullmatch(r"/api/commitments/(\d+)/status", path)
+                if m_comm:
+                    body = self._read_json_body()
+                    status = str(body.get("status", "")).strip()
+                    self._send_json(app.update_commitment_status(int(m_comm.group(1)), status))
+                    return
+
+                if path == "/api/speakers/assign":
+                    body = self._read_json_body()
+                    raw_id = body.get("memory_id")
+                    if raw_id is None:
+                        raise ValueError("缺少必填字段 memory_id")
+                    try:
+                        mem_id = int(raw_id)
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"非法的 memory_id：{raw_id!r}") from exc
+                    old_label = str(body.get("old_label", "")).strip()
+                    new_name = str(body.get("new_name", "")).strip()
+                    update_vp = bool(body.get("update_voiceprint", False))
+                    start_sec = body.get("start_sec")
+                    end_sec = body.get("end_sec")
+                    self._send_json(
+                        app.assign_speaker(
+                            memory_id=mem_id,
+                            old_label=old_label,
+                            new_name=new_name,
+                            update_voiceprint=update_vp,
+                            start_sec=float(start_sec) if start_sec is not None else None,
+                            end_sec=float(end_sec) if end_sec is not None else None,
+                        )
+                    )
+                    return
+
+                self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
+            except KeyError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("Web POST API 异常")
+                self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def do_DELETE(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path.rstrip("/") or "/"
+            qs = parse_qs(parsed.query)
+            if not self._require_write_auth(qs):
+                return
+            try:
+                m_mem = re.fullmatch(r"/api/memory/(\d+)", path)
+                if m_mem:
+                    delete_audio = qs.get("delete_audio", ["true"])[0].lower() not in {"0", "false", "no"}
+                    self._send_json(app.delete_memory(int(m_mem.group(1)), delete_audio=delete_audio))
+                    return
+
+                self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
+            except KeyError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            except ValueError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("Web DELETE API 异常")
                 self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     return Handler

@@ -35,7 +35,7 @@ VALID_DEVICES: Final[frozenset[str]] = frozenset({"auto", "cpu", "cuda:0"})
 
 # 支持的推送渠道
 VALID_NOTIFY_CHANNELS: Final[frozenset[str]] = frozenset(
-    {"none", "feishu", "bark", "telegram"}
+    {"none", "feishu", "bark", "telegram", "wecom", "webhook"}
 )
 
 # 支持的 LLM 提供商
@@ -118,11 +118,17 @@ class PathsConfig:
     vault: Path
     db: Path
     models: Path
+    hotwords_file: Path | None = None
 
     @property
     def memory_db(self) -> Path:
         """个人记忆 FTS5 索引库路径（与任务状态库同目录）."""
         return self.db.with_name("memory.db")
+
+    @property
+    def effective_hotwords_path(self) -> Path:
+        """个人热词表路径（默认与任务状态库同目录下的 hotwords.txt）."""
+        return self.hotwords_file or self.db.with_name("hotwords.txt")
 
     @property
     def voiceprints_dir(self) -> Path:
@@ -208,6 +214,9 @@ class NotifyConfig:
     bark_url: str
     telegram_bot_token: str
     telegram_chat_id: str
+    wecom_webhook: str = ""
+    generic_webhook: str = ""
+    summary_only: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +255,7 @@ class Config:
     encrypt_sensitive: bool
     trace_audio_source: bool
     embedding: EmbeddingSettings = field(default_factory=EmbeddingSettings)
+    web_auth_token: str = ""
 
 
 def load_config(env_file: Path | str | None = None) -> Config:
@@ -256,12 +266,14 @@ def load_config(env_file: Path | str | None = None) -> Config:
     if env_path.exists():
         load_dotenv(env_path, override=False)
 
+    hotwords_raw = _get_str("HOTWORDS_FILE")
     paths = PathsConfig(
         inbox=_resolve_path(_get_str("INBOX_DIR", "./data/inbox")),
         archive=_resolve_path(_get_str("ARCHIVE_DIR", "./data/archive")),
         vault=_resolve_path(_get_str("VAULT_DIR", "./data/vault")),
         db=_resolve_path(_get_str("DB_PATH", "./data/tasks.db")),
         models=_resolve_path(_get_str("MODEL_DIR", "./models")),
+        hotwords_file=_resolve_path(hotwords_raw) if hotwords_raw else None,
     )
 
     voiceprint_raw = _get_str("OWNER_VOICEPRINT", "./models/owner_voiceprint.npy")
@@ -325,6 +337,9 @@ def load_config(env_file: Path | str | None = None) -> Config:
             bark_url=_get_str("BARK_URL"),
             telegram_bot_token=_get_str("TELEGRAM_BOT_TOKEN"),
             telegram_chat_id=_get_str("TELEGRAM_CHAT_ID"),
+            wecom_webhook=_get_str("WECOM_WEBHOOK"),
+            generic_webhook=_get_str("GENERIC_WEBHOOK"),
+            summary_only=_get_bool("NOTIFY_SUMMARY_ONLY", True),
         ),
         usb=UsbConfig(
             volume_labels=_get_list("USB_VOLUME_LABELS"),
@@ -345,6 +360,7 @@ def load_config(env_file: Path | str | None = None) -> Config:
             model=_get_str("EMBEDDING_MODEL", "BAAI/bge-small-zh-v1.5"),
             min_score=_get_float("EMBEDDING_MIN_SCORE", 0.42),
         ),
+        web_auth_token=_get_str("WEB_AUTH_TOKEN"),
     )
 
 

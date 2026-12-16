@@ -282,3 +282,25 @@ class TaskStore:
                 "SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)
             ).fetchall()
         return [TaskRecord.from_row(row) for row in rows]
+
+    def delete_by_summary_or_source(
+        self,
+        *,
+        summary_path: Path | None = None,
+        source_name: str | None = None,
+    ) -> int:
+        """按纪要路径或源文件名清理任务记录（用于隐私彻底抹除）."""
+        clauses: list[str] = []
+        params: list[str] = []
+        if summary_path is not None:
+            clauses.append("summary_path = ?")
+            params.append(str(summary_path))
+        if source_name:
+            clauses.append("source_path LIKE ?")
+            params.append(f"%{source_name}")
+        if not clauses:
+            return 0
+        where = " OR ".join(clauses)
+        with self._lock, self._connect() as conn:
+            cursor = conn.execute(f"DELETE FROM tasks WHERE {where}", params)
+            return cursor.rowcount

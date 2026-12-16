@@ -506,6 +506,135 @@ def transcribe_and_diarize(
             active_manager.unload()
 
 
+def _resolve_voiceprint_target(
+    speaker_name: str | None,
+    asr_config: AsrConfig,
+    output_path: Path | None = None,
+) -> Path:
+    """解析说话人对应的声纹 .npy 目标路径."""
+    if output_path is not None:
+        return output_path
+    if (
+        speaker_name
+        and speaker_name.strip()
+        and speaker_name.strip() not in {SpeakerLabel.OWNER.value, "我本人"}
+    ):
+        safe_name = re.sub(r'[\\/:*?"<>|\s]+', "_", speaker_name.strip()).strip("_")
+        if not safe_name:
+            raise ValueError(f"非法的说话人名称：{speaker_name!r}")
+        return asr_config.voiceprint_path.parent / "voiceprints" / f"{safe_name}.npy"
+    return asr_config.voiceprint_path
+
+
+def _save_merged_voiceprint(
+    target_path: Path,
+    embeddings: list[np.ndarray],
+    *,
+    merge_existing: bool,
+) -> tuple[Path, int, float]:
+    """合并多段嵌入向量并按需与已有声纹按样本数加权融合."""
+    mean_vec, consistency = average_embeddings(embeddings)
+    total_count = len(embeddings)
+    meta_path = target_path.with_suffix(".meta.json")
+
+    if merge_existing and target_path.is_file():
+        old_vec = load_owner_voiceprint(target_path)
+        if old_vec is not None and old_vec.shape == mean_vec.shape:
+            old_count = 1
+            if meta_path.is_file():
+                try:
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    old_count = max(1, int(meta.get("sample_count", 1)))
+                except (OSError, ValueError, TypeError):
+                    old_count = 1
+            blended = old_vec * float(old_count) + mean_vec * float(total_count)
+            mean_vec = normalize_embedding(blended)
+            total_count += old_count
+            logger.info(
+                "已增量融合已有声纹（旧样本=%d + 新样本=%d = %d）",
+                old_count,
+                len(embeddings),
+                total_count,
+            )
+
+    saved = save_owner_voiceprint(target_path, mean_vec)
+    try:
+        meta_path.write_text(
+            json.dumps({"sample_count": total_count}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+    return saved, total_count, consistency
+
+
+def enroll_from_segment(
+    audio_path: Path,
+    *,
+    start_sec: float = 0.0,
+    end_sec: float | None = None,
+    speaker_name: str,
+    vad_config: VadConfig,
+    asr_config: AsrConfig,
+    manager: ModelManager | None = None,
+    merge: bool = True,
+    extract_fn: Any = None,
+) -> tuple[Path, int]:
+    """从归档音频的指定时间段抽取声纹并增量融合保存到声纹库."""
+    src = audio_path.expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"音频文件不存在：{src}")
+    target_path = _resolve_voiceprint_target(speaker_name, asr_config)
+
+    audio, sr = load_mono(src, sample_rate=_ASR_SAMPLE_RATE)
+    total_sec = len(audio) / float(sr)
+    s_sec = max(0.0, float(start_sec))
+    e_sec = total_sec if end_sec is None else min(total_sec, max(s_sec, float(end_sec)))
+    # 若指定区间过短而整体不长，适度扩宽到整段兜底
+    if e_sec - s_sec < 1.5 and total_sec > 1.5:
+        s_sec = 0.0
+        e_sec = min(total_sec, 30.0)
+    s_idx = int(round(s_sec * sr))
+    e_idx = int(round(e_sec * sr))
+    clip = audio[s_idx:e_idx]
+    if len(clip) < int(1.0 * sr):
+        raise DiarizeError("选中片段有效音频不足 1 秒，无法提取声纹")
+
+    if extract_fn is not None:
+        emb = extract_fn(clip, sr)
+        embeddings = [emb] if emb is not None else []
+    else:
+        owned_manager = manager is None
+        active_manager = manager or ModelManager(asr_config)
+        try:
+            segments = detect_speech_segments(
+                clip, sample_rate=sr, vad_config=vad_config, manager=active_manager
+            )
+            embeddings = []
+            if segments:
+                for seg in segments:
+                    if seg.duration_sec < 1.0:
+                        continue
+                    chunk = slice_audio(clip, seg, sample_rate=sr)
+                    emb = extract_embedding(chunk, manager=active_manager)
+                    if emb is not None:
+                        embeddings.append(emb)
+            if not embeddings:
+                emb = extract_embedding(clip, manager=active_manager)
+                if emb is not None:
+                    embeddings.append(emb)
+        finally:
+            if owned_manager:
+                active_manager.unload()
+
+    if not embeddings:
+        raise DiarizeError("未能从该片段提取有效声纹向量")
+    saved, total_count, _consistency = _save_merged_voiceprint(
+        target_path, embeddings, merge_existing=merge
+    )
+    return saved, total_count
+
+
 def register_owner_voiceprint(
     audio_files: list[Path],
     *,
@@ -527,15 +656,7 @@ def register_owner_voiceprint(
     if not audio_files:
         raise ValueError("请至少提供一个干声音频文件")
 
-    if output_path is not None:
-        target_path = output_path
-    elif speaker_name and speaker_name.strip() and speaker_name.strip() != SpeakerLabel.OWNER.value:
-        safe_name = re.sub(r'[\\/:*?"<>|\s]+', "_", speaker_name.strip()).strip("_")
-        if not safe_name:
-            raise ValueError(f"非法的说话人名称：{speaker_name!r}")
-        target_path = asr_config.voiceprint_path.parent / "voiceprints" / f"{safe_name}.npy"
-    else:
-        target_path = asr_config.voiceprint_path
+    target_path = _resolve_voiceprint_target(speaker_name, asr_config, output_path=output_path)
     owned_manager = manager is None
     active_manager = manager or ModelManager(asr_config)
     embeddings: list[np.ndarray] = []
@@ -573,39 +694,9 @@ def register_owner_voiceprint(
                 "未能从提供的音频中提取到有效声纹，请检查录音是否清晰且时长 >= 5 秒"
             )
 
-        mean_vec, consistency = average_embeddings(embeddings)
-        total_count = len(embeddings)
-        meta_path = target_path.with_suffix(".meta.json")
-
-        if merge_existing and target_path.is_file():
-            old_vec = load_owner_voiceprint(target_path)
-            if old_vec is not None and old_vec.shape == mean_vec.shape:
-                old_count = 1
-                if meta_path.is_file():
-                    try:
-                        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                        old_count = max(1, int(meta.get("sample_count", 1)))
-                    except (OSError, ValueError, TypeError):
-                        old_count = 1
-                blended = old_vec * float(old_count) + mean_vec * float(total_count)
-                mean_vec = normalize_embedding(blended)
-                total_count += old_count
-                logger.info(
-                    "已增量融合已有声纹（旧样本=%d + 新样本=%d = %d）",
-                    old_count,
-                    len(embeddings),
-                    total_count,
-                )
-
-        saved = save_owner_voiceprint(target_path, mean_vec)
-        try:
-            meta_path.write_text(
-                json.dumps({"sample_count": total_count}, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-        except OSError:
-            pass
-        return saved, total_count, consistency
+        return _save_merged_voiceprint(
+            target_path, embeddings, merge_existing=merge_existing
+        )
     finally:
         if owned_manager:
             active_manager.unload()

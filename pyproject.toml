@@ -32,6 +32,10 @@ asr = [
 linux = [
     "pyudev>=0.24.0; sys_platform == 'linux'",
 ]
+desktop = [
+    "sounddevice>=0.4.6",
+    "pyaudiowpatch>=0.2.12; sys_platform == 'win32'",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-cov>=4.1.0",

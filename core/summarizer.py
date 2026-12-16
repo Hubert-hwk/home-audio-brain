@@ -16,9 +16,9 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from core.scenes import SCENE_LABELS_ZH, SceneType, get_system_prompt
 from core.settings import LlmConfig, PathsConfig
@@ -63,6 +63,26 @@ class SummarizeError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
+class CommitmentDraft:
+    """从纪要或转写中提取出的结构化承诺/待办."""
+
+    owner: str
+    counterparty: str
+    content: str
+    due_hint: str = ""
+    due_date: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "owner": self.owner,
+            "counterparty": self.counterparty,
+            "content": self.content,
+            "due_hint": self.due_hint,
+            "due_date": self.due_date,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class SummaryResult:
     """提炼结果."""
 
@@ -70,6 +90,7 @@ class SummaryResult:
     provider: Provider
     model: str
     private_triggered: bool
+    commitments: tuple[CommitmentDraft, ...] = ()
 
 
 def detect_private(text: str, keywords: list[str]) -> str | None:
@@ -161,6 +182,7 @@ def summarize(
     config: LlmConfig,
     title_hint: str = "",
     scene: SceneType | None = None,
+    hotwords_hint: str = "",
 ) -> SummaryResult:
     """把转写文本提炼为结构化 Markdown（支持按场景自动切换提示词）."""
     if not transcript.strip():
@@ -190,12 +212,20 @@ def summarize(
 
     # ---------- Reduce 阶段：最终结构化 ----------
     user_prompt = f"{header}\n\n{material}"
+    if hotwords_hint:
+        user_prompt = (
+            f"（个人专有名词参考，整理时请确保拼写准确并结合语境纠正明显同音误识：{hotwords_hint}）\n\n"
+            f"{user_prompt}"
+        )
     if title_hint:
         user_prompt = f"（来源线索：{title_hint}）\n\n{user_prompt}"
     body = _chat(client, model, system_prompt, user_prompt)
 
     return SummaryResult(
-        markdown=body, provider=provider, model=model, private_triggered=hit is not None
+        markdown=body,
+        provider=provider,
+        model=model,
+        private_triggered=hit is not None,
     )
 
 
@@ -281,6 +311,146 @@ def build_markdown_file(
 
 
 _UNSAFE_CHARS: Final[re.Pattern[str]] = re.compile(r'[\\/:*?"<>|\s]+')
+_TODO_LINE_RE: Final[re.Pattern[str]] = re.compile(r"^[-*]\s*\[[ xX]?\]\s*(.+)$")
+_SPEAKER_TEXT_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\[(?:\d{2}:)?\d{2}:\d{2}\]\s*\[([^\]]+)\]\s*(.*)$"
+)
+_ORAL_COMMITMENT_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?:答应|别忘了|提醒我|待办|记得|下周|明天|后天|回头|一会儿|等下).*"
+    r"|我(?:会|要|来|去|明天|下周|回头)?(?:把|给|发|交|买|约|改|查|确认|整理|联系)"
+)
+_WD_CHAR_MAP: Final[dict[str, int]] = {
+    "一": 0,
+    "二": 1,
+    "三": 2,
+    "四": 3,
+    "五": 4,
+    "六": 5,
+    "日": 6,
+    "天": 6,
+}
+
+
+def _resolve_due_date(hint: str, ref: date) -> str | None:
+    """将待办中的相对时间线索（明天/后天/下周三/YYYY-MM-DD）解析为 ISO 日期."""
+    if not hint:
+        return None
+    m_iso = re.search(r"(?<!\d)(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)", hint)
+    if m_iso:
+        try:
+            y, m, d = (int(g) for g in m_iso.groups())
+            return date(y, m, d).isoformat()
+        except ValueError:
+            pass
+    if "明天" in hint:
+        return (ref + timedelta(days=1)).isoformat()
+    if "后天" in hint:
+        return (ref + timedelta(days=2)).isoformat()
+    if "今天" in hint:
+        return ref.isoformat()
+    m_wd = re.search(r"(下周|下星期|本周|这周|周|星期)([一二三四五六日天])", hint)
+    if m_wd:
+        prefix, wd_char = m_wd.groups()
+        target_wd = _WD_CHAR_MAP[wd_char]
+        cur_mon = ref - timedelta(days=ref.weekday())
+        if prefix.startswith("下"):
+            return (cur_mon + timedelta(days=7 + target_wd)).isoformat()
+        target = cur_mon + timedelta(days=target_wd)
+        if not prefix.startswith(("本", "这")) and target < ref:
+            target += timedelta(days=7)
+        return target.isoformat()
+    return None
+
+
+def _infer_counterparty(owner: str, speakers: tuple[str, ...]) -> str:
+    others = [
+        s.strip()
+        for s in speakers
+        if s.strip() and s.strip() not in {"我", "我本人", "UNKNOWN", "他人", owner}
+    ]
+    return others[0] if len(others) == 1 else ("、".join(others[:2]) if others else "")
+
+
+def extract_commitments(
+    markdown: str,
+    transcript: str = "",
+    *,
+    speakers: tuple[str, ...] | list[str] = (),
+    reference_date: date | None = None,
+) -> list[CommitmentDraft]:
+    """从结构化 Markdown 与原始转写中提取口头承诺与待办."""
+    ref = reference_date or date.today()
+    spk_tuple = tuple(speakers)
+    drafts: list[CommitmentDraft] = []
+    seen_contents: set[str] = set()
+
+    # 1. 从 Markdown checkbox 行提取（格式：事项 — 责任人 — 时间节点）
+    for raw_line in (markdown or "").splitlines():
+        line = raw_line.strip()
+        m = _TODO_LINE_RE.match(line)
+        if not m:
+            continue
+        body = m.group(1).strip()
+        if not body or body in {"无", "暂无", "未提及", "N/A"}:
+            continue
+        parts = [p.strip() for p in re.split(r"\s*[—–]\s*|\s+--\s+", body) if p.strip()]
+        content = parts[0] if parts else body
+        if not content or content in {"无", "暂无"} or content in seen_contents:
+            continue
+        owner = parts[1] if len(parts) >= 2 and parts[1] not in {"未提及", "未知"} else "我"
+        due_hint = parts[2] if len(parts) >= 3 and parts[2] not in {"未提及", "无"} else ""
+        if not due_hint:
+            # 从正文里试着抓时间词
+            m_time = re.search(r"(明天|后天|今天|(?:下|本|这)?(?:周|星期)[一二三四五六日天]|20\d{2}-\d{1,2}-\d{1,2})", content)
+            if m_time:
+                due_hint = m_time.group(1)
+        due_date = _resolve_due_date(due_hint or content, ref)
+        counterparty = _infer_counterparty(owner, spk_tuple)
+        seen_contents.add(content)
+        drafts.append(
+            CommitmentDraft(
+                owner=owner,
+                counterparty=counterparty,
+                content=content,
+                due_hint=due_hint,
+                due_date=due_date,
+            )
+        )
+
+    # 2. 若未从纪要抽到待办（如 --no-summary 离线模式），从转写原文捕捉口头承诺句
+    if not drafts and transcript.strip():
+        for raw_line in transcript.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            m_spk = _SPEAKER_TEXT_RE.match(line)
+            if m_spk:
+                spk = m_spk.group(1).strip()
+                text = m_spk.group(2).strip()
+            else:
+                spk = "我"
+                text = line
+            if not _ORAL_COMMITMENT_RE.search(text):
+                continue
+            content = re.sub(r"^(?:记一下|记录一下|待办|提醒我|别忘了)[：:\s]*", "", text).strip(" 。，")
+            if len(content) < 4 or content in seen_contents:
+                continue
+            owner = "我" if spk in {"我", "我本人", "UNKNOWN", ""} else spk
+            due_date = _resolve_due_date(text, ref)
+            m_time = re.search(r"(明天|后天|今天|(?:下|本|这)?(?:周|星期)[一二三四五六日天]|20\d{2}-\d{1,2}-\d{1,2})", text)
+            due_hint = m_time.group(1) if m_time else ""
+            counterparty = _infer_counterparty(owner, spk_tuple)
+            seen_contents.add(content)
+            drafts.append(
+                CommitmentDraft(
+                    owner=owner,
+                    counterparty=counterparty,
+                    content=content,
+                    due_hint=due_hint,
+                    due_date=due_date,
+                )
+            )
+    return drafts
 
 
 def _safe_filename(name: str, *, max_len: int = 60) -> str:

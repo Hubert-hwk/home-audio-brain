@@ -50,6 +50,14 @@ _TOOLS: Final[list[dict[str, Any]]] = [
                     "type": "string",
                     "description": "Optional date filter in YYYY-MM-DD format.",
                 },
+                "date_from": {
+                    "type": "string",
+                    "description": "Optional start date filter (inclusive, YYYY-MM-DD).",
+                },
+                "date_to": {
+                    "type": "string",
+                    "description": "Optional end date filter (inclusive, YYYY-MM-DD).",
+                },
                 "speaker": {
                     "type": "string",
                     "description": "Optional speaker filter (e.g. '我', '老王').",
@@ -109,6 +117,49 @@ _TOOLS: Final[list[dict[str, Any]]] = [
         "inputSchema": {
             "type": "object",
             "properties": {},
+        },
+    },
+    {
+        "name": "list_open_commitments",
+        "description": "List open (or done/dismissed) verbal commitments and action items extracted from past conversations.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "person": {
+                    "type": "string",
+                    "description": "Optional person/speaker filter (e.g. '我', '老王').",
+                },
+                "status": {
+                    "type": "string",
+                    "enum": ["open", "done", "dismissed", "all"],
+                    "default": "open",
+                    "description": "Commitment status filter (default 'open').",
+                },
+                "limit": {
+                    "type": "integer",
+                    "default": 20,
+                    "description": "Maximum number of items (1-50).",
+                },
+            },
+        },
+    },
+    {
+        "name": "get_person_history",
+        "description": "Get interaction profile, recent conversations, and open commitments for a specific person/speaker.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Person or speaker name (e.g. '老王').",
+                },
+                "limit": {
+                    "type": "integer",
+                    "default": 15,
+                    "description": "Maximum number of recent conversations (1-30).",
+                },
+            },
+            "required": ["name"],
         },
     },
 ]
@@ -185,15 +236,18 @@ class MemoryMcpServer:
         if name == "search_voice_memory":
             limit = max(1, min(30, int(args.get("limit", 8))))
             include_tr = bool(args.get("include_transcript", False))
-            items = self._store.search(
+            items, parsed = self._store.search_with_parsed(
                 str(args.get("query", "")),
                 scene=args.get("scene"),
                 date=args.get("date"),
+                date_from=args.get("date_from"),
+                date_to=args.get("date_to"),
                 speaker=args.get("speaker"),
                 limit=limit,
             )
             return {
                 "count": len(items),
+                "parsed_filters": parsed.to_filter_dict(),
                 "results": [item.to_dict(include_transcript=include_tr) for item in items],
             }
 
@@ -216,6 +270,24 @@ class MemoryMcpServer:
 
         if name == "get_memory_stats":
             return self._store.stats()
+
+        if name == "list_open_commitments":
+            limit = max(1, min(50, int(args.get("limit", 20))))
+            status = str(args.get("status") or "open")
+            items = self._store.list_commitments(
+                status=status,
+                person=args.get("person"),
+                limit=limit,
+            )
+            return {
+                "count": len(items),
+                "commitments": [c.to_dict() for c in items],
+            }
+
+        if name == "get_person_history":
+            person_name = str(args.get("name", "")).strip()
+            limit = max(1, min(30, int(args.get("limit", 15))))
+            return self._store.get_person_profile(person_name, limit=limit)
 
         raise ValueError(f"Unknown tool: {name}")
 
