@@ -942,6 +942,137 @@ def cmd_maintain(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def _resolve_backup_password(password_env: str | None, *, confirm: bool = False) -> str:
+    """安全获取备份/恢复密码：优先环境变量，否则交互式 getpass（禁止明文 CLI 参数）."""
+    import getpass
+    import os
+
+    env_name = (password_env or "HAB_BACKUP_PASSWORD").strip()
+    from_env = os.getenv(env_name, "").strip()
+    if from_env:
+        return from_env
+    pw = getpass.getpass("请输入备份密码：")
+    if confirm:
+        pw2 = getpass.getpass("请再次确认密码：")
+        if pw != pw2:
+            raise ValueError("两次输入的密码不一致")
+    return pw
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    """一键打包本地大脑快照（SQLite 热备 + Vault + 声纹 + 热词，可选 AES-256-GCM 加密）."""
+    import json
+    from datetime import datetime as _dt
+
+    from core.backup import BackupError, create_backup
+
+    config = load_config()
+    ext = ".hab.enc" if args.encrypt else ".tar.gz"
+    out_path = (
+        Path(args.output)
+        if args.output
+        else Path.cwd() / f"home-audio-brain-backup-{_dt.now().strftime('%Y%m%d-%H%M%S')}{ext}"
+    )
+
+    try:
+        pw = _resolve_backup_password(args.password_env, confirm=True) if args.encrypt else None
+        report = create_backup(
+            config,
+            out_path,
+            include_archive=bool(args.include_archive),
+            encrypt=bool(args.encrypt),
+            password=pw,
+        )
+    except (BackupError, ValueError) as exc:
+        print(f"备份失败：{exc}")
+        return _EXIT_ERROR
+
+    if args.json_output:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        enc_label = "AES-256-GCM 加密" if report.encrypted else "标准 .tar.gz"
+        print(f"快照备份完成（{enc_label}）：{report.output_path}")
+        print(
+            f"  包含文件：{report.file_count} 个，"
+            f"包体积：{report.archive_bytes / (1024 * 1024):.2f} MB"
+            f"（不含 .env 与 inbox 原件）"
+        )
+    return _EXIT_OK
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    """校验 SHA-256 并安全恢复本地快照（支持异机路径重定位）."""
+    import json
+
+    from core.backup import BackupError, _is_encrypted_blob, restore_backup
+
+    config = load_config()
+    src = Path(args.backup_file)
+    try:
+        pw = (
+            _resolve_backup_password(args.password_env, confirm=False)
+            if src.is_file() and _is_encrypted_blob(src)
+            else None
+        )
+        report = restore_backup(
+            src,
+            config,
+            password=pw,
+            force=bool(args.force),
+            dry_run=bool(args.dry_run),
+        )
+    except (BackupError, ValueError) as exc:
+        print(f"恢复失败：{exc}")
+        return _EXIT_ERROR
+
+    if args.json_output:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        tag = "[dry-run] " if report.dry_run else ""
+        print(
+            f"{tag}快照校验与恢复完成：{report.file_count} 个文件（SHA-256 全量通过）"
+        )
+        if report.relocated_markdown_paths:
+            print(f"  已自动重定位 {report.relocated_markdown_paths} 条跨机 Markdown 路径")
+    return _EXIT_OK
+
+
+def cmd_digest(args: argparse.Namespace) -> int:
+    """生成周度/周期复盘、语音情绪光谱与承诺拖延雷达."""
+    import json
+
+    from core.digest import build_digest, render_digest_markdown, save_digest_markdown
+    from core.memory import open_memory_store
+
+    config = load_config()
+    store = open_memory_store(config)
+    try:
+        digest = build_digest(
+            store,
+            config,
+            week=args.week if args.days is None else None,
+            days=args.days,
+            stale_days=args.stale_days,
+        )
+    except ValueError as exc:
+        print(f"生成复盘失败：{exc}")
+        return _EXIT_ERROR
+
+    saved_path: Path | None = None
+    if args.save:
+        saved_path = save_digest_markdown(digest, config.paths.vault)
+
+    if args.json_output:
+        payload = {**digest, "saved_path": str(saved_path) if saved_path else None}
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return _EXIT_OK
+
+    print(render_digest_markdown(digest))
+    if saved_path:
+        print(f"已保存周报：{saved_path}")
+    return _EXIT_OK
+
+
 def cmd_commitments(args: argparse.Namespace) -> int:
     """查看或更新口头承诺/待办闭环状态."""
     import json
@@ -1384,6 +1515,51 @@ def build_parser() -> argparse.ArgumentParser:
     p_maint.add_argument("--vacuum", action="store_true", help="清理后顺便对 SQLite 执行 WAL checkpoint")
     p_maint.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
     p_maint.set_defaults(func=cmd_maintain)
+
+    p_backup = sub.add_parser(
+        "backup",
+        help="一键打包本地大脑快照（SQLite 热备 + Vault + 声纹 + 热词，可选加密）",
+    )
+    p_backup.add_argument("-o", "--output", default=None, help="输出快照路径（.tar.gz 或 .hab.enc）")
+    p_backup.add_argument("--include-archive", action="store_true", help="一并打包 archive/ 压缩音频")
+    p_backup.add_argument("--encrypt", action="store_true", help="使用 AES-256-GCM 密码加密快照")
+    p_backup.add_argument(
+        "--password-env",
+        default="HAB_BACKUP_PASSWORD",
+        help="读取密码的环境变量名（默认 HAB_BACKUP_PASSWORD，未设置则交互输入）",
+    )
+    p_backup.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_backup.set_defaults(func=cmd_backup)
+
+    p_restore = sub.add_parser(
+        "restore",
+        help="校验 SHA-256 并安全恢复本地快照（支持异机恢复与 dry-run）",
+    )
+    p_restore.add_argument("backup_file", help="快照文件路径（.tar.gz 或 .hab.enc）")
+    p_restore.add_argument("--dry-run", action="store_true", help="仅解密并校验 SHA-256，不写入目标目录")
+    p_restore.add_argument("--force", action="store_true", help="允许覆盖目标目录已有记忆库")
+    p_restore.add_argument(
+        "--password-env",
+        default="HAB_BACKUP_PASSWORD",
+        help="读取解密密码的环境变量名（默认 HAB_BACKUP_PASSWORD）",
+    )
+    p_restore.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_restore.set_defaults(func=cmd_restore)
+
+    p_digest = sub.add_parser(
+        "digest",
+        help="生成周度/周期复盘、语音情绪光谱与承诺拖延雷达",
+    )
+    p_digest.add_argument(
+        "--week",
+        default="current",
+        help="目标 ISO 周：current / last / YYYY-Www（默认 current）",
+    )
+    p_digest.add_argument("--days", type=int, default=None, help="改为统计近 N 天（覆盖 --week）")
+    p_digest.add_argument("--stale-days", type=int, default=7, help="拖延承诺判定天数阈值（默认 7）")
+    p_digest.add_argument("--save", action="store_true", help="将周报 Markdown 写入 vault/weekly/")
+    p_digest.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_digest.set_defaults(func=cmd_digest)
 
     p_comm = sub.add_parser("commitments", help="查看与管理口头承诺闭环状态")
     comm_sub = p_comm.add_subparsers(dest="comm_action", required=True)

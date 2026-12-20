@@ -34,6 +34,8 @@ from core.audio_source import (
     parse_recorded_timestamp,
     write_source_meta,
 )
+from core.digest import build_digest
+from core.emotions import analyze_mood_for_memories
 from core.memory import MemoryItem, MemoryStore
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config, load_config
@@ -116,6 +118,11 @@ class MemoryWebApp:
                         speakers.append(spk)
             bookmarks = [bm for it in items_sorted for bm in it.bookmarks][:4]
             daily_md = self._config.paths.vault / "daily" / f"{date_str}.md"
+            day_mood = analyze_mood_for_memories(
+                items_sorted,
+                ignored_speakers=self._config.asr.ignored_speakers,
+                max_highlights=0,
+            )["overall"]
             days[date_str] = {
                 "date": date_str,
                 "count": len(items_sorted),
@@ -125,6 +132,7 @@ class MemoryWebApp:
                 "bookmarks": bookmarks,
                 "preview": _extract_preview(items_sorted[0]),
                 "has_daily_journal": daily_md.is_file(),
+                "mood": day_mood,
             }
 
         return {
@@ -162,15 +170,36 @@ class MemoryWebApp:
                     speakers.append(spk)
             bookmarks.extend(it.bookmarks)
 
+        day_mood = analyze_mood_for_memories(
+            items,
+            ignored_speakers=self._config.asr.ignored_speakers,
+            max_highlights=4,
+        )
         return {
             "date": date_str,
             "count": len(items),
             "total_duration_sec": round(sum(it.duration_sec for it in items), 1),
             "speakers": speakers,
             "bookmarks": bookmarks,
+            "mood": day_mood,
             "daily_journal": daily_journal_text,
             "memories": [it.to_dict(include_transcript=True) for it in items],
         }
+
+    def get_digest(
+        self,
+        *,
+        week: str | None = None,
+        days: int | None = None,
+        stale_days: int = 7,
+    ) -> dict[str, Any]:
+        return build_digest(
+            self._store,
+            self._config,
+            week=week,
+            days=days,
+            stale_days=max(1, min(90, int(stale_days))),
+        )
 
     def search(
         self,
@@ -822,6 +851,17 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                     days = int(days_raw) if days_raw.isdigit() else 14
                     min_samples = int(min_raw) if min_raw.isdigit() else 3
                     self._send_json(app.discover_speakers(days=days, min_samples=min_samples))
+                    return
+
+                if path == "/api/digest":
+                    week = qs.get("week", [None])[0]
+                    days_raw = qs.get("days", [None])[0]
+                    stale_raw = qs.get("stale_days", ["7"])[0]
+                    days_val = int(days_raw) if (days_raw and days_raw.isdigit()) else None
+                    stale_val = int(stale_raw) if stale_raw.isdigit() else 7
+                    self._send_json(
+                        app.get_digest(week=week, days=days_val, stale_days=stale_val)
+                    )
                     return
 
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)

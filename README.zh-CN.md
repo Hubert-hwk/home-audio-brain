@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-132%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-138%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -183,6 +183,9 @@ python -m core.cli daily --schedule
 python -m core.cli import-analysis ./analysis.json --dry-run --json
 python -m core.cli mcp --allow-write   # 显式开启 MCP 写工具（默认只读）
 python -m core.cli maintain            # 冷热分层清理预览（四重安全互锁，加 --apply 执行）
+python -m core.cli digest --week current --save   # 周度复盘、语音情绪光谱与承诺拖延雷达
+python -m core.cli backup -o ./brain.hab.enc --encrypt   # 一键加密快照备份（SQLite 热备 + AES-256-GCM）
+python -m core.cli restore ./brain.hab.enc --dry-run     # SHA-256 校验与异机恢复预览
 ```
 
 </details>

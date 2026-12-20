@@ -810,15 +810,15 @@
     .md-prose blockquote {
       margin: 10px 0;
       padding: 6px 12px;
-      border-left: 3px solid var(--border);
-      color: var(--ink-muted);
+      border-left: 3px solid var(--hairline);
+      color: var(--muted);
       font-size: 13px;
       background: rgba(0, 0, 0, 0.02);
       border-radius: 0 6px 6px 0;
     }
     .md-prose hr {
       border: 0;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--hairline);
       margin: 16px 0;
     }
     .md-prose pre {
@@ -834,7 +834,7 @@
     }
     .md-prose details.md-fold {
       margin: 8px 0 12px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 8px;
       padding: 6px 10px;
       background: rgba(0, 0, 0, 0.015);
@@ -842,7 +842,7 @@
     .md-prose details.md-fold > summary {
       cursor: pointer;
       font-size: 12.5px;
-      color: var(--ink-muted);
+      color: var(--muted);
       user-select: none;
     }
     .play-line-btn {
@@ -853,10 +853,10 @@
       min-block-size: 24px;
       margin-inline-start: 6px;
       padding: 0 6px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 999px;
       background: transparent;
-      color: var(--ink-muted);
+      color: var(--muted);
       font-size: 11px;
       cursor: pointer;
       vertical-align: middle;
@@ -875,40 +875,92 @@
       gap: 12px;
       max-width: min(680px, calc(100vw - 32px));
       padding: 10px 14px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 14px;
       background: var(--surface);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
     }
     .audio-dock.show { display: flex; }
-    .audio-dock-meta { font-size: 12.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .audio-dock-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
     .audio-dock audio { height: 32px; max-width: 340px; }
     .audio-dock-close {
       min-inline-size: 28px;
       min-block-size: 28px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 8px;
       background: transparent;
-      color: var(--ink-muted);
+      color: var(--muted);
       cursor: pointer;
     }
     .audio-dock-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .discover-card {
       padding: 16px 18px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--hairline);
       border-radius: 12px;
       background: var(--surface);
       margin-bottom: 14px;
     }
     .discover-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .discover-meta { font-size: 12.5px; color: var(--ink-muted); }
-    .discover-sample { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--border); font-size: 13.5px; }
-    .discover-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-    .discover-form label { font-size: 12.5px; color: var(--ink-muted); }
-    .discover-form input { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 13px; min-width: 140px; }
-    .discover-form button { min-block-size: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--accent); color: #fff; font-size: 12.5px; cursor: pointer; }
-    .discover-form button.secondary { background: transparent; color: var(--ink-muted); }
+    .discover-meta { font-size: 12.5px; color: var(--muted); }
+    .discover-sample { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--hairline); font-size: 13.5px; }
+    .discover-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+    .discover-form label { font-size: 12.5px; color: var(--muted); }
+    .discover-form input { padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--canvas); color: var(--ink); font-size: 13px; min-width: 140px; }
+    .discover-form button { min-block-size: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--hairline); background: var(--accent); color: #fff; font-size: 12.5px; cursor: pointer; }
+    .discover-form button.secondary { background: transparent; color: var(--muted); }
     .discover-form button:focus-visible, .discover-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .mood-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .mood-pill.happy { border-color: rgba(212, 154, 90, 0.5); background: rgba(212, 154, 90, 0.12); }
+    .mood-pill.calm { border-color: rgba(107, 143, 122, 0.45); background: rgba(107, 143, 122, 0.10); }
+    .mood-pill.sad { border-color: rgba(108, 133, 158, 0.5); background: rgba(108, 133, 158, 0.12); }
+    .mood-pill.tense { border-color: rgba(184, 93, 67, 0.5); background: rgba(184, 93, 67, 0.12); }
+    .digest-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .digest-tab {
+      min-block-size: 32px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .digest-tab.active { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+    .digest-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi-card { padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface); }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-val { font-size: 20px; font-weight: 600; }
+    .digest-card { padding: 16px 18px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface); margin-bottom: 16px; }
+    .digest-card h3 { margin: 0 0 10px; font-size: 15px; }
+    .mood-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.06); margin: 8px 0 10px; }
+    .mood-seg.happy { background: #d49a5a; }
+    .mood-seg.calm { background: #6b8f7a; }
+    .mood-seg.sad { background: #6c859e; }
+    .mood-seg.tense { background: #b85d43; }
+    .mood-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: var(--muted); }
+    .mood-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+    .daily-mood-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 12px; }
+    .daily-mood-cell { padding: 8px; border: 1px solid var(--hairline); border-radius: 8px; text-align: center; font-size: 12px; cursor: pointer; background: var(--canvas); color: var(--ink); }
+    .daily-mood-cell:hover { border-color: var(--accent); }
+    .rhythm-bars { display: flex; align-items: flex-end; gap: 4px; height: 84px; padding-top: 8px; }
+    .rhythm-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .rhythm-bar { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0.78; }
+    .rhythm-lbl { font-size: 10px; color: var(--muted); }
+    .radar-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--hairline); font-size: 13.5px; }
+    .radar-badge { font-size: 11.5px; padding: 2px 7px; border-radius: 999px; font-weight: 500; }
+    .radar-badge.overdue { background: rgba(184, 93, 67, 0.16); color: #b85d43; }
+    .radar-badge.aging { background: rgba(212, 154, 90, 0.18); color: #9c6828; }
   </style>
 </head>
 <body>
@@ -1433,13 +1485,28 @@
           loadDiscoverView();
         });
         actionNav.appendChild(dBtn);
+
+        const isDigest = state.activeView === 'digest';
+        const wBtn = el('button', isDigest ? 'nav-item active' : 'nav-item');
+        wBtn.type = 'button';
+        wBtn.appendChild(el('span', 'nav-left', '周度复盘'));
+        wBtn.appendChild(el('span', 'nav-count', '✦'));
+        wBtn.addEventListener('click', () => {
+          state.activeView = 'digest';
+          state.activeScene = '';
+          state.activeSpeaker = '';
+          state.query = '';
+          renderSidebarNav();
+          loadDigestView(state.digestMode || 'week:current');
+        });
+        actionNav.appendChild(wBtn);
       }
 
       const sceneNav = document.getElementById('sceneNav');
       sceneNav.replaceChildren();
       const byScene = (state.stats && state.stats.by_scene) || {};
       for (const sc of SCENES) {
-        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === sc.id;
+        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'digest' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === sc.id;
         const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
         btn.appendChild(el('span', 'nav-left', sc.label));
@@ -1642,6 +1709,13 @@
         el('span', 'meta-sep', '·'),
         el('span', '', `有效人声 ${fmtDuration(day.total_duration_sec)}`)
       );
+      if (day.mood && day.mood.overall && day.mood.overall.total_utterances > 0) {
+        const ov = day.mood.overall;
+        const pill = el('span', `mood-pill ${ov.dominant}`, `${ov.dominant_emoji} ${ov.dominant_label}`);
+        const r = ov.ratios || {};
+        pill.title = `语音语调分布：愉悦 ${Math.round((r.happy || 0) * 100)}% · 平静 ${Math.round((r.calm || 0) * 100)}% · 低落 ${Math.round((r.sad || 0) * 100)}% · 紧绷 ${Math.round((r.tense || 0) * 100)}%`;
+        meta.append(el('span', 'meta-sep', '·'), pill);
+      }
       header.appendChild(meta);
 
       const people = (day.speakers || []).filter(s => !s.includes('公交') && !s.startsWith('Speaker_'));
@@ -1766,6 +1840,208 @@
         card.appendChild(dis);
       }
       return card;
+    }
+
+    async function loadDigestView(mode = 'week:current') {
+      state.digestMode = mode;
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren(el('div', 'empty-canvas', '正在聚合周期记忆、情绪光谱与承诺拖延雷达…'));
+
+      const qs = mode.startsWith('days:')
+        ? `days=${encodeURIComponent(mode.slice(5))}`
+        : `week=${encodeURIComponent(mode.slice(5))}`;
+
+      try {
+        const d = await fetchJson(`/api/digest?${qs}`);
+        root.replaceChildren();
+
+        const header = el('header', 'entry-header');
+        header.appendChild(el('div', 'entry-kicker', `${d.period.start_date} ~ ${d.period.end_date}`));
+        header.appendChild(el('h1', 'entry-title', `周度复盘 · ${d.period.label}`));
+        root.appendChild(header);
+
+        const tabs = el('div', 'digest-tabs');
+        const modes = [
+          { id: 'week:current', label: '本周' },
+          { id: 'week:last', label: '上周' },
+          { id: 'days:14', label: '近 14 天' },
+          { id: 'days:30', label: '近 30 天' },
+        ];
+        for (const m of modes) {
+          const tBtn = el('button', mode === m.id ? 'digest-tab active' : 'digest-tab', m.label);
+          tBtn.type = 'button';
+          tBtn.addEventListener('click', () => loadDigestView(m.id));
+          tabs.appendChild(tBtn);
+        }
+        root.appendChild(tabs);
+
+        const ov = d.overview;
+        const moodOv = d.mood.overall;
+        const kpis = el('div', 'kpi-grid');
+        for (const [lbl, val] of [
+          ['记录片段', `${ov.total_memories} 段`],
+          ['活跃天数', `${ov.active_days} / ${d.period.span_days} 天`],
+          ['有效时长', ov.total_duration_human],
+          ['主导氛围', `${moodOv.dominant_emoji} ${moodOv.dominant_label}`],
+        ]) {
+          const kc = el('div', 'kpi-card');
+          kc.append(el('div', 'kpi-label', lbl), el('div', 'kpi-val', val));
+          kpis.appendChild(kc);
+        }
+        root.appendChild(kpis);
+
+        // 1. 情绪光谱 + 每日情绪 + 高光试听
+        const moodCard = el('section', 'digest-card');
+        moodCard.appendChild(el('h3', '', '语音情绪光谱'));
+        const ratios = moodOv.ratios || {};
+        const bar = el('div', 'mood-bar');
+        for (const key of ['happy', 'calm', 'sad', 'tense']) {
+          const pct = Math.round((ratios[key] || 0) * 100);
+          if (pct > 0) {
+            const seg = el('div', `mood-seg ${key}`);
+            seg.style.width = `${pct}%`;
+            bar.appendChild(seg);
+          }
+        }
+        moodCard.appendChild(bar);
+        const leg = el('div', 'mood-legend');
+        const palette = [
+          ['happy', '愉悦', '#d49a5a'],
+          ['calm', '平静', '#6b8f7a'],
+          ['sad', '低落', '#6c859e'],
+          ['tense', '紧绷', '#b85d43'],
+        ];
+        for (const [k, zh, color] of palette) {
+          const item = el('span', '');
+          const dot = el('span', 'mood-dot');
+          dot.style.background = color;
+          item.append(dot, document.createTextNode(`${zh} ${Math.round((ratios[k] || 0) * 100)}%`));
+          leg.appendChild(item);
+        }
+        moodCard.appendChild(leg);
+
+        if ((d.daily_breakdown || []).length <= 14) {
+          const strip = el('div', 'daily-mood-strip');
+          for (const dayRow of d.daily_breakdown) {
+            const cell = el('button', 'daily-mood-cell');
+            cell.type = 'button';
+            cell.append(
+              el('div', '', `${dayRow.date.slice(5)} ${dayRow.weekday}`),
+              el('div', '', dayRow.count > 0 ? `${dayRow.mood.dominant_emoji} ${dayRow.mood.dominant_label}` : '· 无记录'),
+              el('div', 'discover-meta', dayRow.count > 0 ? `${dayRow.count} 段` : '')
+            );
+            cell.addEventListener('click', () => {
+              state.activeView = 'day';
+              renderSidebarNav();
+              selectDay(dayRow.date);
+            });
+            strip.appendChild(cell);
+          }
+          moodCard.appendChild(strip);
+        }
+
+        const highlights = d.mood.highlights || [];
+        if (highlights.length) {
+          const hlWrap = el('div', '');
+          hlWrap.style.marginTop = '12px';
+          for (const h of highlights) {
+            const hRow = el('div', 'discover-sample');
+            const left = el('span', '');
+            left.append(
+              el('span', `mood-pill ${h.mood}`, h.mood_label),
+              document.createTextNode(` ${h.recorded_date} ${h.timestamp} [${h.speaker}] “${h.text}”`)
+            );
+            const pBtn = el('button', 'play-line-btn');
+            pBtn.type = 'button';
+            pBtn.setAttribute('aria-label', `试听 ${h.recorded_date} ${h.timestamp} 情绪高光原声`);
+            const ic = el('span', '', '▶');
+            ic.setAttribute('aria-hidden', 'true');
+            pBtn.appendChild(ic);
+            pBtn.addEventListener('click', () => {
+              playAudioSnippet(h.memory_id, h.start_sec, `${h.recorded_date} · ${h.mood_label}瞬间`, hRow);
+            });
+            hRow.append(left, pBtn);
+            hlWrap.appendChild(hRow);
+          }
+          moodCard.appendChild(hlWrap);
+        }
+        moodCard.appendChild(el('div', 'discover-meta', d.mood.note || ''));
+        root.appendChild(moodCard);
+
+        // 2. 承诺拖延雷达
+        const radar = d.commitment_radar;
+        const radarCard = el('section', 'digest-card');
+        radarCard.appendChild(el('h3', '', `承诺拖延雷达（未闭环 ${radar.open_total} · 逾期 ${radar.overdue_count} · 拖延 ${radar.aging_count}）`));
+        const urgent = [...(radar.overdue || []), ...(radar.aging || [])];
+        if (!urgent.length) {
+          radarCard.appendChild(el('div', 'discover-meta', `太棒了，当前没有逾期或挂起超过 ${radar.stale_threshold_days} 天的口头承诺（本周期已完成 ${radar.done_in_period} 条）。`));
+        } else {
+          for (const c of urgent.slice(0, 12)) {
+            const rRow = el('div', 'radar-item');
+            const left = el('div', '');
+            const badge = c.overdue_days > 0
+              ? el('span', 'radar-badge overdue', `逾期 ${c.overdue_days} 天`)
+              : el('span', 'radar-badge aging', `挂起 ${c.age_days} 天`);
+            left.append(badge, document.createTextNode(` [${c.owner}] ${c.content}`));
+            const actions = el('div', '');
+            actions.style.display = 'flex';
+            actions.style.gap = '6px';
+            for (const [st, txt] of [['done', '完成'], ['dismissed', '忽略']]) {
+              const ab = el('button', 'play-line-btn', txt);
+              ab.type = 'button';
+              ab.addEventListener('click', async () => {
+                await postJson(`/api/commitments/${c.id}/status`, { status: st });
+                await loadStats();
+                await loadDigestView(mode);
+              });
+              actions.appendChild(ab);
+            }
+            rRow.append(left, actions);
+            radarCard.appendChild(rRow);
+          }
+        }
+        root.appendChild(radarCard);
+
+        // 3. 24 小时语音节律
+        const rhythmCard = el('section', 'digest-card');
+        rhythmCard.appendChild(el('h3', '', ov.peak_hour !== null ? `24 小时语音节律（高峰时段 ${String(ov.peak_hour).padStart(2, '0')}:00）` : '24 小时语音节律'));
+        const bars = el('div', 'rhythm-bars');
+        const maxMin = Math.max(1, ...(d.hourly_rhythm || []).map(x => x.minutes));
+        for (const h of (d.hourly_rhythm || [])) {
+          const col = el('div', 'rhythm-col');
+          col.title = `${String(h.hour).padStart(2, '0')}:00 · ${h.count} 段 (${h.minutes} 分钟)`;
+          const b = el('div', 'rhythm-bar');
+          b.style.height = `${Math.max(3, Math.round((h.minutes / maxMin) * 64))}px`;
+          if (h.count === 0) b.style.opacity = '0.12';
+          col.append(b, el('span', 'rhythm-lbl', h.hour % 4 === 0 ? String(h.hour) : ''));
+          bars.appendChild(col);
+        }
+        rhythmCard.appendChild(bars);
+        root.appendChild(rhythmCard);
+
+        // 4. 人物互动脉搏
+        if ((d.people_pulse || []).length) {
+          const pCard = el('section', 'digest-card');
+          pCard.appendChild(el('h3', '', '本周人物互动脉搏'));
+          const strip = el('div', 'people-strip');
+          for (const p of d.people_pulse) {
+            const tag = el('button', 'person-tag clickable');
+            tag.type = 'button';
+            tag.append(el('span', personDotClass(p.name)), document.createTextNode(`${p.name} · ${p.episodes} 段 (${p.active_days} 天)`));
+            tag.addEventListener('click', () => {
+              state.activeSpeaker = p.name;
+              state.activeView = 'person';
+              renderSidebarNav();
+              loadPersonView(p.name);
+            });
+            strip.appendChild(tag);
+          }
+          pCard.appendChild(strip);
+          root.appendChild(pCard);
+        }
+      } catch (err) {
+        root.replaceChildren(el('div', 'empty-canvas', `加载周度复盘失败：${err.message}`));
+      }
     }
 
     async function loadDiscoverView() {

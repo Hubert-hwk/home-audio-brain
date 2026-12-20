@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-132%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-138%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -183,6 +183,9 @@ python -m core.cli daily --schedule
 python -m core.cli import-analysis ./analysis.json --dry-run --json
 python -m core.cli mcp --allow-write   # opt-in MCP write tools for local Agents
 python -m core.cli maintain            # hot-to-cold WAV cleanup preview (add --apply to delete)
+python -m core.cli digest --week current --save   # weekly review, mood spectrum & overdue commitment radar
+python -m core.cli backup -o ./brain.hab.enc --encrypt   # encrypted snapshot (PBKDF2 + AES-256-GCM + SHA-256)
+python -m core.cli restore ./brain.hab.enc --dry-run     # verify & restore onto any machine
 ```
 
 </details>
