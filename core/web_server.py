@@ -74,9 +74,10 @@ def _extract_preview(item: MemoryItem, max_len: int = 90) -> str:
 class MemoryWebApp:
     """可脱离 HTTP Server 直接单测的 Web API 业务处理器."""
 
-    def __init__(self, store: MemoryStore, config: Config) -> None:
+    def __init__(self, store: MemoryStore, config: Config, *, demo_mode: bool = False) -> None:
         self._store = store
         self._config = config
+        self._demo_mode = bool(demo_mode)
 
     def get_stats(self) -> dict[str, Any]:
         stats = self._store.stats()
@@ -90,6 +91,7 @@ class MemoryWebApp:
         return {
             **stats,
             "version": __version__,
+            "demo_mode": self._demo_mode,
             "registered_voiceprints": sorted(gallery.keys()),
             "known_speakers": [spk for spk, _ in speakers_counter.most_common(30)],
             "available_months": months,
@@ -1011,9 +1013,10 @@ def create_web_server(
     *,
     host: str = "127.0.0.1",
     port: int = 8765,
+    demo_mode: bool = False,
 ) -> ThreadingHTTPServer:
     """创建本地 Web 看板服务器实例."""
-    app = MemoryWebApp(store, config)
+    app = MemoryWebApp(store, config, demo_mode=demo_mode)
     return ThreadingHTTPServer((host, port), make_handler(app))
 
 

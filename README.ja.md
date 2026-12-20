@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-142%20passed-2ea44f.svg?style=flat-square)](#テスト)
+[![Tests](https://img.shields.io/badge/Tests-148%20passed-2ea44f.svg?style=flat-square)](#テスト)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#プライバシーとデータ所有権)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -66,10 +66,10 @@ cd home-audio-brain
 python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 
-# 30秒ライト体験（PyTorch 不要・142 件のテスト＋Web UI 起動）
+# 30秒ゼロハードウェア・デモ体験（マイク / FFmpeg / PyTorch / API Key 不要・完全隔離）
 pip install -e ".[dev]"
-pytest -q
-python -m core.cli web --open
+python -m core.cli demo --open   # 隔離サンドボックスを http://127.0.0.1:8766 で起動
+pytest -q                        # 148 件の純粋 CPU テストを実行
 
 # フル構成（ローカル ASR + デスクトップ WASAPI デュアルトラック録音）
 pip install -e ".[asr,desktop]"
@@ -109,7 +109,7 @@ docker compose up -d   # Docker / HomeLab 一括起動（詳細は docs/docker-g
 ## 🧪 テスト
 
 ```bash
-pytest -q   # 142 件の純粋 CPU ユニットテストを実行
+pytest -q   # 148 件の純粋 CPU ユニットテストを実行
 ```
 
 ## 🌟 Star History

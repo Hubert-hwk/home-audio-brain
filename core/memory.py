@@ -1223,6 +1223,8 @@ class MemoryStore:
         due_hint: str = "",
         due_date: str | None = None,
         status: str = "open",
+        created_at: float | None = None,
+        updated_at: float | None = None,
     ) -> int:
         """新增一条口头承诺/待办."""
         clean_content = content.strip()
@@ -1231,6 +1233,8 @@ class MemoryStore:
         if status not in VALID_COMMITMENT_STATUSES:
             raise ValueError(f"非法承诺状态：{status!r}")
         now = time.time()
+        ts_created = now if created_at is None else float(created_at)
+        ts_updated = ts_created if updated_at is None else float(updated_at)
         with self._lock, self._connect() as conn:
             cursor = conn.execute(
                 """
@@ -1247,8 +1251,8 @@ class MemoryStore:
                     due_hint.strip(),
                     due_date,
                     status,
-                    now,
-                    now,
+                    ts_created,
+                    ts_updated,
                 ),
             )
             return int(cursor.lastrowid)

@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-142%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-148%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -133,7 +133,7 @@ total_duration_sec: 3665.0
 
 ## 🚀 快速开始
 
-### 方式一：30 秒免 GPU 轻装体验（跑通 111 个单测 + 打开 Web 看板，免装 PyTorch）
+### 方式一：30 秒零硬件交互式 Demo 沙盒（免录音笔 / 免 FFmpeg / 免 PyTorch / 免 API Key）
 
 ```bash
 git clone https://github.com/Hubert-hwk/home-audio-brain.git
@@ -141,9 +141,11 @@ cd home-audio-brain
 python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                      # 验证全部 111 个纯 CPU 单元测试
-python -m core.cli web --open  # 启动本地看板：http://127.0.0.1:8765
+python -m core.cli demo --open   # 启动隔离交互沙盒 http://127.0.0.1:8766（退出自动清理）
+pytest -q                        # 验证全部 148 个纯 CPU 单元测试
 ```
+
+> Demo 沙盒运行在独立临时目录中（严禁且绝不触碰真实 `data/` 或 `models/`），内置中英双语示例记忆、可拖动播放的合成 WAV 原声（HTTP 206 Range 流）、2 个可「一键认人」的未知声纹簇、语音情绪光谱与承诺拖延雷达；如需持久化体验可加 `--keep-dir ./my-demo`。
 
 ### 方式二：完整本地 ASR + 桌面会议双轨收音
 

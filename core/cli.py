@@ -1037,6 +1037,105 @@ def cmd_restore(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_demo(args: argparse.Namespace) -> int:
+    """启动零硬件交互式 Demo 沙盒（100% 隔离临时目录，绝不触碰真实 data/）."""
+    import gc
+    import json
+    import webbrowser
+
+    from core.demo import DemoSandboxError, build_demo_config, seed_demo_sandbox
+    from core.memory import MemoryStore
+    from core.web_server import create_web_server
+
+    auto_cleanup = args.keep_dir is None and not args.seed_only
+    if args.keep_dir:
+        sandbox_dir = Path(args.keep_dir).expanduser().resolve()
+    else:
+        sandbox_dir = Path(tempfile.mkdtemp(prefix="hab-demo-"))
+
+    try:
+        report = seed_demo_sandbox(sandbox_dir)
+    except DemoSandboxError as exc:
+        if auto_cleanup:
+            shutil.rmtree(sandbox_dir, ignore_errors=True)
+        print(f"Demo 沙盒初始化失败：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    if args.seed_only:
+        if args.json_output:
+            print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        else:
+            print(f"Demo 沙盒已生成：{report.sandbox_dir}")
+            print(
+                f"  记忆：{report.memories_count} 段 | 音频：{report.audio_files_count} 个 WAV | "
+                f"承诺：{report.commitments_count} 条 | 预置声纹：{', '.join(report.registered_voiceprints)} | "
+                f"待发现未知声纹簇：{report.unknown_clusters_expected} 个"
+            )
+        return _EXIT_OK
+
+    config = build_demo_config(sandbox_dir)
+    store = MemoryStore(config.paths.memory_db)
+
+    requested_port = args.port
+    default_demo_port = 8766
+    try:
+        if requested_port is not None:
+            server = create_web_server(
+                store, config, host=args.host, port=requested_port, demo_mode=True
+            )
+        else:
+            try:
+                server = create_web_server(
+                    store, config, host=args.host, port=default_demo_port, demo_mode=True
+                )
+            except OSError:
+                server = create_web_server(
+                    store, config, host=args.host, port=0, demo_mode=True
+                )
+    except OSError as exc:
+        if auto_cleanup:
+            shutil.rmtree(sandbox_dir, ignore_errors=True)
+        print(f"无法监听端口 {args.host}:{requested_port or default_demo_port}：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    actual_port = int(server.server_address[1])
+    url = f"http://{args.host}:{actual_port}"
+    print("=" * 60)
+    print(f"Home Audio Brain · 零硬件交互式 Demo 沙盒已启动：{url}")
+    print(f"隔离目录：{sandbox_dir}（{'退出自动清理' if auto_cleanup else '持久保留'}，绝不触碰真实 data/）")
+    print(
+        f"示例数据：{report.memories_count} 段记忆 / {report.audio_files_count} 个可回放 WAV / "
+        f"{report.unknown_clusters_expected} 个未知声纹簇 / 情绪光谱 & 承诺拖延雷达"
+    )
+    print("提示：可放心点句听原声、在「发现常客」一键认人、在「周度复盘」看情绪光谱，按 Ctrl+C 退出。")
+    print("=" * 60)
+
+    def _on_term(_signum: int, _frame: object) -> None:
+        threading.Thread(target=server.shutdown, daemon=True).start()
+
+    sigterm = getattr(signal, "SIGTERM", None)
+    if sigterm is not None:
+        try:
+            signal.signal(sigterm, _on_term)
+        except (ValueError, OSError):
+            pass
+
+    if args.open:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nDemo 沙盒已停止")
+    finally:
+        server.server_close()
+        del store
+        gc.collect()
+        if auto_cleanup:
+            shutil.rmtree(sandbox_dir, ignore_errors=True)
+            print("已自动清理临时沙盒目录。")
+    return _EXIT_OK
+
+
 def cmd_digest(args: argparse.Namespace) -> int:
     """生成周度/周期复盘、语音情绪光谱与承诺拖延雷达."""
     import json
@@ -1545,6 +1644,31 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_restore.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
     p_restore.set_defaults(func=cmd_restore)
+
+    p_demo = sub.add_parser(
+        "demo",
+        help="启动零硬件交互式 Demo 沙盒（100% 隔离临时目录，30 秒体验全部核心功能）",
+    )
+    p_demo.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
+    p_demo.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="监听端口（默认 8766，被占用时自动回退空闲端口）",
+    )
+    p_demo.add_argument("--open", action="store_true", help="启动后自动用默认浏览器打开")
+    p_demo.add_argument(
+        "--keep-dir",
+        default=None,
+        help="将沙盒数据持久化到指定目录（退出时不删除；严禁指向真实 data/models）",
+    )
+    p_demo.add_argument(
+        "--seed-only",
+        action="store_true",
+        help="仅生成沙盒数据并退出，不启动 Web Server",
+    )
+    p_demo.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON（配合 --seed-only）")
+    p_demo.set_defaults(func=cmd_demo)
 
     p_digest = sub.add_parser(
         "digest",

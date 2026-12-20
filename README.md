@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-142%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-148%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -134,7 +134,7 @@ total_duration_sec: 3665.0
 
 ## 🚀 Quick Start
 
-### Option A: 30-Second Zero-GPU Trial (Web UI + 111 Tests, No PyTorch)
+### Option A: 30-Second Zero-Hardware Interactive Demo (No Mic / FFmpeg / PyTorch / API Key)
 
 ```bash
 git clone https://github.com/Hubert-hwk/home-audio-brain.git
@@ -142,9 +142,11 @@ cd home-audio-brain
 python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
-pytest -q                      # Verify all 111 pure-CPU tests pass
-python -m core.cli web --open  # Open http://127.0.0.1:8765
+python -m core.cli demo --open   # Isolated sandbox on http://127.0.0.1:8766 (auto-cleaned on exit)
+pytest -q                        # Verify all 148 pure-CPU tests pass
 ```
+
+> The demo sandbox runs in an isolated temporary directory (never touching real `data/` or `models/`), seeded with bilingual memories, playable synthesized WAV clips (HTTP 206 Range streaming), 2 discoverable unknown speaker clusters for 1-click enrollment, mood spectrum, and overdue commitment radar. Use `--keep-dir ./my-demo` to persist it.
 
 ### Option B: Full Local ASR + Desktop Dual-Track Capture
 
