@@ -36,6 +36,28 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# 通用的“本人”说话人别名（中英双语，大小写不敏感）
+DEFAULT_OWNER_ALIASES: Final[frozenset[str]] = frozenset(
+    {"我", "我本人", "me", "self", "owner"}
+)
+
+
+def normalize_owner_alias(
+    name: str,
+    *,
+    extra_aliases: list[str] | tuple[str, ...] | set[str] = (),
+) -> str:
+    """将常见的本人别名（如 我本人 / me / self / owner）统一归一化为 '我'."""
+    clean = str(name or "").strip()
+    if not clean:
+        return ""
+    lowered = clean.casefold()
+    if lowered in DEFAULT_OWNER_ALIASES:
+        return "我"
+    if extra_aliases and lowered in {a.strip().casefold() for a in extra_aliases if a.strip()}:
+        return "我"
+    return clean
+
 _MEMORY_SCHEMA: Final[str] = """
 CREATE TABLE IF NOT EXISTS memories (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -338,7 +360,7 @@ class MemoryStore:
         ts = time.time() if created_at is None else created_at
         norm_speakers: list[str] = []
         for s in speakers:
-            canon = "我" if s.strip() == "我本人" else s.strip()
+            canon = normalize_owner_alias(s)
             if canon and canon not in norm_speakers:
                 norm_speakers.append(canon)
         spk_json = json.dumps(norm_speakers, ensure_ascii=False)
@@ -1323,6 +1345,89 @@ class MemoryStore:
                 (int(r["line_index"]), float(r["start_sec"]), float(r["end_sec"]), bytes(r["embedding"]))
                 for r in rows
             ]
+
+    def list_recent_utterance_voiceprints(
+        self,
+        *,
+        days: int = 14,
+        limit: int = 1500,
+    ) -> list[dict[str, Any]]:
+        """按时间倒序读取最近 N 天缓存的逐句 192 维声纹记录（供未知声纹聚类发现）."""
+        from datetime import date as _date
+        from datetime import timedelta as _timedelta
+
+        params: list[Any] = []
+        where = ""
+        if days > 0:
+            cutoff = (_date.today() - _timedelta(days=days)).isoformat()
+            where = "WHERE m.recorded_date >= ?"
+            params.append(cutoff)
+        params.append(max(1, min(5000, int(limit))))
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT
+                    u.id AS sample_id,
+                    u.memory_id,
+                    u.line_index,
+                    u.start_sec,
+                    u.end_sec,
+                    u.embedding,
+                    m.recorded_date,
+                    m.source_name,
+                    m.transcript
+                FROM utterance_voiceprints u
+                JOIN memories m ON m.id = u.memory_id
+                {where}
+                ORDER BY m.created_at DESC, u.line_index ASC
+                LIMIT ?
+                """,
+                params,
+            ).fetchall()
+        return [
+            {
+                "sample_id": int(r["sample_id"]),
+                "memory_id": int(r["memory_id"]),
+                "line_index": int(r["line_index"]),
+                "start_sec": float(r["start_sec"]),
+                "end_sec": float(r["end_sec"]),
+                "embedding": bytes(r["embedding"]),
+                "recorded_date": str(r["recorded_date"]),
+                "source_name": str(r["source_name"]),
+                "transcript": str(r["transcript"] or ""),
+            }
+            for r in rows
+        ]
+
+    def get_utterance_voiceprints_by_ids(
+        self,
+        sample_ids: list[int],
+    ) -> list[dict[str, Any]]:
+        """按 sample_id 列表批量读取缓存的 192 维声纹向量."""
+        clean_ids = sorted({int(x) for x in sample_ids})
+        if not clean_ids:
+            return []
+        placeholders = ",".join("?" for _ in clean_ids)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT id AS sample_id, memory_id, line_index, start_sec, end_sec, embedding
+                FROM utterance_voiceprints
+                WHERE id IN ({placeholders})
+                """,
+                clean_ids,
+            ).fetchall()
+        return [
+            {
+                "sample_id": int(r["sample_id"]),
+                "memory_id": int(r["memory_id"]),
+                "line_index": int(r["line_index"]),
+                "start_sec": float(r["start_sec"]),
+                "end_sec": float(r["end_sec"]),
+                "embedding": bytes(r["embedding"]),
+            }
+            for r in rows
+        ]
 
     def list_commitments(
         self,

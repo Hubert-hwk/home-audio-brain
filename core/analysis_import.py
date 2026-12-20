@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
-from core.memory import MemoryItem, MemoryStore, _format_duration_human
+from core.memory import MemoryItem, MemoryStore, _format_duration_human, normalize_owner_alias
 from core.scenes import SCENE_LABELS_ZH, SceneType
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ class AnalysisImportReport:
 
 def _normalize_person(name: str) -> str:
     clean = _CTRL_CHAR_RE.sub("", str(name or "")).strip()
-    return _OWNER_ALIASES.get(clean, clean)
+    return normalize_owner_alias(clean)
 
 
 def _validate_iso_date(value: str, field_name: str) -> str:

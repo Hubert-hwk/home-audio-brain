@@ -196,6 +196,7 @@ class AsrConfig:
     speaker_split_threshold: float = 0.55
     speaker_split_min_subseg_sec: float = 1.2
     cache_embeddings_without_gallery: bool = True
+    owner_aliases: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,6 +354,7 @@ def load_config(env_file: Path | str | None = None) -> Config:
             speaker_split_threshold=split_threshold,
             speaker_split_min_subseg_sec=split_min_subseg_sec,
             cache_embeddings_without_gallery=_get_bool("CACHE_EMBEDDINGS_WITHOUT_GALLERY", True),
+            owner_aliases=_get_list("OWNER_ALIASES"),
         ),
         llm=LlmConfig(
             provider=_get_choice("LLM_PROVIDER", "cloud", VALID_LLM_PROVIDERS),

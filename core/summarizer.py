@@ -318,10 +318,24 @@ _SPEAKER_TEXT_RE: Final[re.Pattern[str]] = re.compile(
 _ORAL_COMMITMENT_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:答应|别忘了|提醒我|待办|记得|下周|明天|后天|回头|一会儿|等下).*"
     r"|我(?:会|要|来|去|明天|下周|回头)?(?:把|给|发|交|买|约|改|查|确认|整理|联系)"
+    r"|\b(?:remind me to|don't forget to|do not forget to|i'll|i will)\s+(?:send|email|share|check|finish|call|book|update|fix|buy|review|prepare)\b"
+    r"|\b(?:need to|have to|gotta)\s+\w+.*?\b(?:tomorrow|next week|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b",
+    re.IGNORECASE,
 )
 _FALSE_ORAL_RE: Final[re.Pattern[str]] = re.compile(
-    r"^(?:我?记得(?:不行|我?当时|以前|之前|好像|那个)|那个.*(?:来着|有点搞))"
+    r"^(?:我?记得(?:不行|我?当时|以前|之前|那时候|好像|那个)|.*来着$)"
+    r"|^(?:i\s+remember\s+(?:when|that|back|buying|seeing|hearing|it)\b)",
+    re.IGNORECASE,
 )
+_EN_WD_MAP: Final[dict[str, int]] = {
+    "monday": 0,
+    "tuesday": 1,
+    "wednesday": 2,
+    "thursday": 3,
+    "friday": 4,
+    "saturday": 5,
+    "sunday": 6,
+}
 _WD_CHAR_MAP: Final[dict[str, int]] = {
     "一": 0,
     "二": 1,
@@ -345,11 +359,11 @@ def _resolve_due_date(hint: str, ref: date) -> str | None:
             return date(y, m, d).isoformat()
         except ValueError:
             pass
-    if "明天" in hint:
+    if "明天" in hint or re.search(r"\btomorrow\b", hint, re.IGNORECASE):
         return (ref + timedelta(days=1)).isoformat()
     if "后天" in hint:
         return (ref + timedelta(days=2)).isoformat()
-    if "今天" in hint:
+    if "今天" in hint or re.search(r"\btoday\b", hint, re.IGNORECASE):
         return ref.isoformat()
     m_wd = re.search(r"(下周|下星期|本周|这周|周|星期)([一二三四五六日天])", hint)
     if m_wd:
@@ -360,6 +374,21 @@ def _resolve_due_date(hint: str, ref: date) -> str | None:
             return (cur_mon + timedelta(days=7 + target_wd)).isoformat()
         target = cur_mon + timedelta(days=target_wd)
         if not prefix.startswith(("本", "这")) and target < ref:
+            target += timedelta(days=7)
+        return target.isoformat()
+    m_en_wd = re.search(
+        r"\b(next|this|by)?\s*(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+        hint,
+        re.IGNORECASE,
+    )
+    if m_en_wd:
+        en_prefix = (m_en_wd.group(1) or "").lower()
+        target_wd = _EN_WD_MAP[m_en_wd.group(2).lower()]
+        cur_mon = ref - timedelta(days=ref.weekday())
+        if en_prefix == "next":
+            return (cur_mon + timedelta(days=7 + target_wd)).isoformat()
+        target = cur_mon + timedelta(days=target_wd)
+        if en_prefix != "this" and target < ref:
             target += timedelta(days=7)
         return target.isoformat()
     return None
@@ -435,17 +464,30 @@ def extract_commitments(
                 text = line
             if not _ORAL_COMMITMENT_RE.search(text):
                 continue
-            content = re.sub(r"^(?:记一下|记录一下|待办|提醒我|别忘了)[：:\s]*", "", text).strip(" 。，")
+            content = re.sub(
+                r"^(?:记一下|记录一下|待办|提醒我|别忘了|remind me to|don't forget to|do not forget to)[：:\s]*",
+                "",
+                text,
+                flags=re.IGNORECASE,
+            ).strip(" 。，.")
             if len(content) < 5 or _FALSE_ORAL_RE.search(content) or content in seen_contents:
                 continue
-            if spk in {"我", "我本人", ""}:
+            from core.memory import normalize_owner_alias
+
+            norm_spk = normalize_owner_alias(spk)
+            if norm_spk in {"我", ""}:
                 owner = "我"
-            elif spk in {"UNKNOWN", "他人", "Misc_Other"}:
+            elif norm_spk in {"UNKNOWN", "他人", "Misc_Other"}:
                 owner = "未识别"
             else:
-                owner = spk
+                owner = norm_spk
             due_date = _resolve_due_date(text, ref)
-            m_time = re.search(r"(明天|后天|今天|(?:下|本|这)?(?:周|星期)[一二三四五六日天]|20\d{2}-\d{1,2}-\d{1,2})", text)
+            m_time = re.search(
+                r"(明天|后天|今天|(?:下|本|这)?(?:周|星期)[一二三四五六日天]|20\d{2}-\d{1,2}-\d{1,2}"
+                r"|\btomorrow\b|\btoday\b|\b(?:next|this|by)\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b)",
+                text,
+                re.IGNORECASE,
+            )
             due_hint = m_time.group(1) if m_time else ""
             counterparty = _infer_counterparty(owner, spk_tuple)
             seen_contents.add(content)

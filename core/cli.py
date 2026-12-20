@@ -864,6 +864,84 @@ def cmd_import_analysis(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_discover_speakers(args: argparse.Namespace) -> int:
+    """聚类发现近期高频未命名说话人候选簇."""
+    import json
+
+    from core.memory import open_memory_store
+    from core.voiceprint_discovery import discover_unknown_speakers
+
+    config = load_config()
+    store = open_memory_store(config)
+    clusters = discover_unknown_speakers(
+        store,
+        config,
+        days=args.days,
+        min_cluster_size=args.min_samples,
+    )
+    if args.json_output:
+        print(
+            json.dumps(
+                {
+                    "days": args.days,
+                    "count": len(clusters),
+                    "clusters": [c.to_dict() for c in clusters],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return _EXIT_OK
+
+    if not clusters:
+        print(f"近 {args.days} 天未发现高频未命名说话人簇（可先运行 relabel 补齐缓存向量）。")
+        return _EXIT_OK
+
+    print(f"近 {args.days} 天发现 {len(clusters)} 个高频未命名说话人候选簇：")
+    for c in clusters:
+        print(f"\n  [{c.cluster_id}] 样本数={c.sample_count}，一致性={c.consistency:.3f}")
+        for rep in c.representatives:
+            print(f"    - ({rep.recorded_date} {rep.start_sec:.1f}s, #{rep.memory_id}) {rep.text[:70]}")
+    return _EXIT_OK
+
+
+def cmd_maintain(args: argparse.Namespace) -> int:
+    """冷热分层存储维护（四重安全互锁，默认 dry-run，需 --apply 才删除）."""
+    import json
+
+    from core.maintenance import run_maintenance
+
+    config = load_config()
+    try:
+        report = run_maintenance(
+            config,
+            retention_days=args.days,
+            apply=bool(args.apply),
+            vacuum=bool(args.vacuum),
+        )
+    except ValueError as exc:
+        print(f"参数错误：{exc}")
+        return _EXIT_ERROR
+
+    if args.json_output:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+        return _EXIT_OK
+
+    mode = "已执行清理" if args.apply else "只读预览（dry-run，加 --apply 执行删除）"
+    print(f"存储维护 [{mode}]（保留阈值={report.retention_days} 天）")
+    print(
+        f"  候选文件：{len(report.candidates)} 个，"
+        f"{'实际释放' if args.apply else '预计可释放'}：{report.reclaimed_bytes / (1024 * 1024):.2f} MB"
+    )
+    for cand in report.candidates[:20]:
+        print(f"  - [{cand.kind}] {cand.path.name} ({cand.age_days:.1f} 天, {cand.size_bytes / (1024 * 1024):.2f} MB)")
+    if len(report.candidates) > 20:
+        print(f"  ... 其余 {len(report.candidates) - 20} 个文件已省略")
+    if report.wal_checkpointed:
+        print("  [OK] 已执行 SQLite WAL checkpoint")
+    return _EXIT_OK
+
+
 def cmd_commitments(args: argparse.Namespace) -> int:
     """查看或更新口头承诺/待办闭环状态."""
     import json
@@ -1287,6 +1365,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--json", dest="json_output", action="store_true", help="输出 JSON"
     )
     p_import.set_defaults(func=cmd_import_analysis)
+
+    p_discover = sub.add_parser(
+        "discover-speakers",
+        help="基于缓存的 192 维向量聚类发现高频未命名熟人",
+    )
+    p_discover.add_argument("--days", type=int, default=14, help="扫描近 N 天（0 表示全部，默认 14）")
+    p_discover.add_argument("--min-samples", type=int, default=3, help="最小成簇片段数（默认 3）")
+    p_discover.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_discover.set_defaults(func=cmd_discover_speakers)
+
+    p_maint = sub.add_parser(
+        "maintain",
+        help="冷热分层清理超期热区原件与孤立临时文件（默认 dry-run，加 --apply 执行）",
+    )
+    p_maint.add_argument("--days", type=int, default=None, help="覆盖 HOT_RETENTION_DAYS（至少 1 天）")
+    p_maint.add_argument("--apply", action="store_true", help="真正执行删除（不加则仅预览）")
+    p_maint.add_argument("--vacuum", action="store_true", help="清理后顺便对 SQLite 执行 WAL checkpoint")
+    p_maint.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_maint.set_defaults(func=cmd_maintain)
 
     p_comm = sub.add_parser("commitments", help="查看与管理口头承诺闭环状态")
     comm_sub = p_comm.add_subparsers(dest="comm_action", required=True)

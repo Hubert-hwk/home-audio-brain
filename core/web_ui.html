@@ -845,6 +845,70 @@
       color: var(--ink-muted);
       user-select: none;
     }
+    .play-line-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      margin-inline-start: 6px;
+      padding: 0 6px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 11px;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    .play-line-btn:hover { color: var(--accent); border-color: var(--accent); }
+    .play-line-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .d-line.playing { background: rgba(184, 93, 67, 0.08); border-radius: 6px; }
+    .audio-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 900;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      max-width: min(680px, calc(100vw - 32px));
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--surface);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+    }
+    .audio-dock.show { display: flex; }
+    .audio-dock-meta { font-size: 12.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .audio-dock audio { height: 32px; max-width: 340px; }
+    .audio-dock-close {
+      min-inline-size: 28px;
+      min-block-size: 28px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+    .audio-dock-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .discover-card {
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      margin-bottom: 14px;
+    }
+    .discover-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .discover-meta { font-size: 12.5px; color: var(--ink-muted); }
+    .discover-sample { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--border); font-size: 13.5px; }
+    .discover-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .discover-form label { font-size: 12.5px; color: var(--ink-muted); }
+    .discover-form input { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 13px; min-width: 140px; }
+    .discover-form button { min-block-size: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--accent); color: #fff; font-size: 12.5px; cursor: pointer; }
+    .discover-form button.secondary { background: transparent; color: var(--ink-muted); }
+    .discover-form button:focus-visible, .discover-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -958,6 +1022,11 @@
         <button type="button" class="btn-primary" id="uploadSubmit">上传到 Inbox</button>
       </div>
     </div>
+  </div>
+  <div class="audio-dock" id="audioDock" role="region" aria-label="原声试听播放器">
+    <span class="audio-dock-meta" id="audioDockTitle">正在试听</span>
+    <audio id="globalAudio" controls preload="none"></audio>
+    <button type="button" class="audio-dock-close" id="audioDockClose" aria-label="关闭原声播放器">✕</button>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1206,6 +1275,66 @@
       }
     });
 
+    function parseTsToSec(ts) {
+      const parts = String(ts || '').split(':').map(Number);
+      if (parts.some(Number.isNaN)) return 0;
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return 0;
+    }
+
+    let currentAudioMemoryId = null;
+    let activePlayingRow = null;
+    function playAudioSnippet(memoryId, startSec, labelText, rowEl = null) {
+      const dock = document.getElementById('audioDock');
+      const player = document.getElementById('globalAudio');
+      const title = document.getElementById('audioDockTitle');
+      if (!dock || !player) return;
+
+      if (activePlayingRow) activePlayingRow.classList.remove('playing');
+      activePlayingRow = rowEl;
+      if (activePlayingRow) activePlayingRow.classList.add('playing');
+
+      const seekTo = Math.max(0, Number(startSec || 0) - 0.3);
+      title.textContent = labelText || `记忆 #${memoryId}`;
+      dock.classList.add('show');
+
+      const token = getAuthToken();
+      const targetUrl = `/api/audio/${memoryId}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+
+      const startPlayback = () => {
+        try {
+          player.currentTime = seekTo;
+        } catch (_e) {}
+        player.play().catch((err) => {
+          showToast(`音频播放失败：${err.message || '浏览器可能不支持此音频编码'}`);
+        });
+      };
+
+      if (currentAudioMemoryId !== memoryId) {
+        currentAudioMemoryId = memoryId;
+        player.src = targetUrl;
+        player.addEventListener('loadedmetadata', startPlayback, { once: true });
+        player.load();
+      } else {
+        startPlayback();
+      }
+    }
+
+    document.getElementById('audioDockClose')?.addEventListener('click', () => {
+      const dock = document.getElementById('audioDock');
+      const player = document.getElementById('globalAudio');
+      if (player) player.pause();
+      if (dock) dock.classList.remove('show');
+      if (activePlayingRow) {
+        activePlayingRow.classList.remove('playing');
+        activePlayingRow = null;
+      }
+    });
+    document.getElementById('globalAudio')?.addEventListener('error', () => {
+      showToast('无法加载该音频（可能归档文件缺失或浏览器不支持编码）');
+    });
+
     function renderDialogueLines(transcript, memoryId) {
       const box = el('div', 'dialogue-lines');
       const lines = String(transcript || '').split(/\r?\n/).filter(l => l.trim());
@@ -1225,6 +1354,18 @@
           const textWrap = el('div', 'd-text');
           textWrap.appendChild(document.createTextNode(txt));
           textWrap.appendChild(el('span', 'd-ts', ts));
+          if (memoryId) {
+            const playBtn = el('button', 'play-line-btn');
+            playBtn.type = 'button';
+            playBtn.setAttribute('aria-label', `试听 ${ts} 原声`);
+            const icon = el('span', '', '▶');
+            icon.setAttribute('aria-hidden', 'true');
+            playBtn.appendChild(icon);
+            playBtn.addEventListener('click', () => {
+              playAudioSnippet(memoryId, parseTsToSec(ts), `${ts} · ${spk}`, row);
+            });
+            textWrap.appendChild(playBtn);
+          }
           row.appendChild(textWrap);
         } else {
           row.appendChild(el('div', 'd-who', ''));
@@ -1277,13 +1418,28 @@
           loadCommitmentsView();
         });
         actionNav.appendChild(btn);
+
+        const isDiscover = state.activeView === 'discover';
+        const dBtn = el('button', isDiscover ? 'nav-item active' : 'nav-item');
+        dBtn.type = 'button';
+        dBtn.appendChild(el('span', 'nav-left', '发现常客'));
+        dBtn.appendChild(el('span', 'nav-count', state.discoverCount !== undefined ? String(state.discoverCount) : '·'));
+        dBtn.addEventListener('click', () => {
+          state.activeView = 'discover';
+          state.activeScene = '';
+          state.activeSpeaker = '';
+          state.query = '';
+          renderSidebarNav();
+          loadDiscoverView();
+        });
+        actionNav.appendChild(dBtn);
       }
 
       const sceneNav = document.getElementById('sceneNav');
       sceneNav.replaceChildren();
       const byScene = (state.stats && state.stats.by_scene) || {};
       for (const sc of SCENES) {
-        const isActive = state.activeView !== 'commitments' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === sc.id;
+        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === sc.id;
         const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
         btn.appendChild(el('span', 'nav-left', sc.label));
@@ -1610,6 +1766,101 @@
         card.appendChild(dis);
       }
       return card;
+    }
+
+    async function loadDiscoverView() {
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren(el('div', 'empty-canvas', '正在基于 192 维声纹向量聚类扫描常客…'));
+      try {
+        const data = await fetchJson('/api/speakers/discover?days=14&min_samples=3');
+        const hiddenIds = new Set(JSON.parse(sessionStorage.getItem('hab_dismissed_clusters') || '[]'));
+        const clusters = (data.clusters || []).filter(c => !hiddenIds.has(c.cluster_id));
+        state.discoverCount = clusters.length;
+        renderSidebarNav();
+
+        root.replaceChildren();
+        const header = el('header', 'entry-header');
+        header.appendChild(el('div', 'entry-kicker', '声纹自举发现'));
+        header.appendChild(el('h1', 'entry-title', '发现常客'));
+        header.appendChild(el('div', 'entry-meta', `近 ${data.days} 天内发现 ${clusters.length} 个高频未命名声音簇，试听原声确认后可一键注册并毫秒级重标历史`));
+        root.appendChild(header);
+
+        if (!clusters.length) {
+          const empty = el('div', 'empty-canvas');
+          empty.appendChild(el('p', '', '近期暂未发现新的高频未命名声音簇（新录制的音频会自动缓存 192 维声纹供发现）。'));
+          root.appendChild(empty);
+          return;
+        }
+
+        for (const cl of clusters) {
+          const card = el('article', 'discover-card');
+          const head = el('div', 'discover-head');
+          head.appendChild(el('strong', '', `未知常客 #${cl.cluster_id.slice(-4)}`));
+          head.appendChild(el('span', 'discover-meta', `出现 ${cl.sample_count} 次 · 声纹一致性 ${cl.consistency}`));
+          card.appendChild(head);
+
+          for (const rep of (cl.representatives || [])) {
+            const sRow = el('div', 'discover-sample');
+            const sText = el('span', '', `${rep.recorded_date} · “${rep.text}”`);
+            const pBtn = el('button', 'play-line-btn');
+            pBtn.type = 'button';
+            pBtn.setAttribute('aria-label', `试听 ${rep.recorded_date} 代表片段`);
+            const ic = el('span', '', '▶ 试听');
+            ic.setAttribute('aria-hidden', 'true');
+            pBtn.appendChild(ic);
+            pBtn.addEventListener('click', () => {
+              playAudioSnippet(rep.memory_id, rep.start_sec, `${rep.recorded_date} · 未知常客试听`, sRow);
+            });
+            sRow.append(sText, pBtn);
+            card.appendChild(sRow);
+          }
+
+          const form = el('form', 'discover-form');
+          const inputId = `disc-name-${cl.cluster_id}`;
+          const lbl = el('label', '', '说话人姓名：');
+          lbl.setAttribute('for', inputId);
+          const inp = el('input');
+          inp.id = inputId;
+          inp.type = 'text';
+          inp.required = true;
+          inp.placeholder = '输入姓名（如 老王 / 我）';
+          const submitBtn = el('button', '', '一键认人并重标历史');
+          submitBtn.type = 'submit';
+          const skipBtn = el('button', 'secondary', '暂不提示');
+          skipBtn.type = 'button';
+          skipBtn.addEventListener('click', () => {
+            hiddenIds.add(cl.cluster_id);
+            sessionStorage.setItem('hab_dismissed_clusters', JSON.stringify([...hiddenIds]));
+            loadDiscoverView();
+          });
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nameVal = inp.value.trim();
+            if (!nameVal) return;
+            submitBtn.disabled = true;
+            submitBtn.textContent = '注册并重标中…';
+            try {
+              const res = await postJson('/api/speakers/discover/enroll', {
+                name: nameVal,
+                sample_ids: cl.sample_ids,
+                relabel: true,
+              });
+              showToast(`已注册 [${res.speaker}]（${res.used_samples} 条核心样本），重标 ${res.relabeled_memories} 条记忆`);
+              await loadStats();
+              await loadDiscoverView();
+            } catch (err) {
+              showToast(`认人失败：${err.message}`);
+              submitBtn.disabled = false;
+              submitBtn.textContent = '一键认人并重标历史';
+            }
+          });
+          form.append(lbl, inp, submitBtn, skipBtn);
+          card.appendChild(form);
+          root.appendChild(card);
+        }
+      } catch (err) {
+        root.replaceChildren(el('div', 'empty-canvas', `加载常客发现失败：${err.message}`));
+      }
     }
 
     async function loadCommitmentsView() {

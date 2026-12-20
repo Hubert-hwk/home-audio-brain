@@ -38,6 +38,7 @@ from core.memory import MemoryItem, MemoryStore
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config, load_config
 from core.state import TaskState, TaskStore
+from core.voiceprint_discovery import discover_unknown_speakers, enroll_discovered_cluster
 from core.watcher import AUDIO_EXTENSIONS
 
 logger = logging.getLogger(__name__)
@@ -45,6 +46,16 @@ logger = logging.getLogger(__name__)
 _UI_HTML_PATH = Path(__file__).with_name("web_ui.html")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
+_AUDIO_MIME_MAP: dict[str, str] = {
+    ".opus": "audio/ogg",
+    ".ogg": "audio/ogg",
+    ".flac": "audio/flac",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg",
+}
+_AUDIO_CHUNK_BYTES = 64 * 1024
+_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
 
 
 def _extract_preview(item: MemoryItem, max_len: int = 90) -> str:
@@ -286,6 +297,75 @@ class MemoryWebApp:
             "voiceprint_updated": voiceprint_updated,
             "voiceprint_note": voiceprint_note,
         }
+
+    def resolve_audio_file(self, memory_id: int) -> tuple[Path, str]:
+        """定位某条记忆的可回放音频文件（优先冷归档 .opus，严格防路径穿越）."""
+        item = self._store.get_memory(memory_id)
+        if item is None:
+            raise KeyError(f"未找到记忆 #{memory_id}")
+
+        stem = Path(item.source_name).stem
+        archive_dir = self._config.paths.archive
+        inbox_dir = self._config.paths.inbox
+        allowed_roots = [
+            r.resolve()
+            for r in (archive_dir, inbox_dir)
+            if r.exists()
+        ]
+
+        candidates = [
+            archive_dir / f"{stem}.opus",
+            archive_dir / f"{stem}.{self._config.storage.archive_format}",
+            archive_dir / f"{stem}.flac",
+            archive_dir / f"{stem}.wav",
+            archive_dir / f"{stem}.m4a",
+            archive_dir / f"{stem}.mp3",
+            inbox_dir / Path(item.source_name).name,
+        ]
+        for cand in candidates:
+            if not cand.is_file() or cand.is_symlink():
+                continue
+            resolved = cand.resolve()
+            if not any(resolved.is_relative_to(root) for root in allowed_roots):
+                continue
+            mime = _AUDIO_MIME_MAP.get(resolved.suffix.lower(), "application/octet-stream")
+            return resolved, mime
+        raise KeyError(f"未找到记忆 #{memory_id} 对应的归档或原始音频文件")
+
+    def discover_speakers(
+        self,
+        *,
+        days: int = 14,
+        min_samples: int = 3,
+    ) -> dict[str, Any]:
+        """聚类发现近期高频未命名说话人候选簇."""
+        clusters = discover_unknown_speakers(
+            self._store,
+            self._config,
+            days=max(0, min(365, int(days))),
+            min_cluster_size=max(2, min(20, int(min_samples))),
+        )
+        return {
+            "days": days,
+            "count": len(clusters),
+            "clusters": [c.to_dict() for c in clusters],
+        }
+
+    def enroll_discovered_speaker(
+        self,
+        *,
+        name: str,
+        sample_ids: list[int],
+        relabel: bool = True,
+    ) -> dict[str, Any]:
+        """将发现的未知声纹簇一键注册为真实说话人并可选秒级重标历史."""
+        return enroll_discovered_cluster(
+            self._store,
+            self._config,
+            name=name,
+            sample_ids=sample_ids,
+            relabel_after=relabel,
+        )
 
     @staticmethod
     def _disk_free_gb(path: Path) -> float | None:
@@ -558,6 +638,95 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(html_bytes)
 
+        def _send_audio_stream(
+            self,
+            audio_path: Path,
+            content_type: str,
+            *,
+            head_only: bool = False,
+        ) -> None:
+            total = audio_path.stat().st_size
+            range_hdr = (self.headers.get("Range") or "").strip()
+            start = 0
+            end = total - 1
+            status = HTTPStatus.OK
+
+            if range_hdr:
+                m = _RANGE_RE.match(range_hdr)
+                if not m or total == 0:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{total}")
+                    self.end_headers()
+                    return
+                start_s, end_s = m.groups()
+                if start_s == "" and end_s == "":
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{total}")
+                    self.end_headers()
+                    return
+                if start_s == "":
+                    suffix_len = int(end_s)
+                    if suffix_len <= 0:
+                        self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                        self.send_header("Content-Range", f"bytes */{total}")
+                        self.end_headers()
+                        return
+                    start = max(0, total - suffix_len)
+                    end = total - 1
+                else:
+                    start = int(start_s)
+                    end = int(end_s) if end_s else total - 1
+                if start >= total or start > end:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{total}")
+                    self.end_headers()
+                    return
+                end = min(end, total - 1)
+                status = HTTPStatus.PARTIAL_CONTENT
+
+            length = max(0, end - start + 1) if total > 0 else 0
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(length))
+            self.send_header("Cache-Control", "private, max-age=300")
+            if status == HTTPStatus.PARTIAL_CONTENT:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+            self.end_headers()
+            if head_only or length == 0:
+                return
+
+            remaining = length
+            try:
+                with audio_path.open("rb") as fh:
+                    fh.seek(start)
+                    while remaining > 0:
+                        chunk = fh.read(min(_AUDIO_CHUNK_BYTES, remaining))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        remaining -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path.rstrip("/") or "/"
+            qs = parse_qs(parsed.query)
+            m_audio = re.fullmatch(r"/api/audio/(\d+)", path)
+            if m_audio:
+                if not self._require_write_auth(qs):
+                    return
+                try:
+                    audio_path, mime = app.resolve_audio_file(int(m_audio.group(1)))
+                    self._send_audio_stream(audio_path, mime, head_only=True)
+                except KeyError:
+                    self.send_response(HTTPStatus.NOT_FOUND)
+                    self.end_headers()
+                return
+            self.send_response(HTTPStatus.NOT_FOUND)
+            self.end_headers()
+
         def _read_json_body(self) -> dict[str, Any]:
             length_raw = self.headers.get("Content-Length", "0")
             try:
@@ -639,6 +808,22 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                     self._send_json(app.get_health())
                     return
 
+                m_audio = re.fullmatch(r"/api/audio/(\d+)", path)
+                if m_audio:
+                    if not self._require_write_auth(qs):
+                        return
+                    audio_path, mime = app.resolve_audio_file(int(m_audio.group(1)))
+                    self._send_audio_stream(audio_path, mime)
+                    return
+
+                if path == "/api/speakers/discover":
+                    days_raw = qs.get("days", ["14"])[0]
+                    min_raw = qs.get("min_samples", ["3"])[0]
+                    days = int(days_raw) if days_raw.isdigit() else 14
+                    min_samples = int(min_raw) if min_raw.isdigit() else 3
+                    self._send_json(app.discover_speakers(days=days, min_samples=min_samples))
+                    return
+
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
             except KeyError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
@@ -701,6 +886,23 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                     body = self._read_json_body()
                     status = str(body.get("status", "")).strip()
                     self._send_json(app.update_commitment_status(int(m_comm.group(1)), status))
+                    return
+
+                if path == "/api/speakers/discover/enroll":
+                    body = self._read_json_body()
+                    name = str(body.get("name", "")).strip()
+                    raw_ids = body.get("sample_ids") or []
+                    if not isinstance(raw_ids, list):
+                        raise ValueError("sample_ids 必须是整数数组")
+                    sample_ids = [int(x) for x in raw_ids]
+                    relabel = bool(body.get("relabel", True))
+                    self._send_json(
+                        app.enroll_discovered_speaker(
+                            name=name,
+                            sample_ids=sample_ids,
+                            relabel=relabel,
+                        )
+                    )
                     return
 
                 if path == "/api/speakers/assign":
