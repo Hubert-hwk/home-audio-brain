@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-148%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-152%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -28,7 +28,7 @@
 
 ## 🎬 See It in Action
 
-> A calm, Craft/Day One–inspired **Editorial Voice Diary** (Light Mode) paired with an actionable **People Graph & Commitments Tracker** (Dark Mode) — served locally with zero frontend build tools.
+> A calm, Craft/Day One–inspired **Editorial Voice Diary** (Light Mode) paired with an actionable **People Graph & Commitments Tracker** (Dark Mode) — served locally with zero frontend build tools, native **trilingual UI (`English` / `简体中文` / `日本語`)**, and a **touch-friendly mobile navigation drawer**.
 
 <p align="center">
   <img src="assets/demo-light.png" alt="Home Audio Brain — Light Mode Editorial Daily Voice Journal & Calendar" width="100%" />
@@ -143,7 +143,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # Isolated sandbox on http://127.0.0.1:8766 (auto-cleaned on exit)
-pytest -q                        # Verify all 148 pure-CPU tests pass
+pytest -q                        # Verify all 152 pure-CPU tests pass
 ```
 
 > The demo sandbox runs in an isolated temporary directory (never touching real `data/` or `models/`), seeded with bilingual memories, playable synthesized WAV clips (HTTP 206 Range streaming), 2 discoverable unknown speaker clusters for 1-click enrollment, mood spectrum, and overdue commitment radar. Use `--keep-dir ./my-demo` to persist it.

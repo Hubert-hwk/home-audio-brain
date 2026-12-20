@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="color-scheme" content="light dark" />
   <title>Home Audio Brain · 语音日记</title>
   <style>
@@ -122,19 +122,53 @@
       background: var(--canvas);
       color: var(--ink);
       line-height: 1.7;
+      overflow-wrap: break-word;
       -webkit-font-smoothing: antialiased;
+    }
+    :where(a, code) { overflow-wrap: anywhere; }
+    :where(h1, h2, h3) { text-wrap: balance; }
+
+    :root { --ctrl-size: 30px; }
+    @media (pointer: coarse) {
+      :root { --ctrl-size: 44px; }
+    }
+
+    /* Mobile Sticky Topbar (hidden on desktop) */
+    .mobile-topbar {
+      display: none;
+    }
+    .drawer-backdrop {
+      display: none;
+    }
+    .drawer-close-btn {
+      display: none !important;
+    }
+
+    .lang-select {
+      height: 30px;
+      min-block-size: var(--ctrl-size);
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 550;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .lang-select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     /* Two-pane Craft / Day One Desktop Shell */
     .app-shell {
       display: grid;
-      grid-template-columns: 292px 1fr;
+      grid-template-columns: 292px minmax(0, 1fr);
       min-height: 100vh;
-    }
-
-    @media (max-width: 860px) {
-      .app-shell { grid-template-columns: 1fr; }
-      aside.sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--hairline); }
     }
 
     /* Left Quiet Sidebar */
@@ -151,6 +185,83 @@
       gap: 22px;
     }
 
+    @media (max-width: 860px) {
+      .mobile-topbar {
+        position: sticky;
+        top: 0;
+        z-index: 700;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+        background: var(--sidebar);
+        border-bottom: 1px solid var(--hairline);
+      }
+      .mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+      }
+      .mobile-context {
+        font-size: 0.8rem;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mobile-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .app-shell {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: calc(100vh - 52px);
+      }
+      .drawer-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 790;
+        background: rgba(15, 16, 18, 0.44);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+      }
+      .drawer-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      aside.sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 800;
+        width: min(308px, 85vw);
+        max-width: calc(100vw - 28px);
+        height: 100svh;
+        padding-top: max(18px, env(safe-area-inset-top, 0px));
+        padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+        border-right: 1px solid var(--hairline);
+        transform: translateX(-104%);
+        visibility: hidden;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s;
+      }
+      aside.sidebar.drawer-open {
+        transform: translateX(0);
+        visibility: visible;
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.22);
+      }
+      .drawer-close-btn {
+        display: grid !important;
+      }
+    }
+
     .sidebar-top {
       display: flex;
       align-items: center;
@@ -159,10 +270,12 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       font-weight: 650;
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       letter-spacing: -0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .brand-dot {
       width: 10px;
@@ -171,8 +284,10 @@
       background: var(--accent);
     }
     .icon-btn {
-      width: 30px;
-      height: 30px;
+      min-inline-size: var(--ctrl-size);
+      min-block-size: var(--ctrl-size);
+      width: var(--ctrl-size);
+      height: var(--ctrl-size);
       border-radius: 8px;
       border: 1px solid transparent;
       background: transparent;
@@ -181,6 +296,10 @@
       place-items: center;
       cursor: pointer;
       transition: background-color 0.14s, color 0.14s;
+    }
+    .icon-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .icon-btn:hover {
       background: var(--hover);
@@ -377,13 +496,21 @@
       padding: 46px 40px 80px;
       display: flex;
       justify-content: center;
+      min-width: 0;
+    }
+    body.audio-dock-open main.canvas {
+      padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px));
     }
     @media (max-width: 860px) {
-      main.canvas { padding: 28px 18px 60px; }
+      main.canvas { padding: 22px 16px 72px; }
+      .nav-item { min-block-size: 40px; }
+      .cal-day { min-block-size: 38px; }
     }
     .journal-column {
       width: 100%;
       max-width: 720px;
+      min-width: 0;
     }
 
     /* Literary Date Header */
@@ -769,7 +896,7 @@
     }
     .stat-label { font-size: 0.74rem; color: var(--subtle); }
     .stat-val { font-size: 1.05rem; font-weight: 650; margin-top: 2px; }
-    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .top-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .health-dot {
       width: 9px;
       height: 9px;
@@ -975,155 +1102,900 @@
       line-height: 1.35;
     }
     .demo-banner.show { display: flex; }
+
+    @media (max-width: 640px) {
+      .entry-title { font-size: 1.65rem; }
+      .diary-prose { padding: 16px 16px; }
+      .moment-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+        padding: 16px 0;
+      }
+      .dialogue-lines { padding: 12px 12px; }
+      .d-line {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3px;
+      }
+      .discover-head, .discover-sample, .radar-item {
+        flex-wrap: wrap;
+      }
+      .health-grid {
+        grid-template-columns: 1fr;
+      }
+      .audio-dock {
+        left: 10px;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom, 0px));
+        transform: none;
+        max-width: none;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+      }
+      .audio-dock-meta {
+        max-width: calc(100% - 44px);
+      }
+      .audio-dock audio {
+        width: 100%;
+        max-width: none;
+        order: 3;
+      }
+      body.audio-dock-open main.canvas {
+        padding-bottom: calc(138px + env(safe-area-inset-bottom, 0px));
+      }
+    }
   </style>
 </head>
 <body>
+  <header class="mobile-topbar" id="mobileTopbar">
+    <button type="button" class="icon-btn" id="drawerOpenBtn" aria-controls="sidebarDrawer" aria-expanded="false" data-i18n-aria-label="nav.open_menu" data-i18n-title="nav.open_menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="mobile-brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <strong>Audio Brain</strong>
+      <span class="mobile-context" id="mobileContextLabel"></span>
+    </div>
+    <div class="mobile-actions">
+      <select id="mobileLangSelect" class="lang-select" data-i18n-aria-label="nav.lang_aria" data-i18n-title="nav.lang_aria">
+        <option value="zh">中文</option>
+        <option value="en">EN</option>
+        <option value="ja">日本語</option>
+      </select>
+      <button type="button" id="mobileThemeBtn" class="icon-btn" data-i18n-title="nav.theme_title" data-i18n-aria-label="nav.theme_title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+    </div>
+  </header>
+
   <div class="app-shell">
-    <aside class="sidebar" aria-label="日历与导航">
+    <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+    <aside class="sidebar" id="sidebarDrawer" data-i18n-aria-label="nav.sidebar_aria" aria-label="日历与导航">
       <div class="sidebar-top">
         <div class="brand">
           <span class="brand-dot" aria-hidden="true"></span>
           <span>Audio Brain</span>
         </div>
         <div class="top-actions">
-          <button type="button" id="uploadBtn" class="icon-btn" title="手机 / 快捷上传录音" aria-label="上传录音">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <select id="langSelect" class="lang-select" data-i18n-aria-label="nav.lang_aria" data-i18n-title="nav.lang_aria">
+            <option value="zh">中文</option>
+            <option value="en">EN</option>
+            <option value="ja">日本語</option>
+          </select>
+          <button type="button" id="uploadBtn" class="icon-btn" data-i18n-title="nav.upload_title" data-i18n-aria-label="nav.upload_title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           </button>
-          <button type="button" id="healthBtn" class="icon-btn" title="系统健康与存储状态" aria-label="系统健康状态">
+          <button type="button" id="healthBtn" class="icon-btn" data-i18n-title="nav.health_title" data-i18n-aria-label="nav.health_title">
             <span class="health-dot" id="healthDot"></span>
           </button>
-          <button type="button" id="themeBtn" class="icon-btn" title="切换浅色 / 深色主题" aria-label="切换主题">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <button type="button" id="themeBtn" class="icon-btn" data-i18n-title="nav.theme_title" data-i18n-aria-label="nav.theme_title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+          <button type="button" id="drawerCloseBtn" class="icon-btn drawer-close-btn" data-i18n-title="nav.close_menu" data-i18n-aria-label="nav.close_menu">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
       </div>
 
       <div id="demoBanner" class="demo-banner" role="status" aria-live="polite">
         <span aria-hidden="true">🧪</span>
-        <span>Demo 沙盒模式 · 隔离示例数据，不影响真实记忆库</span>
+        <span data-i18n="demo.banner">Demo 沙盒模式 · 隔离示例数据，不影响真实记忆库</span>
       </div>
 
       <form class="search-box" id="searchForm">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="search" id="searchInput" placeholder="搜索记忆、灵感、人物…" />
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="searchInput" data-i18n-placeholder="search.placeholder" placeholder="搜索记忆、灵感、人物…" />
         <span class="kbd" aria-hidden="true">/</span>
       </form>
 
-      <section class="cal-block" aria-label="月度日历">
+      <section class="cal-block" data-i18n-aria-label="cal.aria" aria-label="月度日历">
         <div class="cal-head">
           <span class="cal-title" id="monthTitle">2026年 12月</span>
           <div class="cal-nav">
-            <button type="button" class="icon-btn" id="prevMonthBtn" aria-label="上个月">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            <button type="button" class="icon-btn" id="prevMonthBtn" data-i18n-aria-label="cal.prev_month" aria-label="上个月">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
             </button>
-            <button type="button" class="icon-btn" id="nextMonthBtn" aria-label="下个月">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            <button type="button" class="icon-btn" id="nextMonthBtn" data-i18n-aria-label="cal.next_month" aria-label="下个月">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
           </div>
         </div>
-        <div class="cal-weekdays">
-          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        <div class="cal-weekdays" id="calWeekdays">
+          <span data-i18n="cal.w1">一</span><span data-i18n="cal.w2">二</span><span data-i18n="cal.w3">三</span><span data-i18n="cal.w4">四</span><span data-i18n="cal.w5">五</span><span data-i18n="cal.w6">六</span><span data-i18n="cal.w7">日</span>
         </div>
         <div class="cal-days" id="calGrid"></div>
       </section>
 
       <div>
-        <div class="nav-group-label">记忆闭环</div>
+        <div class="nav-group-label" data-i18n="group.loop">记忆闭环</div>
         <div class="nav-list" id="actionNav"></div>
       </div>
 
       <div>
-        <div class="nav-group-label">场景视角</div>
+        <div class="nav-group-label" data-i18n="group.scenes">场景视角</div>
         <div class="nav-list" id="sceneNav"></div>
       </div>
 
       <div>
-        <div class="nav-group-label">常遇人物</div>
+        <div class="nav-group-label" data-i18n="group.people">常遇人物</div>
         <div class="nav-list" id="speakerNav"></div>
       </div>
 
       <div class="sidebar-footer" id="sidebarFooter">
-        <span>加载中…</span>
+        <span data-i18n="footer.loading">加载中…</span>
       </div>
     </aside>
 
-    <main class="canvas" aria-label="每日语音日记">
+    <main class="canvas" id="mainCanvas" data-i18n-aria-label="nav.main_aria" aria-label="每日语音日记">
       <div class="journal-column" id="detailRoot">
-        <div class="empty-canvas">正在翻开最近的记忆…</div>
+        <div class="empty-canvas" data-i18n="day.loading_initial">正在翻开最近的记忆…</div>
       </div>
     </main>
   </div>
 
   <div class="modal-backdrop" id="assignModal" aria-hidden="true">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="assignTitle">
-      <h3 class="modal-title" id="assignTitle">指定说话人</h3>
+      <h3 class="modal-title" id="assignTitle" data-i18n="assign.title">指定说话人</h3>
       <p class="modal-sub" id="assignSub"></p>
       <div class="modal-chips" id="assignChips"></div>
-      <input type="text" class="modal-input" id="assignInput" placeholder="输入真实姓名（如：我、老王）" />
+      <input type="text" class="modal-input" id="assignInput" data-i18n-placeholder="assign.placeholder" placeholder="输入真实姓名（如：我、林溪）" />
       <label class="modal-check">
         <input type="checkbox" id="assignVoiceprint" checked />
-        <span>同步截取该段音频增量学习声纹（--merge）</span>
+        <span data-i18n="assign.merge_vp">同步截取该段音频增量学习声纹（--merge）</span>
       </label>
       <div class="modal-actions">
-        <button type="button" class="btn-ghost" id="assignCancel">取消</button>
-        <button type="button" class="btn-primary" id="assignSave">保存并回填</button>
+        <button type="button" class="btn-ghost" id="assignCancel" data-i18n="assign.cancel">取消</button>
+        <button type="button" class="btn-primary" id="assignSave" data-i18n="assign.save">保存并回填</button>
       </div>
     </div>
   </div>
 
   <div class="modal-backdrop" id="healthModal" aria-hidden="true">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="healthTitle">
-      <h3 class="modal-title" id="healthTitle">系统健康诊断</h3>
-      <p class="modal-sub" id="healthSub">正在检测…</p>
+      <h3 class="modal-title" id="healthTitle" data-i18n="health.title">系统健康诊断</h3>
+      <p class="modal-sub" id="healthSub" data-i18n="health.checking">正在检测…</p>
       <div class="health-grid" id="healthGrid"></div>
       <div class="modal-actions">
-        <button type="button" class="btn-primary" id="healthClose">关闭</button>
+        <button type="button" class="btn-primary" id="healthClose" data-i18n="health.close">关闭</button>
       </div>
     </div>
   </div>
 
   <div class="modal-backdrop" id="uploadModal" aria-hidden="true">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
-      <h3 class="modal-title" id="uploadTitle">手机 / 快捷上传录音</h3>
-      <p class="modal-sub">支持 wav / m4a / mp3 / opus / flac，上传后原子写入 inbox 并自动进入转写队列。</p>
+      <h3 class="modal-title" id="uploadTitle" data-i18n="upload.title">手机 / 快捷上传录音</h3>
+      <p class="modal-sub" data-i18n="upload.sub">支持 wav / m4a / mp3 / opus / flac，上传后原子写入 inbox 并自动进入转写队列。</p>
       <input type="file" class="modal-input" id="uploadFile" accept="audio/*" style="padding-top:6px;" />
       <p class="modal-sub" id="uploadStatus" style="min-height:1.2em;"></p>
       <div class="modal-actions">
-        <button type="button" class="btn-ghost" id="uploadCancel">关闭</button>
-        <button type="button" class="btn-primary" id="uploadSubmit">上传到 Inbox</button>
+        <button type="button" class="btn-ghost" id="uploadCancel" data-i18n="health.close">关闭</button>
+        <button type="button" class="btn-primary" id="uploadSubmit" data-i18n="upload.submit">上传到 Inbox</button>
       </div>
     </div>
   </div>
-  <div class="audio-dock" id="audioDock" role="region" aria-label="原声试听播放器">
-    <span class="audio-dock-meta" id="audioDockTitle">正在试听</span>
+  <div class="audio-dock" id="audioDock" role="region" data-i18n-aria-label="audio.region_aria" aria-label="原声试听播放器">
+    <span class="audio-dock-meta" id="audioDockTitle" data-i18n="audio.playing">正在试听</span>
     <audio id="globalAudio" controls preload="none"></audio>
-    <button type="button" class="audio-dock-close" id="audioDockClose" aria-label="关闭原声播放器">✕</button>
+    <button type="button" class="audio-dock-close" id="audioDockClose" data-i18n-aria-label="audio.close_aria" aria-label="关闭原声播放器">✕</button>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script id="hab-i18n-data" type="application/json">
+  {
+    "zh": {
+      "page.title": "Home Audio Brain · 语音日记",
+      "nav.sidebar_aria": "日历与导航",
+      "nav.main_aria": "每日语音日记",
+      "nav.open_menu": "打开导航菜单",
+      "nav.close_menu": "收起导航菜单",
+      "nav.lang_aria": "切换界面语言",
+      "nav.upload_title": "手机 / 快捷上传录音",
+      "nav.health_title": "系统健康与存储状态",
+      "nav.theme_title": "切换浅色 / 深色主题",
+      "demo.banner": "Demo 沙盒模式 · 隔离示例数据，不影响真实记忆库",
+      "search.placeholder": "搜索记忆、灵感、人物…",
+      "cal.aria": "月度日历",
+      "cal.prev_month": "上个月",
+      "cal.next_month": "下个月",
+      "cal.day_title": "{date} · {count} 条记忆",
+      "cal.w1": "一",
+      "cal.w2": "二",
+      "cal.w3": "三",
+      "cal.w4": "四",
+      "cal.w5": "五",
+      "cal.w6": "六",
+      "cal.w7": "日",
+      "group.loop": "记忆闭环",
+      "group.scenes": "场景视角",
+      "group.people": "常遇人物",
+      "nav.commitments": "待办承诺",
+      "nav.discover": "发现常客",
+      "nav.digest": "周度复盘",
+      "scene.all": "当日日记",
+      "scene.social": "生活交流",
+      "scene.monologue": "独白闪念",
+      "scene.meeting": "深度讨论",
+      "scene.ambient": "零碎留档",
+      "source.dji_usb": "DJI 录音笔",
+      "source.pc_mic": "桌面独白",
+      "source.pc_meeting": "线上会议",
+      "source.phone_sync": "手机同步",
+      "source.phone_upload": "手机上传",
+      "source.file_import": "文件导入",
+      "footer.loading": "加载中…",
+      "footer.memories": "{count} 条记忆",
+      "dur.hm": "{h} 小时 {m} 分",
+      "dur.m": "{m} 分钟",
+      "dur.s": "{s} 秒",
+      "md.expand_code": "展开转写原文（{count} 行）",
+      "day.loading_initial": "正在翻开最近的记忆…",
+      "day.loading_date": "正在翻开 {date} 的记忆…",
+      "day.segments_count": "{count} 段记录",
+      "day.voice_duration": "有效人声 {duration}",
+      "day.mood_tooltip": "语音语调分布：愉悦 {happy}% · 平静 {calm}% · 低落 {sad}% · 紧绷 {tense}%",
+      "day.person_title": "查看 {name} 的人物档案",
+      "day.empty": "{date} 还没有记录任何语音记忆。",
+      "day.journal_eyebrow": "每日语音日记",
+      "day.timeline_eyebrow": "时间线片段",
+      "moment.jump_date": "跳转到 {date}",
+      "moment.wipe_btn": "彻底抹除",
+      "moment.wipe_title": "隐私删除：同步清除数据库索引、Markdown 与归档音频",
+      "moment.wipe_confirm": "确认彻底抹除这条记忆（{source}）？此操作将同步删除索引、Markdown 与对应音频，不可恢复。",
+      "moment.wipe_ok": "已彻底抹除该条记忆及对应文件",
+      "moment.wipe_err": "抹除失败：{error}",
+      "moment.expand_transcript": "展开对话原文（{count} 句）",
+      "moment.assign_speaker_hint": "点击认人 / 修改说话人",
+      "moment.play_line_aria": "试听 {ts} 原声",
+      "audio.region_aria": "原声试听播放器",
+      "audio.playing": "正在试听",
+      "audio.close_aria": "关闭原声播放器",
+      "audio.fallback_title": "记忆 #{id}",
+      "audio.play_failed": "音频播放失败：{error}",
+      "audio.load_failed": "无法加载该音频（可能归档文件缺失或浏览器不支持编码）",
+      "search.kicker": "记忆检索",
+      "search.all_title": "全部记忆",
+      "search.found_count": "共找到 {count} 条相关记录",
+      "search.empty": "没有找到匹配的语音记忆，换个关键词或日期看看。",
+      "commit.loading": "正在加载待办承诺…",
+      "commit.kicker": "Actionable Memory",
+      "commit.title": "口头承诺与待办",
+      "commit.total": "当前共 {count} 条",
+      "commit.filter_open": "未闭环",
+      "commit.filter_done": "已完成",
+      "commit.filter_all": "全部",
+      "commit.empty": "当前没有符合条件的口头承诺。",
+      "commit.owner": "责任人：{name}",
+      "commit.counterparty": "对象：{name}",
+      "commit.due": "时间：{due}",
+      "commit.source": "来源：{date}",
+      "commit.dismiss": "忽略",
+      "commit.done_btn": "完成",
+      "discover.loading": "正在基于 192 维声纹向量聚类扫描常客…",
+      "discover.kicker": "声纹自举发现",
+      "discover.title": "发现常客",
+      "discover.meta": "近 {days} 天内发现 {count} 个高频未命名声音簇，试听原声确认后可一键注册并毫秒级重标历史",
+      "discover.empty": "近期暂未发现新的高频未命名声音簇（新录制的音频会自动缓存 192 维声纹供发现）。",
+      "discover.card_title": "未知常客 #{id}",
+      "discover.card_meta": "出现 {count} 次 · 声纹一致性 {consistency}",
+      "discover.play_aria": "试听 {date} 代表片段",
+      "discover.play_btn": "▶ 试听",
+      "discover.play_label": "{date} · 未知常客试听",
+      "discover.name_label": "说话人姓名：",
+      "discover.name_placeholder": "输入姓名（如 陈默 / Maya）",
+      "discover.enroll_btn": "一键认人并重标历史",
+      "discover.enrolling": "注册并重标中…",
+      "discover.skip_btn": "暂不提示",
+      "discover.enroll_ok": "已注册 [{speaker}]（{samples} 条核心样本），重标 {relabeled} 条记忆",
+      "discover.enroll_err": "认人失败：{error}",
+      "discover.load_err": "加载常客发现失败：{error}",
+      "mood.happy": "愉悦",
+      "mood.calm": "平静",
+      "mood.sad": "低落",
+      "mood.tense": "紧绷",
+      "digest.loading": "正在聚合周期记忆、情绪光谱与承诺拖延雷达…",
+      "digest.title": "周度复盘 · {label}",
+      "digest.period_days": "近 {days} 天",
+      "digest.tab_current": "本周",
+      "digest.tab_last": "上周",
+      "digest.tab_14d": "近 14 天",
+      "digest.tab_30d": "近 30 天",
+      "digest.kpi_episodes": "记录片段",
+      "digest.kpi_episodes_val": "{count} 段",
+      "digest.kpi_days": "活跃天数",
+      "digest.kpi_days_val": "{active} / {span} 天",
+      "digest.kpi_duration": "有效时长",
+      "digest.kpi_mood": "主导氛围",
+      "digest.mood_title": "语音情绪光谱",
+      "digest.no_record": "· 无记录",
+      "digest.highlight_play_aria": "试听 {date} {ts} 情绪高光原声",
+      "digest.highlight_label": "{date} · {mood}瞬间",
+      "digest.mood_note": "基于语音语调线索统计（已自动过滤背景音乐与广播），仅供参考",
+      "digest.radar_title": "承诺拖延雷达（未闭环 {open} · 逾期 {overdue} · 拖延 {aging}）",
+      "digest.radar_clean": "太棒了，当前没有逾期或挂起超过 {stale} 天的口头承诺（本周期已完成 {done} 条）。",
+      "digest.badge_overdue": "逾期 {days} 天",
+      "digest.badge_aging": "挂起 {days} 天",
+      "digest.rhythm_title_peak": "24 小时语音节律（高峰时段 {hour}:00）",
+      "digest.rhythm_title": "24 小时语音节律",
+      "digest.rhythm_col_title": "{hour}:00 · {count} 段 ({minutes} 分钟)",
+      "digest.people_title": "周期人物互动脉搏",
+      "digest.person_chip": "{name} · {episodes} 段 ({days} 天)",
+      "digest.load_err": "加载周度复盘失败：{error}",
+      "person.loading": "正在整理 {name} 的记忆档案…",
+      "person.kicker": "People Graph",
+      "person.last_seen": "最近交流：{date}",
+      "person.no_date": "暂无日期记录",
+      "person.stat_interactions": "互动次数",
+      "person.stat_interactions_val": "{count} 次",
+      "person.stat_duration": "累计对话时长",
+      "person.stat_open_commits": "未闭环承诺",
+      "person.stat_open_commits_val": "{count} 条",
+      "person.open_eyebrow": "待闭环口头约定",
+      "person.memories_eyebrow": "相关对话脉络",
+      "person.empty": "暂无关联录音记录。",
+      "assign.title": "指定说话人",
+      "assign.sub": "将 [{old}] 回填为实际说话人（同时更新 Markdown 与承诺关联）：",
+      "assign.placeholder": "输入真实姓名（如：我、林溪）",
+      "assign.merge_vp": "同步截取该段音频增量学习声纹（--merge）",
+      "assign.cancel": "取消",
+      "assign.save": "保存并回填",
+      "assign.toast_renamed": "已将 [{old}] 改为 {name}",
+      "assign.toast_err": "认人失败：{error}",
+      "health.title": "系统健康诊断",
+      "health.checking": "正在检测…",
+      "health.unavailable": "暂时无法获取健康状态。",
+      "health.ok_sub": "运行正常 · 最近入库：{last}",
+      "health.none": "暂无",
+      "health.unknown": "未知",
+      "health.queue_lbl": "待处理 / 失败任务",
+      "health.vp_lbl": "已注册声纹数",
+      "health.vp_val": "{count} 个",
+      "health.vec_lbl": "语义向量覆盖",
+      "health.disk_lbl": "磁盘可用（Inbox）",
+      "health.close": "关闭",
+      "upload.title": "手机 / 快捷上传录音",
+      "upload.sub": "支持 wav / m4a / mp3 / opus / flac，上传后原子写入 inbox 并自动进入转写队列。",
+      "upload.submit": "上传到 Inbox",
+      "upload.pick_first": "请先选择一个音频文件。",
+      "upload.uploading": "正在上传…",
+      "upload.dedup": "已存在相同内容：{file}（已自动跳过重复）",
+      "upload.ok": "上传成功：{file}（已入队 #{id}）",
+      "upload.err": "上传失败：{error}"
+    },
+    "en": {
+      "page.title": "Home Audio Brain · Voice Diary",
+      "nav.sidebar_aria": "Calendar and navigation",
+      "nav.main_aria": "Daily voice journal",
+      "nav.open_menu": "Open navigation menu",
+      "nav.close_menu": "Close navigation menu",
+      "nav.lang_aria": "Switch interface language",
+      "nav.upload_title": "Upload audio clip",
+      "nav.health_title": "System health and storage",
+      "nav.theme_title": "Toggle light / dark theme",
+      "demo.banner": "Demo Sandbox · Isolated sample data (real vault untouched)",
+      "search.placeholder": "Search memories, ideas, people…",
+      "cal.aria": "Monthly calendar",
+      "cal.prev_month": "Previous month",
+      "cal.next_month": "Next month",
+      "cal.day_title": "{date} · {count} memories",
+      "cal.w1": "Mo",
+      "cal.w2": "Tu",
+      "cal.w3": "We",
+      "cal.w4": "Th",
+      "cal.w5": "Fr",
+      "cal.w6": "Sa",
+      "cal.w7": "Su",
+      "group.loop": "Memory Loop",
+      "group.scenes": "Scenes",
+      "group.people": "Frequent People",
+      "nav.commitments": "Commitments",
+      "nav.discover": "Discover Voices",
+      "nav.digest": "Weekly Digest",
+      "scene.all": "Daily Journal",
+      "scene.social": "Social Chat",
+      "scene.monologue": "Solo Notes",
+      "scene.meeting": "Deep Discussion",
+      "scene.ambient": "Ambient Clips",
+      "source.dji_usb": "DJI Mic USB",
+      "source.pc_mic": "Desktop Solo",
+      "source.pc_meeting": "Online Meeting",
+      "source.phone_sync": "Phone Sync",
+      "source.phone_upload": "Phone Upload",
+      "source.file_import": "File Import",
+      "footer.loading": "Loading…",
+      "footer.memories": "{count} memories",
+      "dur.hm": "{h}h {m}m",
+      "dur.m": "{m} min",
+      "dur.s": "{s} sec",
+      "md.expand_code": "Expand raw block ({count} lines)",
+      "day.loading_initial": "Opening recent memories…",
+      "day.loading_date": "Opening memories for {date}…",
+      "day.segments_count": "{count} episodes",
+      "day.voice_duration": "Active speech {duration}",
+      "day.mood_tooltip": "Voice tone mix: Joyful {happy}% · Calm {calm}% · Low {sad}% · Tense {tense}%",
+      "day.person_title": "View {name}'s profile",
+      "day.empty": "No voice memories recorded on {date}.",
+      "day.journal_eyebrow": "Daily Voice Journal",
+      "day.timeline_eyebrow": "Timeline Episodes",
+      "moment.jump_date": "Jump to {date}",
+      "moment.wipe_btn": "Wipe",
+      "moment.wipe_title": "Privacy wipe: permanently delete DB index, Markdown & archived audio",
+      "moment.wipe_confirm": "Permanently wipe memory ({source})? This removes its DB entry, Markdown, and audio file and cannot be undone.",
+      "moment.wipe_ok": "Memory and associated files permanently wiped",
+      "moment.wipe_err": "Wipe failed: {error}",
+      "moment.expand_transcript": "Show transcript ({count} lines)",
+      "moment.assign_speaker_hint": "Click to assign / rename speaker",
+      "moment.play_line_aria": "Play original audio at {ts}",
+      "audio.region_aria": "Original audio player",
+      "audio.playing": "Now playing",
+      "audio.close_aria": "Close audio player",
+      "audio.fallback_title": "Memory #{id}",
+      "audio.play_failed": "Audio playback failed: {error}",
+      "audio.load_failed": "Unable to load audio (archive file missing or codec unsupported)",
+      "search.kicker": "Memory Search",
+      "search.all_title": "All Memories",
+      "search.found_count": "Found {count} matching episodes",
+      "search.empty": "No matching voice memories found. Try another keyword or date.",
+      "commit.loading": "Loading commitments…",
+      "commit.kicker": "Actionable Memory",
+      "commit.title": "Verbal Commitments",
+      "commit.total": "{count} items",
+      "commit.filter_open": "Open",
+      "commit.filter_done": "Done",
+      "commit.filter_all": "All",
+      "commit.empty": "No commitments match this filter.",
+      "commit.owner": "Owner: {name}",
+      "commit.counterparty": "With: {name}",
+      "commit.due": "Due: {due}",
+      "commit.source": "From: {date}",
+      "commit.dismiss": "Dismiss",
+      "commit.done_btn": "Done",
+      "discover.loading": "Clustering 192-dim voiceprint embeddings…",
+      "discover.kicker": "Voiceprint Discovery",
+      "discover.title": "Discover Frequent Voices",
+      "discover.meta": "Found {count} frequent unnamed voice clusters in the past {days} days. Audition samples and enroll in 1 click to relabel history.",
+      "discover.empty": "No unnamed recurring voice clusters found recently (new recordings automatically cache 192-dim embeddings).",
+      "discover.card_title": "Unnamed Voice #{id}",
+      "discover.card_meta": "{count} utterances · consistency {consistency}",
+      "discover.play_aria": "Audition sample from {date}",
+      "discover.play_btn": "▶ Listen",
+      "discover.play_label": "{date} · Voice sample",
+      "discover.name_label": "Speaker name:",
+      "discover.name_placeholder": "Enter name (e.g. Maya / Alex)",
+      "discover.enroll_btn": "Enroll & Relabel History",
+      "discover.enrolling": "Enrolling & relabeling…",
+      "discover.skip_btn": "Hide for now",
+      "discover.enroll_ok": "Enrolled [{speaker}] ({samples} core samples), relabeled {relabeled} memories",
+      "discover.enroll_err": "Enrollment failed: {error}",
+      "discover.load_err": "Failed to load voice discovery: {error}",
+      "mood.happy": "Joyful",
+      "mood.calm": "Calm",
+      "mood.sad": "Low",
+      "mood.tense": "Tense",
+      "digest.loading": "Aggregating digest, mood spectrum & commitment radar…",
+      "digest.title": "Weekly Digest · {label}",
+      "digest.period_days": "Last {days} Days",
+      "digest.tab_current": "This Week",
+      "digest.tab_last": "Last Week",
+      "digest.tab_14d": "Last 14 Days",
+      "digest.tab_30d": "Last 30 Days",
+      "digest.kpi_episodes": "Episodes",
+      "digest.kpi_episodes_val": "{count}",
+      "digest.kpi_days": "Active Days",
+      "digest.kpi_days_val": "{active} / {span} d",
+      "digest.kpi_duration": "Speech Time",
+      "digest.kpi_mood": "Dominant Mood",
+      "digest.mood_title": "Voice Mood Spectrum",
+      "digest.no_record": "· None",
+      "digest.highlight_play_aria": "Play {date} {ts} mood highlight",
+      "digest.highlight_label": "{date} · {mood} moment",
+      "digest.mood_note": "Derived from acoustic prosody cues (BGM & broadcasts automatically excluded)",
+      "digest.radar_title": "Commitment Radar (Open {open} · Overdue {overdue} · Aging {aging})",
+      "digest.radar_clean": "All clear! No overdue commitments or items pending > {stale} days ({done} completed this period).",
+      "digest.badge_overdue": "{days}d overdue",
+      "digest.badge_aging": "Pending {days}d",
+      "digest.rhythm_title_peak": "24h Voice Rhythm (Peak {hour}:00)",
+      "digest.rhythm_title": "24h Voice Rhythm",
+      "digest.rhythm_col_title": "{hour}:00 · {count} clips ({minutes} min)",
+      "digest.people_title": "People Interaction Pulse",
+      "digest.person_chip": "{name} · {episodes} clips ({days}d)",
+      "digest.load_err": "Failed to load weekly digest: {error}",
+      "person.loading": "Loading profile for {name}…",
+      "person.kicker": "People Graph",
+      "person.last_seen": "Last interaction: {date}",
+      "person.no_date": "No recorded date",
+      "person.stat_interactions": "Interactions",
+      "person.stat_interactions_val": "{count}",
+      "person.stat_duration": "Total Speech Time",
+      "person.stat_open_commits": "Open Commitments",
+      "person.stat_open_commits_val": "{count}",
+      "person.open_eyebrow": "Open Verbal Promises",
+      "person.memories_eyebrow": "Conversation Timeline",
+      "person.empty": "No linked voice memories.",
+      "assign.title": "Assign Speaker",
+      "assign.sub": "Rename [{old}] across transcript, Markdown, and commitments:",
+      "assign.placeholder": "Enter real name (e.g. Me, Alex)",
+      "assign.merge_vp": "Incrementally fuse voiceprint from this audio segment (--merge)",
+      "assign.cancel": "Cancel",
+      "assign.save": "Save & Update",
+      "assign.toast_renamed": "Renamed [{old}] to {name}",
+      "assign.toast_err": "Speaker update failed: {error}",
+      "health.title": "System Health",
+      "health.checking": "Checking…",
+      "health.unavailable": "Health status unavailable.",
+      "health.ok_sub": "Healthy · Last ingest: {last}",
+      "health.none": "None",
+      "health.unknown": "Unknown",
+      "health.queue_lbl": "Pending / Failed Tasks",
+      "health.vp_lbl": "Enrolled Voiceprints",
+      "health.vp_val": "{count}",
+      "health.vec_lbl": "Vector Coverage",
+      "health.disk_lbl": "Free Disk (Inbox)",
+      "health.close": "Close",
+      "upload.title": "Quick Audio Upload",
+      "upload.sub": "Supports wav / m4a / mp3 / opus / flac. Atomically saved into inbox for transcription.",
+      "upload.submit": "Upload to Inbox",
+      "upload.pick_first": "Please select an audio file first.",
+      "upload.uploading": "Uploading…",
+      "upload.dedup": "Duplicate detected: {file} (skipped)",
+      "upload.ok": "Uploaded: {file} (queued #{id})",
+      "upload.err": "Upload failed: {error}"
+    },
+    "ja": {
+      "page.title": "Home Audio Brain · 音声日記",
+      "nav.sidebar_aria": "カレンダーとナビゲーション",
+      "nav.main_aria": "毎日の音声日記",
+      "nav.open_menu": "ナビゲーションを開く",
+      "nav.close_menu": "ナビゲーションを閉じる",
+      "nav.lang_aria": "表示言語を切り替え",
+      "nav.upload_title": "音声ファイルをアップロード",
+      "nav.health_title": "システム状態とストレージ",
+      "nav.theme_title": "ライト / ダークテーマ切替",
+      "demo.banner": "デモサンドボックス · 隔離サンプルデータ（実データには影響しません）",
+      "search.placeholder": "記憶・アイデア・人物を検索…",
+      "cal.aria": "月間カレンダー",
+      "cal.prev_month": "前の月",
+      "cal.next_month": "次の月",
+      "cal.day_title": "{date} · {count} 件の記憶",
+      "cal.w1": "月",
+      "cal.w2": "火",
+      "cal.w3": "水",
+      "cal.w4": "木",
+      "cal.w5": "金",
+      "cal.w6": "土",
+      "cal.w7": "日",
+      "group.loop": "記憶ループ",
+      "group.scenes": "シーン別",
+      "group.people": "よく会う人物",
+      "nav.commitments": "口頭の約束",
+      "nav.discover": "未登録の声を発見",
+      "nav.digest": "週次レビュー",
+      "scene.all": "当日の日記",
+      "scene.social": "日常会話",
+      "scene.monologue": "独り言・メモ",
+      "scene.meeting": "会議・議論",
+      "scene.ambient": "断片アーカイブ",
+      "source.dji_usb": "DJI マイク",
+      "source.pc_mic": "PC 独り言",
+      "source.pc_meeting": "オンライン会議",
+      "source.phone_sync": "スマホ同期",
+      "source.phone_upload": "スマホアップロード",
+      "source.file_import": "ファイル取込",
+      "footer.loading": "読み込み中…",
+      "footer.memories": "{count} 件の記憶",
+      "dur.hm": "{h}時間{m}分",
+      "dur.m": "{m}分",
+      "dur.s": "{s}秒",
+      "md.expand_code": "原文ブロックを展開（{count} 行）",
+      "day.loading_initial": "最近の記憶を開いています…",
+      "day.loading_date": "{date} の記憶を開いています…",
+      "day.segments_count": "{count} セグメント",
+      "day.voice_duration": "有効音声 {duration}",
+      "day.mood_tooltip": "声のトーン分布：喜び {happy}% · 穏やか {calm}% · 沈み {sad}% · 緊張 {tense}%",
+      "day.person_title": "{name} のプロフィールを見る",
+      "day.empty": "{date} の音声記憶はまだありません。",
+      "day.journal_eyebrow": "毎日の音声日記",
+      "day.timeline_eyebrow": "タイムライン",
+      "moment.jump_date": "{date} へ移動",
+      "moment.wipe_btn": "完全消去",
+      "moment.wipe_title": "完全消去：DBインデックス・Markdown・音声を一括削除",
+      "moment.wipe_confirm": "この記憶（{source}）を完全消去しますか？DB・Markdown・音声ファイルが削除され、元に戻せません。",
+      "moment.wipe_ok": "記憶と関連ファイルを完全消去しました",
+      "moment.wipe_err": "消去失敗：{error}",
+      "moment.expand_transcript": "会話テキストを展開（{count} 行）",
+      "moment.assign_speaker_hint": "クリックして話者を設定・変更",
+      "moment.play_line_aria": "{ts} の音声を再生",
+      "audio.region_aria": "オリジナル音声プレーヤー",
+      "audio.playing": "再生中",
+      "audio.close_aria": "音声プレーヤーを閉じる",
+      "audio.fallback_title": "記憶 #{id}",
+      "audio.play_failed": "音声の再生に失敗しました：{error}",
+      "audio.load_failed": "音声を読み込めません（ファイル欠損または非対応コーデック）",
+      "search.kicker": "記憶検索",
+      "search.all_title": "すべての記憶",
+      "search.found_count": "関連する記録が {count} 件見つかりました",
+      "search.empty": "一致する音声記憶が見つかりませんでした。別のキーワードや日付をお試しください。",
+      "commit.loading": "口頭の約束を読み込み中…",
+      "commit.kicker": "Actionable Memory",
+      "commit.title": "口頭の約束・ToDo",
+      "commit.total": "現在 {count} 件",
+      "commit.filter_open": "未完了",
+      "commit.filter_done": "完了",
+      "commit.filter_all": "すべて",
+      "commit.empty": "該当する口頭の約束はありません。",
+      "commit.owner": "担当：{name}",
+      "commit.counterparty": "相手：{name}",
+      "commit.due": "期限：{due}",
+      "commit.source": "記録日：{date}",
+      "commit.dismiss": "無視",
+      "commit.done_btn": "完了",
+      "discover.loading": "192次元声紋ベクトルをクラスタリング中…",
+      "discover.kicker": "声紋クラスタ発見",
+      "discover.title": "未登録の常連話者を発見",
+      "discover.meta": "直近 {days} 日間で {count} 個の未登録音声クラスタを検出。試聴してワンクリック登録＆履歴を一括更新できます。",
+      "discover.empty": "未登録の高頻度音声クラスタは見つかりませんでした（新規録音は自動で192次元声紋をキャッシュします）。",
+      "discover.card_title": "未登録の話者 #{id}",
+      "discover.card_meta": "出現 {count} 回 · 声紋一致度 {consistency}",
+      "discover.play_aria": "{date} のサンプルを試聴",
+      "discover.play_btn": "▶ 試聴",
+      "discover.play_label": "{date} · 未登録話者サンプル",
+      "discover.name_label": "話者名：",
+      "discover.name_placeholder": "名前を入力（例：佐藤 / Maya）",
+      "discover.enroll_btn": "登録して履歴を一括更新",
+      "discover.enrolling": "登録・再ラベル中…",
+      "discover.skip_btn": "今はスキップ",
+      "discover.enroll_ok": "[{speaker}] を登録（コアサンプル {samples} 件）、{relabeled} 件の記憶を更新しました",
+      "discover.enroll_err": "登録失敗：{error}",
+      "discover.load_err": "声紋発見の読み込みに失敗：{error}",
+      "mood.happy": "喜び",
+      "mood.calm": "穏やか",
+      "mood.sad": "沈み",
+      "mood.tense": "緊張",
+      "digest.loading": "週次レビュー・感情スペクトル・約束レーダーを集計中…",
+      "digest.title": "週次レビュー · {label}",
+      "digest.period_days": "直近 {days} 日間",
+      "digest.tab_current": "今週",
+      "digest.tab_last": "先週",
+      "digest.tab_14d": "直近 14 日",
+      "digest.tab_30d": "直近 30 日",
+      "digest.kpi_episodes": "記録セグメント",
+      "digest.kpi_episodes_val": "{count} 件",
+      "digest.kpi_days": "アクティブ日数",
+      "digest.kpi_days_val": "{active} / {span} 日",
+      "digest.kpi_duration": "有効音声時間",
+      "digest.kpi_mood": "主なトーン",
+      "digest.mood_title": "音声感情スペクトル",
+      "digest.no_record": "· 記録なし",
+      "digest.highlight_play_aria": "{date} {ts} のハイライト音声を再生",
+      "digest.highlight_label": "{date} · {mood}の瞬間",
+      "digest.mood_note": "音声の韻律トーンから算出（BGM・放送音声は自動除外）",
+      "digest.radar_title": "約束遅延レーダー（未完了 {open} · 期限超過 {overdue} · 停滞 {aging}）",
+      "digest.radar_clean": "期限超過や {stale} 日以上停滞している約束はありません（今期 {done} 件完了）。",
+      "digest.badge_overdue": "{days}日超過",
+      "digest.badge_aging": "{days}日停滞",
+      "digest.rhythm_title_peak": "24時間音声リズム（ピーク {hour}:00）",
+      "digest.rhythm_title": "24時間音声リズム",
+      "digest.rhythm_col_title": "{hour}:00 · {count} 件 ({minutes} 分)",
+      "digest.people_title": "人物インタラクション",
+      "digest.person_chip": "{name} · {episodes} 件 ({days}日)",
+      "digest.load_err": "週次レビューの読み込みに失敗：{error}",
+      "person.loading": "{name} のプロフィールを読み込み中…",
+      "person.kicker": "People Graph",
+      "person.last_seen": "最近の会話：{date}",
+      "person.no_date": "記録日なし",
+      "person.stat_interactions": "会話回数",
+      "person.stat_interactions_val": "{count} 回",
+      "person.stat_duration": "累計会話時間",
+      "person.stat_open_commits": "未完了の約束",
+      "person.stat_open_commits_val": "{count} 件",
+      "person.open_eyebrow": "未完了の口頭の約束",
+      "person.memories_eyebrow": "関連する会話履歴",
+      "person.empty": "関連する音声記録はありません。",
+      "assign.title": "話者を指定",
+      "assign.sub": "[{old}] を実際の話者名に更新（Markdown と約束も同期）：",
+      "assign.placeholder": "実名を入力（例：自分、佐藤）",
+      "assign.merge_vp": "この音声区間から声紋を追加学習する（--merge）",
+      "assign.cancel": "キャンセル",
+      "assign.save": "保存して反映",
+      "assign.toast_renamed": "[{old}] を {name} に変更しました",
+      "assign.toast_err": "話者更新に失敗：{error}",
+      "health.title": "システム診断",
+      "health.checking": "診断中…",
+      "health.unavailable": "システム状態を取得できません。",
+      "health.ok_sub": "正常稼働中 · 最終取込：{last}",
+      "health.none": "なし",
+      "health.unknown": "不明",
+      "health.queue_lbl": "待機中 / 失敗タスク",
+      "health.vp_lbl": "登録済み声紋数",
+      "health.vp_val": "{count} 件",
+      "health.vec_lbl": "ベクトル索引率",
+      "health.disk_lbl": "空き容量（Inbox）",
+      "health.close": "閉じる",
+      "upload.title": "音声ファイルをアップロード",
+      "upload.sub": "wav / m4a / mp3 / opus / flac 対応。inbox に保存され自動で文字起こしキューに入ります。",
+      "upload.submit": "Inbox へ送信",
+      "upload.pick_first": "先に音声ファイルを選択してください。",
+      "upload.uploading": "アップロード中…",
+      "upload.dedup": "同一内容が存在します：{file}（スキップ）",
+      "upload.ok": "アップロード完了：{file}（キュー #{id}）",
+      "upload.err": "アップロード失敗：{error}"
+    }
+  }
+  </script>
+
   <script>
-    const SCENES = [
-      { id: '', label: '当日日记' },
-      { id: 'social', label: '生活交流' },
-      { id: 'monologue', label: '独白闪念' },
-      { id: 'meeting', label: '深度讨论' },
-      { id: 'ambient', label: '零碎留档' },
-    ];
-    const SCENE_LABELS = { social: '生活交流', monologue: '独白闪念', meeting: '深度讨论', ambient: '零碎留档' };
-    const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+    const I18N = JSON.parse(document.getElementById('hab-i18n-data').textContent);
+    const SUPPORTED_LANGS = ['zh', 'en', 'ja'];
+    const HTML_LANG_MAP = { zh: 'zh-CN', en: 'en', ja: 'ja' };
+    const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const WEEKDAYS_LONG = {
+      zh: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+      en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+      ja: ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'],
+    };
+    const WEEKDAYS_SHORT = {
+      zh: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+      en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      ja: ['日', '月', '火', '水', '木', '金', '土'],
+    };
+    const SCENE_IDS = ['', 'social', 'monologue', 'meeting', 'ambient'];
+
+    function detectInitialLang() {
+      const urlLang = (new URLSearchParams(window.location.search).get('lang') || '').toLowerCase();
+      if (SUPPORTED_LANGS.includes(urlLang)) return urlLang;
+      const saved = (localStorage.getItem('hab_lang') || '').toLowerCase();
+      if (SUPPORTED_LANGS.includes(saved)) return saved;
+      const nav = (navigator.language || 'en').toLowerCase();
+      if (nav.startsWith('ja')) return 'ja';
+      if (nav.startsWith('zh')) return 'zh';
+      return 'en';
+    }
 
     const state = {
+      lang: detectInitialLang(),
       currentMonth: new Date().toISOString().slice(0, 7),
       selectedDate: null,
       latestDate: null,
       calendarDays: {},
       activeScene: '',
       activeSpeaker: '',
-      activeView: 'day', // 'day' | 'search' | 'commitments' | 'person'
+      activeView: 'day', // 'day' | 'search' | 'commitments' | 'discover' | 'digest' | 'person'
+      digestMode: 'week:current',
       commitStatus: 'open',
       query: '',
       stats: null,
+      drawerOpen: false,
     };
+
+    function t(key, vars = null) {
+      const dict = I18N[state.lang] || I18N.en;
+      let str = dict[key] ?? I18N.en[key] ?? I18N.zh[key] ?? key;
+      if (vars) {
+        for (const [k, v] of Object.entries(vars)) {
+          str = str.replaceAll(`{${k}}`, String(v ?? ''));
+        }
+      }
+      return str;
+    }
+
+    function sceneLabel(sceneId) {
+      if (!sceneId) return t('scene.all');
+      return t(`scene.${sceneId}`);
+    }
+
+    function moodLabel(moodKey) {
+      return t(`mood.${moodKey || 'calm'}`);
+    }
+
+    function sourceKindLabel(kind, fallback) {
+      const k = `source.${kind}`;
+      if ((I18N[state.lang] || {})[k]) return t(k);
+      return fallback || kind;
+    }
+
+    function formatMonthHeader(year, month) {
+      if (state.lang === 'en') return `${MONTHS_EN[month - 1]} ${year}`;
+      if (state.lang === 'ja') return `${year}年${month}月`;
+      return `${year}年 ${month}月`;
+    }
+
+    function formatWeekdayShort(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return (WEEKDAYS_SHORT[state.lang] || WEEKDAYS_SHORT.en)[dt.getDay()];
+    }
+
+    function applyStaticI18n() {
+      document.documentElement.lang = HTML_LANG_MAP[state.lang] || 'en';
+      document.title = t('page.title');
+      for (const node of document.querySelectorAll('[data-i18n]')) {
+        node.textContent = t(node.getAttribute('data-i18n'));
+      }
+      for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
+        node.setAttribute('placeholder', t(node.getAttribute('data-i18n-placeholder')));
+      }
+      for (const node of document.querySelectorAll('[data-i18n-title]')) {
+        node.setAttribute('title', t(node.getAttribute('data-i18n-title')));
+      }
+      for (const node of document.querySelectorAll('[data-i18n-aria-label]')) {
+        node.setAttribute('aria-label', t(node.getAttribute('data-i18n-aria-label')));
+      }
+      for (const selId of ['langSelect', 'mobileLangSelect']) {
+        const sel = document.getElementById(selId);
+        if (sel && sel.value !== state.lang) sel.value = state.lang;
+      }
+    }
+
+    function updateMobileContext(labelText) {
+      const ctx = document.getElementById('mobileContextLabel');
+      if (ctx) ctx.textContent = labelText ? `· ${labelText}` : '';
+    }
+
+    /* Mobile Off-Canvas Drawer Controller (Desktop Sticky Sidebar <-> Mobile Drawer) */
+    const mobileMedia = window.matchMedia('(max-width: 860px)');
+    function openDrawer() {
+      if (!mobileMedia.matches) return;
+      const sidebar = document.getElementById('sidebarDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      const openBtn = document.getElementById('drawerOpenBtn');
+      const closeBtn = document.getElementById('drawerCloseBtn');
+      const mainEl = document.getElementById('mainCanvas');
+      if (!sidebar) return;
+      state.drawerOpen = true;
+      sidebar.classList.add('drawer-open');
+      sidebar.setAttribute('role', 'dialog');
+      sidebar.setAttribute('aria-modal', 'true');
+      backdrop?.classList.add('open');
+      openBtn?.setAttribute('aria-expanded', 'true');
+      if (mainEl) mainEl.inert = true;
+      closeBtn?.focus({ preventScroll: true });
+    }
+
+    function closeDrawer({ restoreFocus = true } = {}) {
+      const sidebar = document.getElementById('sidebarDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      const openBtn = document.getElementById('drawerOpenBtn');
+      const mainEl = document.getElementById('mainCanvas');
+      if (!sidebar) return;
+      const wasOpen = state.drawerOpen;
+      state.drawerOpen = false;
+      sidebar.classList.remove('drawer-open');
+      sidebar.removeAttribute('role');
+      sidebar.removeAttribute('aria-modal');
+      backdrop?.classList.remove('open');
+      openBtn?.setAttribute('aria-expanded', 'false');
+      if (mainEl) mainEl.inert = false;
+      if (wasOpen && restoreFocus && mobileMedia.matches) {
+        openBtn?.focus({ preventScroll: true });
+      }
+    }
+
+    document.getElementById('drawerOpenBtn')?.addEventListener('click', openDrawer);
+    document.getElementById('drawerCloseBtn')?.addEventListener('click', () => closeDrawer({ restoreFocus: true }));
+    document.getElementById('drawerBackdrop')?.addEventListener('click', () => closeDrawer({ restoreFocus: true }));
+    mobileMedia.addEventListener('change', (e) => {
+      if (!e.matches) closeDrawer({ restoreFocus: false });
+    });
 
     function el(tag, className, text) {
       const node = document.createElement(tag);
@@ -1137,15 +2009,19 @@
       const h = Math.floor(s / 3600);
       const m = Math.floor((s % 3600) / 60);
       const r = s % 60;
-      if (h > 0) return `${h} 小时 ${m} 分`;
-      if (m > 0) return `${m} 分钟`;
-      return `${r} 秒`;
+      if (h > 0) return t('dur.hm', { h, m });
+      if (m > 0) return t('dur.m', { m });
+      return t('dur.s', { s: r });
     }
 
     function parseDateTitle(dateStr) {
       const [y, m, d] = dateStr.split('-').map(Number);
       const dt = new Date(y, m - 1, d);
-      return { year: y, md: `${m}月 ${d}日`, weekday: WEEKDAYS[dt.getDay()] };
+      const weekday = (WEEKDAYS_LONG[state.lang] || WEEKDAYS_LONG.en)[dt.getDay()];
+      let md = `${m}月 ${d}日`;
+      if (state.lang === 'en') md = `${MONTHS_EN[m - 1]} ${d}`;
+      else if (state.lang === 'ja') md = `${m}月${d}日`;
+      return { year: y, md, weekday };
     }
 
     function personDotClass(name) {
@@ -1188,7 +2064,7 @@
           pre.appendChild(el('code', '', codeLines.join('\n')));
           if (codeLines.length > 6) {
             const det = el('details', 'md-fold');
-            det.appendChild(el('summary', '', `展开转写原文（${codeLines.length} 行）`));
+            det.appendChild(el('summary', '', t('md.expand_code', { count: codeLines.length })));
             det.appendChild(pre);
             wrap.appendChild(det);
           } else {
@@ -1302,7 +2178,7 @@
     let assignTarget = null;
     function openAssignModal(memoryId, oldLabel) {
       assignTarget = { memoryId, oldLabel };
-      document.getElementById('assignSub').textContent = `将 [${oldLabel}] 回填为实际说话人（同时更新 Markdown 与承诺关联）：`;
+      document.getElementById('assignSub').textContent = t('assign.sub', { old: oldLabel });
       const input = document.getElementById('assignInput');
       input.value = oldLabel.startsWith('UNKNOWN') || oldLabel.startsWith('Speaker_') ? '' : oldLabel;
       const chips = document.getElementById('assignChips');
@@ -1336,13 +2212,11 @@
           update_voiceprint: updateVp,
         });
         document.getElementById('assignModal').classList.remove('open');
-        showToast(res.voiceprint_note || `已将 [${assignTarget.oldLabel}] 改为 ${newName}`);
+        showToast(res.voiceprint_note || t('assign.toast_renamed', { old: assignTarget.oldLabel, name: newName }));
         await loadStats();
-        if (state.activeView === 'person' && state.activeSpeaker) await loadPersonView(state.activeSpeaker);
-        else if (state.activeView === 'search') await runFilteredView();
-        else if (state.selectedDate) await selectDay(state.selectedDate);
+        await refreshActiveView();
       } catch (err) {
-        showToast(`认人失败：${err.message}`);
+        showToast(t('assign.toast_err', { error: err.message }));
       }
     });
 
@@ -1367,8 +2241,9 @@
       if (activePlayingRow) activePlayingRow.classList.add('playing');
 
       const seekTo = Math.max(0, Number(startSec || 0) - 0.3);
-      title.textContent = labelText || `记忆 #${memoryId}`;
+      title.textContent = labelText || t('audio.fallback_title', { id: memoryId });
       dock.classList.add('show');
+      document.body.classList.add('audio-dock-open');
 
       const token = getAuthToken();
       const targetUrl = `/api/audio/${memoryId}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
@@ -1378,7 +2253,7 @@
           player.currentTime = seekTo;
         } catch (_e) {}
         player.play().catch((err) => {
-          showToast(`音频播放失败：${err.message || '浏览器可能不支持此音频编码'}`);
+          showToast(t('audio.play_failed', { error: err.message || '' }));
         });
       };
 
@@ -1397,13 +2272,14 @@
       const player = document.getElementById('globalAudio');
       if (player) player.pause();
       if (dock) dock.classList.remove('show');
+      document.body.classList.remove('audio-dock-open');
       if (activePlayingRow) {
         activePlayingRow.classList.remove('playing');
         activePlayingRow = null;
       }
     });
     document.getElementById('globalAudio')?.addEventListener('error', () => {
-      showToast('无法加载该音频（可能归档文件缺失或浏览器不支持编码）');
+      showToast(t('audio.load_failed'));
     });
 
     function renderDialogueLines(transcript, memoryId) {
@@ -1418,7 +2294,7 @@
           const isPartner = !isOwner && !spk.includes('公交') && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
           const who = el('div', isOwner ? 'd-who owner' : (isPartner ? 'd-who partner' : 'd-who'), spk);
           if (memoryId) {
-            who.title = '点击认人 / 修改说话人';
+            who.title = t('moment.assign_speaker_hint');
             who.addEventListener('click', () => openAssignModal(memoryId, spk));
           }
           row.appendChild(who);
@@ -1428,7 +2304,7 @@
           if (memoryId) {
             const playBtn = el('button', 'play-line-btn');
             playBtn.type = 'button';
-            playBtn.setAttribute('aria-label', `试听 ${ts} 原声`);
+            playBtn.setAttribute('aria-label', t('moment.play_line_aria', { ts }));
             const icon = el('span', '', '▶');
             icon.setAttribute('aria-hidden', 'true');
             playBtn.appendChild(icon);
@@ -1471,6 +2347,15 @@
       });
     }
 
+    function renderSidebarFooter() {
+      const footer = document.getElementById('sidebarFooter');
+      if (!footer || !state.stats) return;
+      footer.replaceChildren(
+        el('span', '', t('footer.memories', { count: state.stats.total_memories })),
+        el('span', '', fmtDuration(state.stats.total_duration_sec))
+      );
+    }
+
     function renderSidebarNav() {
       const actionNav = document.getElementById('actionNav');
       if (actionNav) {
@@ -1478,13 +2363,14 @@
         const isCommit = state.activeView === 'commitments';
         const btn = el('button', isCommit ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
-        btn.appendChild(el('span', 'nav-left', '待办承诺'));
+        btn.appendChild(el('span', 'nav-left', t('nav.commitments')));
         btn.appendChild(el('span', 'nav-count', String((state.stats && state.stats.open_commitments) || 0)));
         btn.addEventListener('click', () => {
           state.activeView = 'commitments';
           state.activeScene = '';
           state.activeSpeaker = '';
           state.query = '';
+          closeDrawer({ restoreFocus: false });
           renderSidebarNav();
           loadCommitmentsView();
         });
@@ -1493,13 +2379,14 @@
         const isDiscover = state.activeView === 'discover';
         const dBtn = el('button', isDiscover ? 'nav-item active' : 'nav-item');
         dBtn.type = 'button';
-        dBtn.appendChild(el('span', 'nav-left', '发现常客'));
+        dBtn.appendChild(el('span', 'nav-left', t('nav.discover')));
         dBtn.appendChild(el('span', 'nav-count', state.discoverCount !== undefined ? String(state.discoverCount) : '·'));
         dBtn.addEventListener('click', () => {
           state.activeView = 'discover';
           state.activeScene = '';
           state.activeSpeaker = '';
           state.query = '';
+          closeDrawer({ restoreFocus: false });
           renderSidebarNav();
           loadDiscoverView();
         });
@@ -1508,13 +2395,14 @@
         const isDigest = state.activeView === 'digest';
         const wBtn = el('button', isDigest ? 'nav-item active' : 'nav-item');
         wBtn.type = 'button';
-        wBtn.appendChild(el('span', 'nav-left', '周度复盘'));
+        wBtn.appendChild(el('span', 'nav-left', t('nav.digest')));
         wBtn.appendChild(el('span', 'nav-count', '✦'));
         wBtn.addEventListener('click', () => {
           state.activeView = 'digest';
           state.activeScene = '';
           state.activeSpeaker = '';
           state.query = '';
+          closeDrawer({ restoreFocus: false });
           renderSidebarNav();
           loadDigestView(state.digestMode || 'week:current');
         });
@@ -1524,21 +2412,22 @@
       const sceneNav = document.getElementById('sceneNav');
       sceneNav.replaceChildren();
       const byScene = (state.stats && state.stats.by_scene) || {};
-      for (const sc of SCENES) {
-        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'digest' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === sc.id;
+      for (const scId of SCENE_IDS) {
+        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'digest' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === scId;
         const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
-        btn.appendChild(el('span', 'nav-left', sc.label));
-        const cnt = sc.id ? (byScene[sc.id] || 0) : (state.stats ? state.stats.total_memories : 0);
+        btn.appendChild(el('span', 'nav-left', sceneLabel(scId)));
+        const cnt = scId ? (byScene[scId] || 0) : (state.stats ? state.stats.total_memories : 0);
         btn.appendChild(el('span', 'nav-count', String(cnt)));
         btn.addEventListener('click', () => {
-          state.activeScene = sc.id;
+          state.activeScene = scId;
           state.activeSpeaker = '';
           state.query = '';
-          state.activeView = sc.id ? 'search' : 'day';
+          state.activeView = scId ? 'search' : 'day';
           document.getElementById('searchInput').value = '';
+          closeDrawer({ restoreFocus: false });
           renderSidebarNav();
-          if (!sc.id && state.selectedDate) selectDay(state.selectedDate);
+          if (!scId && state.selectedDate) selectDay(state.selectedDate);
           else runFilteredView();
         });
         sceneNav.appendChild(btn);
@@ -1558,6 +2447,7 @@
         left.appendChild(document.createTextNode(spk));
         btn.appendChild(left);
         btn.addEventListener('click', () => {
+          closeDrawer({ restoreFocus: false });
           if (isActive) {
             state.activeSpeaker = '';
             state.activeView = 'day';
@@ -1587,11 +2477,7 @@
       if (demoBanner) {
         demoBanner.classList.toggle('show', Boolean(stats.demo_mode));
       }
-      const footer = document.getElementById('sidebarFooter');
-      footer.replaceChildren(
-        el('span', '', `${stats.total_memories} 条记忆`),
-        el('span', '', fmtDuration(stats.total_duration_sec))
-      );
+      renderSidebarFooter();
       renderSidebarNav();
     }
 
@@ -1604,13 +2490,14 @@
     async function loadCalendar(ym) {
       state.currentMonth = ym;
       const [y, m] = ym.split('-').map(Number);
-      document.getElementById('monthTitle').textContent = `${y}年 ${m}月`;
+      document.getElementById('monthTitle').textContent = formatMonthHeader(y, m);
       const data = await fetchJson(`/api/calendar?month=${encodeURIComponent(ym)}`);
       state.calendarDays = data.days || {};
       renderCalendar(y, m);
     }
 
     function renderCalendar(year, month) {
+      document.getElementById('monthTitle').textContent = formatMonthHeader(year, month);
       const grid = document.getElementById('calGrid');
       grid.replaceChildren();
       const firstDay = new Date(year, month - 1, 1);
@@ -1624,18 +2511,19 @@
         const info = state.calendarDays[dateStr];
         const cls = ['cal-day'];
         if (info) cls.push('has-data');
-        if (state.selectedDate === dateStr && !state.activeScene && !state.activeSpeaker && !state.query) {
+        if (state.selectedDate === dateStr && !state.activeScene && !state.activeSpeaker && !state.query && state.activeView === 'day') {
           cls.push('selected');
         }
         const btn = el('button', cls.join(' '), String(d));
         btn.type = 'button';
-        if (info) btn.title = `${dateStr} · ${info.count} 条记忆`;
+        if (info) btn.title = t('cal.day_title', { date: dateStr, count: info.count });
         btn.addEventListener('click', () => {
           state.activeScene = '';
           state.activeSpeaker = '';
           state.activeView = 'day';
           state.query = '';
           document.getElementById('searchInput').value = '';
+          closeDrawer({ restoreFocus: false });
           renderSidebarNav();
           selectDay(dateStr);
         });
@@ -1648,7 +2536,7 @@
       const timeText = showDate ? item.date.slice(5) : item.time.slice(0, 5);
       const timeEl = el('div', showDate ? 'moment-time clickable' : 'moment-time', timeText);
       if (showDate) {
-        timeEl.title = `跳转到 ${item.date}`;
+        timeEl.title = t('moment.jump_date', { date: item.date });
         timeEl.addEventListener('click', async () => {
           state.activeScene = '';
           state.activeSpeaker = '';
@@ -1663,31 +2551,31 @@
       row.appendChild(timeEl);
 
       const body = el('div');
+      body.style.minWidth = '0';
       const head = el('div', 'moment-head');
-      head.appendChild(el('span', `scene-tag ${item.scene}`, SCENE_LABELS[item.scene] || item.scene_label));
-      if (item.source_kind_label && item.source_kind !== 'file_import') {
-        head.appendChild(el('span', 'scene-tag', item.source_kind_label));
+      head.appendChild(el('span', `scene-tag ${item.scene}`, sceneLabel(item.scene)));
+      if (item.source_kind && item.source_kind !== 'file_import') {
+        head.appendChild(el('span', 'scene-tag', sourceKindLabel(item.source_kind, item.source_kind_label)));
       }
       head.appendChild(el('span', 'moment-dur', fmtDuration(item.duration_sec)));
       const humanSpks = (item.speakers || []).filter(s => !s.includes('公交'));
       if (humanSpks.length) {
-        head.appendChild(el('span', 'moment-dur', `· ${humanSpks.join('、')}`));
+        const sep = state.lang === 'en' ? ', ' : '、';
+        head.appendChild(el('span', 'moment-dur', `· ${humanSpks.join(sep)}`));
       }
-      const delBtn = el('button', 'moment-del', '彻底抹除');
+      const delBtn = el('button', 'moment-del', t('moment.wipe_btn'));
       delBtn.type = 'button';
-      delBtn.title = '隐私删除：同步清除数据库索引、Markdown 与归档音频';
+      delBtn.title = t('moment.wipe_title');
       delBtn.addEventListener('click', async () => {
-        if (!window.confirm(`确认彻底抹除这条记忆（${item.source_name}）？此操作将同步删除索引、Markdown 与对应音频，不可恢复。`)) return;
+        if (!window.confirm(t('moment.wipe_confirm', { source: item.source_name }))) return;
         try {
           await fetchJson(`/api/memory/${item.id}`, { method: 'DELETE' });
-          showToast('已彻底抹除该条记忆及对应文件');
+          showToast(t('moment.wipe_ok'));
           await loadStats();
           await loadHealth();
-          if (state.activeView === 'person' && state.activeSpeaker) await loadPersonView(state.activeSpeaker);
-          else if (state.activeView === 'search') await runFilteredView();
-          else if (state.selectedDate) await selectDay(state.selectedDate);
+          await refreshActiveView();
         } catch (err) {
-          showToast(`抹除失败：${err.message}`);
+          showToast(t('moment.wipe_err', { error: err.message }));
         }
       });
       head.appendChild(delBtn);
@@ -1700,7 +2588,7 @@
       if (item.transcript) {
         const det = el('details', 'dialogue');
         const lineCount = item.transcript.split(/\r?\n/).filter(Boolean).length;
-        det.appendChild(el('summary', '', `展开对话原文（${lineCount} 句）`));
+        det.appendChild(el('summary', '', t('moment.expand_transcript', { count: lineCount })));
         det.appendChild(renderDialogueLines(item.transcript, item.id));
         body.appendChild(det);
       }
@@ -1712,11 +2600,12 @@
     async function selectDay(dateStr) {
       state.activeView = 'day';
       state.selectedDate = dateStr;
+      updateMobileContext(dateStr);
       const [y, m] = state.currentMonth.split('-').map(Number);
       renderCalendar(y, m);
 
       const root = document.getElementById('detailRoot');
-      root.replaceChildren(el('div', 'empty-canvas', `正在翻开 ${dateStr} 的记忆…`));
+      root.replaceChildren(el('div', 'empty-canvas', t('day.loading_date', { date: dateStr })));
 
       const day = await fetchJson(`/api/day/${encodeURIComponent(dateStr)}`);
       root.replaceChildren();
@@ -1728,15 +2617,20 @@
 
       const meta = el('div', 'entry-meta');
       meta.append(
-        el('span', '', `${day.count} 段记录`),
+        el('span', '', t('day.segments_count', { count: day.count })),
         el('span', 'meta-sep', '·'),
-        el('span', '', `有效人声 ${fmtDuration(day.total_duration_sec)}`)
+        el('span', '', t('day.voice_duration', { duration: fmtDuration(day.total_duration_sec) }))
       );
       if (day.mood && day.mood.overall && day.mood.overall.total_utterances > 0) {
         const ov = day.mood.overall;
-        const pill = el('span', `mood-pill ${ov.dominant}`, `${ov.dominant_emoji} ${ov.dominant_label}`);
+        const pill = el('span', `mood-pill ${ov.dominant}`, `${ov.dominant_emoji} ${moodLabel(ov.dominant)}`);
         const r = ov.ratios || {};
-        pill.title = `语音语调分布：愉悦 ${Math.round((r.happy || 0) * 100)}% · 平静 ${Math.round((r.calm || 0) * 100)}% · 低落 ${Math.round((r.sad || 0) * 100)}% · 紧绷 ${Math.round((r.tense || 0) * 100)}%`;
+        pill.title = t('day.mood_tooltip', {
+          happy: Math.round((r.happy || 0) * 100),
+          calm: Math.round((r.calm || 0) * 100),
+          sad: Math.round((r.sad || 0) * 100),
+          tense: Math.round((r.tense || 0) * 100),
+        });
         meta.append(el('span', 'meta-sep', '·'), pill);
       }
       header.appendChild(meta);
@@ -1747,7 +2641,7 @@
         for (const spk of people) {
           const tag = el('button', 'person-tag clickable');
           tag.type = 'button';
-          tag.title = `查看 ${spk} 的人物档案`;
+          tag.title = t('day.person_title', { name: spk });
           tag.appendChild(el('span', personDotClass(spk)));
           tag.appendChild(document.createTextNode(spk));
           tag.addEventListener('click', () => {
@@ -1765,14 +2659,14 @@
 
       if (!day.count && !day.daily_journal) {
         const empty = el('div', 'empty-canvas');
-        empty.appendChild(el('p', '', `${info.md} 还没有记录任何语音记忆。`));
+        empty.appendChild(el('p', '', t('day.empty', { date: info.md })));
         root.appendChild(empty);
         return;
       }
 
       if (day.daily_journal) {
         const sec = el('section', 'diary-section');
-        sec.appendChild(el('h2', 'section-eyebrow', '每日语音日记'));
+        sec.appendChild(el('h2', 'section-eyebrow', t('day.journal_eyebrow')));
         const card = el('div', 'diary-prose');
         card.appendChild(renderSafeMarkdown(day.daily_journal));
         sec.appendChild(card);
@@ -1781,7 +2675,7 @@
 
       if (day.memories && day.memories.length) {
         const sec = el('section');
-        sec.appendChild(el('h2', 'section-eyebrow', '时间线片段'));
+        sec.appendChild(el('h2', 'section-eyebrow', t('day.timeline_eyebrow')));
         const list = el('div', 'moments-list');
         for (const item of day.memories) {
           list.appendChild(renderMomentRow(item, false));
@@ -1807,18 +2701,20 @@
 
       const parts = [];
       if (state.query) parts.push(`“${state.query}”`);
-      if (state.activeScene) parts.push(SCENE_LABELS[state.activeScene] || state.activeScene);
+      if (state.activeScene) parts.push(sceneLabel(state.activeScene));
       if (state.activeSpeaker) parts.push(state.activeSpeaker);
+      const viewTitle = parts.join(' · ') || t('search.all_title');
+      updateMobileContext(viewTitle);
 
       const header = el('header', 'entry-header');
-      header.appendChild(el('div', 'entry-kicker', '记忆检索'));
-      header.appendChild(el('h1', 'entry-title', parts.join(' · ') || '全部记忆'));
-      header.appendChild(el('div', 'entry-meta', `共找到 ${res.count} 条相关记录`));
+      header.appendChild(el('div', 'entry-kicker', t('search.kicker')));
+      header.appendChild(el('h1', 'entry-title', viewTitle));
+      header.appendChild(el('div', 'entry-meta', t('search.found_count', { count: res.count })));
       root.appendChild(header);
 
       if (!res.results.length) {
         const empty = el('div', 'empty-canvas');
-        empty.appendChild(el('p', '', '没有找到匹配的语音记忆，换个关键词或日期看看。'));
+        empty.appendChild(el('p', '', t('search.empty')));
         root.appendChild(empty);
         return;
       }
@@ -1845,15 +2741,15 @@
       const main = el('div', 'commit-main');
       main.appendChild(el('div', 'commit-text', c.content));
       const meta = el('div', 'commit-meta');
-      meta.appendChild(el('span', '', `责任人：${c.owner}`));
-      if (c.counterparty) meta.appendChild(el('span', '', `对象：${c.counterparty}`));
-      if (c.due_date || c.due_hint) meta.appendChild(el('span', '', `时间：${c.due_date || c.due_hint}`));
-      if (c.recorded_date) meta.appendChild(el('span', '', `来源：${c.recorded_date}`));
+      meta.appendChild(el('span', '', t('commit.owner', { name: c.owner })));
+      if (c.counterparty) meta.appendChild(el('span', '', t('commit.counterparty', { name: c.counterparty })));
+      if (c.due_date || c.due_hint) meta.appendChild(el('span', '', t('commit.due', { due: c.due_date || c.due_hint })));
+      if (c.recorded_date) meta.appendChild(el('span', '', t('commit.source', { date: c.recorded_date })));
       main.appendChild(meta);
       card.appendChild(main);
 
       if (c.status !== 'dismissed') {
-        const dis = el('button', 'commit-dismiss', '忽略');
+        const dis = el('button', 'commit-dismiss', t('commit.dismiss'));
         dis.type = 'button';
         dis.addEventListener('click', async () => {
           await postJson(`/api/commitments/${c.id}/status`, { status: 'dismissed' });
@@ -1867,8 +2763,9 @@
 
     async function loadDigestView(mode = 'week:current') {
       state.digestMode = mode;
+      updateMobileContext(t('nav.digest'));
       const root = document.getElementById('detailRoot');
-      root.replaceChildren(el('div', 'empty-canvas', '正在聚合周期记忆、情绪光谱与承诺拖延雷达…'));
+      root.replaceChildren(el('div', 'empty-canvas', t('digest.loading')));
 
       const qs = mode.startsWith('days:')
         ? `days=${encodeURIComponent(mode.slice(5))}`
@@ -1878,17 +2775,21 @@
         const d = await fetchJson(`/api/digest?${qs}`);
         root.replaceChildren();
 
+        const periodLabel = mode.startsWith('days:')
+          ? t('digest.period_days', { days: mode.slice(5) })
+          : d.period.label;
+
         const header = el('header', 'entry-header');
         header.appendChild(el('div', 'entry-kicker', `${d.period.start_date} ~ ${d.period.end_date}`));
-        header.appendChild(el('h1', 'entry-title', `周度复盘 · ${d.period.label}`));
+        header.appendChild(el('h1', 'entry-title', t('digest.title', { label: periodLabel })));
         root.appendChild(header);
 
         const tabs = el('div', 'digest-tabs');
         const modes = [
-          { id: 'week:current', label: '本周' },
-          { id: 'week:last', label: '上周' },
-          { id: 'days:14', label: '近 14 天' },
-          { id: 'days:30', label: '近 30 天' },
+          { id: 'week:current', label: t('digest.tab_current') },
+          { id: 'week:last', label: t('digest.tab_last') },
+          { id: 'days:14', label: t('digest.tab_14d') },
+          { id: 'days:30', label: t('digest.tab_30d') },
         ];
         for (const m of modes) {
           const tBtn = el('button', mode === m.id ? 'digest-tab active' : 'digest-tab', m.label);
@@ -1902,10 +2803,10 @@
         const moodOv = d.mood.overall;
         const kpis = el('div', 'kpi-grid');
         for (const [lbl, val] of [
-          ['记录片段', `${ov.total_memories} 段`],
-          ['活跃天数', `${ov.active_days} / ${d.period.span_days} 天`],
-          ['有效时长', ov.total_duration_human],
-          ['主导氛围', `${moodOv.dominant_emoji} ${moodOv.dominant_label}`],
+          [t('digest.kpi_episodes'), t('digest.kpi_episodes_val', { count: ov.total_memories })],
+          [t('digest.kpi_days'), t('digest.kpi_days_val', { active: ov.active_days, span: d.period.span_days })],
+          [t('digest.kpi_duration'), fmtDuration(ov.total_duration_sec)],
+          [t('digest.kpi_mood'), `${moodOv.dominant_emoji} ${moodLabel(moodOv.dominant)}`],
         ]) {
           const kc = el('div', 'kpi-card');
           kc.append(el('div', 'kpi-label', lbl), el('div', 'kpi-val', val));
@@ -1915,7 +2816,7 @@
 
         // 1. 情绪光谱 + 每日情绪 + 高光试听
         const moodCard = el('section', 'digest-card');
-        moodCard.appendChild(el('h3', '', '语音情绪光谱'));
+        moodCard.appendChild(el('h3', '', t('digest.mood_title')));
         const ratios = moodOv.ratios || {};
         const bar = el('div', 'mood-bar');
         for (const key of ['happy', 'calm', 'sad', 'tense']) {
@@ -1929,16 +2830,16 @@
         moodCard.appendChild(bar);
         const leg = el('div', 'mood-legend');
         const palette = [
-          ['happy', '愉悦', '#d49a5a'],
-          ['calm', '平静', '#6b8f7a'],
-          ['sad', '低落', '#6c859e'],
-          ['tense', '紧绷', '#b85d43'],
+          ['happy', '#d49a5a'],
+          ['calm', '#6b8f7a'],
+          ['sad', '#6c859e'],
+          ['tense', '#b85d43'],
         ];
-        for (const [k, zh, color] of palette) {
+        for (const [k, color] of palette) {
           const item = el('span', '');
           const dot = el('span', 'mood-dot');
           dot.style.background = color;
-          item.append(dot, document.createTextNode(`${zh} ${Math.round((ratios[k] || 0) * 100)}%`));
+          item.append(dot, document.createTextNode(`${moodLabel(k)} ${Math.round((ratios[k] || 0) * 100)}%`));
           leg.appendChild(item);
         }
         moodCard.appendChild(leg);
@@ -1949,9 +2850,9 @@
             const cell = el('button', 'daily-mood-cell');
             cell.type = 'button';
             cell.append(
-              el('div', '', `${dayRow.date.slice(5)} ${dayRow.weekday}`),
-              el('div', '', dayRow.count > 0 ? `${dayRow.mood.dominant_emoji} ${dayRow.mood.dominant_label}` : '· 无记录'),
-              el('div', 'discover-meta', dayRow.count > 0 ? `${dayRow.count} 段` : '')
+              el('div', '', `${dayRow.date.slice(5)} ${formatWeekdayShort(dayRow.date)}`),
+              el('div', '', dayRow.count > 0 ? `${dayRow.mood.dominant_emoji} ${moodLabel(dayRow.mood.dominant)}` : t('digest.no_record')),
+              el('div', 'discover-meta', dayRow.count > 0 ? t('digest.kpi_episodes_val', { count: dayRow.count }) : '')
             );
             cell.addEventListener('click', () => {
               state.activeView = 'day';
@@ -1970,46 +2871,56 @@
           for (const h of highlights) {
             const hRow = el('div', 'discover-sample');
             const left = el('span', '');
+            const mText = moodLabel(h.mood);
             left.append(
-              el('span', `mood-pill ${h.mood}`, h.mood_label),
+              el('span', `mood-pill ${h.mood}`, mText),
               document.createTextNode(` ${h.recorded_date} ${h.timestamp} [${h.speaker}] “${h.text}”`)
             );
             const pBtn = el('button', 'play-line-btn');
             pBtn.type = 'button';
-            pBtn.setAttribute('aria-label', `试听 ${h.recorded_date} ${h.timestamp} 情绪高光原声`);
+            pBtn.setAttribute('aria-label', t('digest.highlight_play_aria', { date: h.recorded_date, ts: h.timestamp }));
             const ic = el('span', '', '▶');
             ic.setAttribute('aria-hidden', 'true');
             pBtn.appendChild(ic);
             pBtn.addEventListener('click', () => {
-              playAudioSnippet(h.memory_id, h.start_sec, `${h.recorded_date} · ${h.mood_label}瞬间`, hRow);
+              playAudioSnippet(h.memory_id, h.start_sec, t('digest.highlight_label', { date: h.recorded_date, mood: mText }), hRow);
             });
             hRow.append(left, pBtn);
             hlWrap.appendChild(hRow);
           }
           moodCard.appendChild(hlWrap);
         }
-        moodCard.appendChild(el('div', 'discover-meta', d.mood.note || ''));
+        moodCard.appendChild(el('div', 'discover-meta', t('digest.mood_note')));
         root.appendChild(moodCard);
 
         // 2. 承诺拖延雷达
         const radar = d.commitment_radar;
         const radarCard = el('section', 'digest-card');
-        radarCard.appendChild(el('h3', '', `承诺拖延雷达（未闭环 ${radar.open_total} · 逾期 ${radar.overdue_count} · 拖延 ${radar.aging_count}）`));
+        radarCard.appendChild(el('h3', '', t('digest.radar_title', {
+          open: radar.open_total,
+          overdue: radar.overdue_count,
+          aging: radar.aging_count,
+        })));
         const urgent = [...(radar.overdue || []), ...(radar.aging || [])];
         if (!urgent.length) {
-          radarCard.appendChild(el('div', 'discover-meta', `太棒了，当前没有逾期或挂起超过 ${radar.stale_threshold_days} 天的口头承诺（本周期已完成 ${radar.done_in_period} 条）。`));
+          radarCard.appendChild(el('div', 'discover-meta', t('digest.radar_clean', {
+            stale: radar.stale_threshold_days,
+            done: radar.done_in_period,
+          })));
         } else {
           for (const c of urgent.slice(0, 12)) {
             const rRow = el('div', 'radar-item');
             const left = el('div', '');
+            left.style.minWidth = '0';
             const badge = c.overdue_days > 0
-              ? el('span', 'radar-badge overdue', `逾期 ${c.overdue_days} 天`)
-              : el('span', 'radar-badge aging', `挂起 ${c.age_days} 天`);
+              ? el('span', 'radar-badge overdue', t('digest.badge_overdue', { days: c.overdue_days }))
+              : el('span', 'radar-badge aging', t('digest.badge_aging', { days: c.age_days }));
             left.append(badge, document.createTextNode(` [${c.owner}] ${c.content}`));
             const actions = el('div', '');
             actions.style.display = 'flex';
             actions.style.gap = '6px';
-            for (const [st, txt] of [['done', '完成'], ['dismissed', '忽略']]) {
+            actions.style.flexShrink = '0';
+            for (const [st, txt] of [['done', t('commit.done_btn')], ['dismissed', t('commit.dismiss')]]) {
               const ab = el('button', 'play-line-btn', txt);
               ab.type = 'button';
               ab.addEventListener('click', async () => {
@@ -2027,12 +2938,19 @@
 
         // 3. 24 小时语音节律
         const rhythmCard = el('section', 'digest-card');
-        rhythmCard.appendChild(el('h3', '', ov.peak_hour !== null ? `24 小时语音节律（高峰时段 ${String(ov.peak_hour).padStart(2, '0')}:00）` : '24 小时语音节律'));
+        const peakHourStr = ov.peak_hour !== null ? String(ov.peak_hour).padStart(2, '0') : '';
+        rhythmCard.appendChild(el('h3', '', ov.peak_hour !== null
+          ? t('digest.rhythm_title_peak', { hour: peakHourStr })
+          : t('digest.rhythm_title')));
         const bars = el('div', 'rhythm-bars');
         const maxMin = Math.max(1, ...(d.hourly_rhythm || []).map(x => x.minutes));
         for (const h of (d.hourly_rhythm || [])) {
           const col = el('div', 'rhythm-col');
-          col.title = `${String(h.hour).padStart(2, '0')}:00 · ${h.count} 段 (${h.minutes} 分钟)`;
+          col.title = t('digest.rhythm_col_title', {
+            hour: String(h.hour).padStart(2, '0'),
+            count: h.count,
+            minutes: h.minutes,
+          });
           const b = el('div', 'rhythm-bar');
           b.style.height = `${Math.max(3, Math.round((h.minutes / maxMin) * 64))}px`;
           if (h.count === 0) b.style.opacity = '0.12';
@@ -2045,12 +2963,16 @@
         // 4. 人物互动脉搏
         if ((d.people_pulse || []).length) {
           const pCard = el('section', 'digest-card');
-          pCard.appendChild(el('h3', '', '本周人物互动脉搏'));
+          pCard.appendChild(el('h3', '', t('digest.people_title')));
           const strip = el('div', 'people-strip');
           for (const p of d.people_pulse) {
             const tag = el('button', 'person-tag clickable');
             tag.type = 'button';
-            tag.append(el('span', personDotClass(p.name)), document.createTextNode(`${p.name} · ${p.episodes} 段 (${p.active_days} 天)`));
+            tag.append(el('span', personDotClass(p.name)), document.createTextNode(t('digest.person_chip', {
+              name: p.name,
+              episodes: p.episodes,
+              days: p.active_days,
+            })));
             tag.addEventListener('click', () => {
               state.activeSpeaker = p.name;
               state.activeView = 'person';
@@ -2063,13 +2985,14 @@
           root.appendChild(pCard);
         }
       } catch (err) {
-        root.replaceChildren(el('div', 'empty-canvas', `加载周度复盘失败：${err.message}`));
+        root.replaceChildren(el('div', 'empty-canvas', t('digest.load_err', { error: err.message })));
       }
     }
 
     async function loadDiscoverView() {
+      updateMobileContext(t('nav.discover'));
       const root = document.getElementById('detailRoot');
-      root.replaceChildren(el('div', 'empty-canvas', '正在基于 192 维声纹向量聚类扫描常客…'));
+      root.replaceChildren(el('div', 'empty-canvas', t('discover.loading')));
       try {
         const data = await fetchJson('/api/speakers/discover?days=14&min_samples=3');
         const hiddenIds = new Set(JSON.parse(sessionStorage.getItem('hab_dismissed_clusters') || '[]'));
@@ -2079,14 +3002,14 @@
 
         root.replaceChildren();
         const header = el('header', 'entry-header');
-        header.appendChild(el('div', 'entry-kicker', '声纹自举发现'));
-        header.appendChild(el('h1', 'entry-title', '发现常客'));
-        header.appendChild(el('div', 'entry-meta', `近 ${data.days} 天内发现 ${clusters.length} 个高频未命名声音簇，试听原声确认后可一键注册并毫秒级重标历史`));
+        header.appendChild(el('div', 'entry-kicker', t('discover.kicker')));
+        header.appendChild(el('h1', 'entry-title', t('discover.title')));
+        header.appendChild(el('div', 'entry-meta', t('discover.meta', { days: data.days, count: clusters.length })));
         root.appendChild(header);
 
         if (!clusters.length) {
           const empty = el('div', 'empty-canvas');
-          empty.appendChild(el('p', '', '近期暂未发现新的高频未命名声音簇（新录制的音频会自动缓存 192 维声纹供发现）。'));
+          empty.appendChild(el('p', '', t('discover.empty')));
           root.appendChild(empty);
           return;
         }
@@ -2094,8 +3017,11 @@
         for (const cl of clusters) {
           const card = el('article', 'discover-card');
           const head = el('div', 'discover-head');
-          head.appendChild(el('strong', '', `未知常客 #${cl.cluster_id.slice(-4)}`));
-          head.appendChild(el('span', 'discover-meta', `出现 ${cl.sample_count} 次 · 声纹一致性 ${cl.consistency}`));
+          head.appendChild(el('strong', '', t('discover.card_title', { id: cl.cluster_id.slice(-4) })));
+          head.appendChild(el('span', 'discover-meta', t('discover.card_meta', {
+            count: cl.sample_count,
+            consistency: cl.consistency,
+          })));
           card.appendChild(head);
 
           for (const rep of (cl.representatives || [])) {
@@ -2103,12 +3029,12 @@
             const sText = el('span', '', `${rep.recorded_date} · “${rep.text}”`);
             const pBtn = el('button', 'play-line-btn');
             pBtn.type = 'button';
-            pBtn.setAttribute('aria-label', `试听 ${rep.recorded_date} 代表片段`);
-            const ic = el('span', '', '▶ 试听');
+            pBtn.setAttribute('aria-label', t('discover.play_aria', { date: rep.recorded_date }));
+            const ic = el('span', '', t('discover.play_btn'));
             ic.setAttribute('aria-hidden', 'true');
             pBtn.appendChild(ic);
             pBtn.addEventListener('click', () => {
-              playAudioSnippet(rep.memory_id, rep.start_sec, `${rep.recorded_date} · 未知常客试听`, sRow);
+              playAudioSnippet(rep.memory_id, rep.start_sec, t('discover.play_label', { date: rep.recorded_date }), sRow);
             });
             sRow.append(sText, pBtn);
             card.appendChild(sRow);
@@ -2116,16 +3042,16 @@
 
           const form = el('form', 'discover-form');
           const inputId = `disc-name-${cl.cluster_id}`;
-          const lbl = el('label', '', '说话人姓名：');
+          const lbl = el('label', '', t('discover.name_label'));
           lbl.setAttribute('for', inputId);
           const inp = el('input');
           inp.id = inputId;
           inp.type = 'text';
           inp.required = true;
-          inp.placeholder = '输入姓名（如 老王 / 我）';
-          const submitBtn = el('button', '', '一键认人并重标历史');
+          inp.placeholder = t('discover.name_placeholder');
+          const submitBtn = el('button', '', t('discover.enroll_btn'));
           submitBtn.type = 'submit';
-          const skipBtn = el('button', 'secondary', '暂不提示');
+          const skipBtn = el('button', 'secondary', t('discover.skip_btn'));
           skipBtn.type = 'button';
           skipBtn.addEventListener('click', () => {
             hiddenIds.add(cl.cluster_id);
@@ -2137,20 +3063,24 @@
             const nameVal = inp.value.trim();
             if (!nameVal) return;
             submitBtn.disabled = true;
-            submitBtn.textContent = '注册并重标中…';
+            submitBtn.textContent = t('discover.enrolling');
             try {
               const res = await postJson('/api/speakers/discover/enroll', {
                 name: nameVal,
                 sample_ids: cl.sample_ids,
                 relabel: true,
               });
-              showToast(`已注册 [${res.speaker}]（${res.used_samples} 条核心样本），重标 ${res.relabeled_memories} 条记忆`);
+              showToast(t('discover.enroll_ok', {
+                speaker: res.speaker,
+                samples: res.used_samples,
+                relabeled: res.relabeled_memories,
+              }));
               await loadStats();
               await loadDiscoverView();
             } catch (err) {
-              showToast(`认人失败：${err.message}`);
+              showToast(t('discover.enroll_err', { error: err.message }));
               submitBtn.disabled = false;
-              submitBtn.textContent = '一键认人并重标历史';
+              submitBtn.textContent = t('discover.enroll_btn');
             }
           });
           form.append(lbl, inp, submitBtn, skipBtn);
@@ -2158,24 +3088,29 @@
           root.appendChild(card);
         }
       } catch (err) {
-        root.replaceChildren(el('div', 'empty-canvas', `加载常客发现失败：${err.message}`));
+        root.replaceChildren(el('div', 'empty-canvas', t('discover.load_err', { error: err.message })));
       }
     }
 
     async function loadCommitmentsView() {
+      updateMobileContext(t('nav.commitments'));
       const root = document.getElementById('detailRoot');
-      root.replaceChildren(el('div', 'empty-canvas', '正在加载待办承诺…'));
+      root.replaceChildren(el('div', 'empty-canvas', t('commit.loading')));
       const data = await fetchJson(`/api/commitments?status=${encodeURIComponent(state.commitStatus)}`);
       root.replaceChildren();
 
       const header = el('header', 'entry-header');
-      header.appendChild(el('div', 'entry-kicker', 'Actionable Memory'));
-      header.appendChild(el('h1', 'entry-title', '口头承诺与待办'));
-      header.appendChild(el('div', 'entry-meta', `当前共 ${data.count} 条`));
+      header.appendChild(el('div', 'entry-kicker', t('commit.kicker')));
+      header.appendChild(el('h1', 'entry-title', t('commit.title')));
+      header.appendChild(el('div', 'entry-meta', t('commit.total', { count: data.count })));
       root.appendChild(header);
 
       const pills = el('div', 'filter-pills');
-      for (const [st, lbl] of [['open', '未闭环'], ['done', '已完成'], ['all', '全部']]) {
+      for (const [st, lbl] of [
+        ['open', t('commit.filter_open')],
+        ['done', t('commit.filter_done')],
+        ['all', t('commit.filter_all')],
+      ]) {
         const b = el('button', state.commitStatus === st ? 'pill-btn active' : 'pill-btn', lbl);
         b.type = 'button';
         b.addEventListener('click', () => { state.commitStatus = st; loadCommitmentsView(); });
@@ -2185,7 +3120,7 @@
 
       if (!data.commitments.length) {
         const empty = el('div', 'empty-canvas');
-        empty.appendChild(el('p', '', '当前没有符合条件的口头承诺。'));
+        empty.appendChild(el('p', '', t('commit.empty')));
         root.appendChild(empty);
         return;
       }
@@ -2198,22 +3133,23 @@
     }
 
     async function loadPersonView(name) {
+      updateMobileContext(name);
       const root = document.getElementById('detailRoot');
-      root.replaceChildren(el('div', 'empty-canvas', `正在整理 ${name} 的记忆档案…`));
+      root.replaceChildren(el('div', 'empty-canvas', t('person.loading', { name })));
       const profile = await fetchJson(`/api/person/${encodeURIComponent(name)}`);
       root.replaceChildren();
 
       const header = el('header', 'entry-header');
-      header.appendChild(el('div', 'entry-kicker', 'People Graph'));
+      header.appendChild(el('div', 'entry-kicker', t('person.kicker')));
       header.appendChild(el('h1', 'entry-title', profile.name));
-      header.appendChild(el('div', 'entry-meta', profile.last_seen ? `最近交流：${profile.last_seen}` : '暂无日期记录'));
+      header.appendChild(el('div', 'entry-meta', profile.last_seen ? t('person.last_seen', { date: profile.last_seen }) : t('person.no_date')));
       root.appendChild(header);
 
       const cards = el('div', 'profile-cards');
       for (const [lbl, val] of [
-        ['互动次数', `${profile.interaction_count} 次`],
-        ['累计对话时长', fmtDuration(profile.total_duration_sec)],
-        ['未闭环承诺', `${profile.open_commitments.length} 条`],
+        [t('person.stat_interactions'), t('person.stat_interactions_val', { count: profile.interaction_count })],
+        [t('person.stat_duration'), fmtDuration(profile.total_duration_sec)],
+        [t('person.stat_open_commits'), t('person.stat_open_commits_val', { count: profile.open_commitments.length })],
       ]) {
         const sc = el('div', 'stat-card');
         sc.appendChild(el('div', 'stat-label', lbl));
@@ -2224,7 +3160,7 @@
 
       if (profile.open_commitments.length) {
         const sec = el('section', 'diary-section');
-        sec.appendChild(el('h2', 'section-eyebrow', '待闭环口头约定'));
+        sec.appendChild(el('h2', 'section-eyebrow', t('person.open_eyebrow')));
         const clist = el('div', 'commit-list');
         for (const c of profile.open_commitments) {
           clist.appendChild(renderCommitmentCard(c, () => loadPersonView(name)));
@@ -2234,9 +3170,9 @@
       }
 
       const sec2 = el('section');
-      sec2.appendChild(el('h2', 'section-eyebrow', '相关对话脉络'));
+      sec2.appendChild(el('h2', 'section-eyebrow', t('person.memories_eyebrow')));
       if (!profile.recent_memories.length) {
-        sec2.appendChild(el('div', 'empty-canvas', '暂无关联录音记录。'));
+        sec2.appendChild(el('div', 'empty-canvas', t('person.empty')));
       } else {
         const mlist = el('div', 'moments-list');
         for (const item of profile.recent_memories) {
@@ -2247,6 +3183,30 @@
       root.appendChild(sec2);
     }
 
+    async function refreshActiveView() {
+      if (state.activeView === 'commitments') return loadCommitmentsView();
+      if (state.activeView === 'discover') return loadDiscoverView();
+      if (state.activeView === 'digest') return loadDigestView(state.digestMode || 'week:current');
+      if (state.activeView === 'person' && state.activeSpeaker) return loadPersonView(state.activeSpeaker);
+      if (state.activeView === 'search') return runFilteredView();
+      if (state.selectedDate) return selectDay(state.selectedDate);
+    }
+
+    async function setLanguage(nextLang) {
+      if (!SUPPORTED_LANGS.includes(nextLang) || nextLang === state.lang) return;
+      state.lang = nextLang;
+      localStorage.setItem('hab_lang', nextLang);
+      applyStaticI18n();
+      renderSidebarFooter();
+      renderSidebarNav();
+      const [y, m] = state.currentMonth.split('-').map(Number);
+      renderCalendar(y, m);
+      await refreshActiveView();
+    }
+
+    document.getElementById('langSelect')?.addEventListener('change', (e) => setLanguage(e.target.value));
+    document.getElementById('mobileLangSelect')?.addEventListener('change', (e) => setLanguage(e.target.value));
+
     /* Theme switcher */
     const THEMES = ['auto', 'light', 'dark'];
     function applyTheme(mode) {
@@ -2254,15 +3214,18 @@
       else document.documentElement.setAttribute('data-theme', mode);
       localStorage.setItem('hab_theme', mode);
     }
-    applyTheme(localStorage.getItem('hab_theme') || 'auto');
-    document.getElementById('themeBtn').addEventListener('click', () => {
+    function cycleTheme() {
       const cur = localStorage.getItem('hab_theme') || 'auto';
       applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
-    });
+    }
+    applyTheme(localStorage.getItem('hab_theme') || 'auto');
+    document.getElementById('themeBtn')?.addEventListener('click', cycleTheme);
+    document.getElementById('mobileThemeBtn')?.addEventListener('click', cycleTheme);
 
     document.getElementById('searchForm').addEventListener('submit', (e) => {
       e.preventDefault();
       state.query = document.getElementById('searchInput').value.trim();
+      closeDrawer({ restoreFocus: false });
       renderSidebarNav();
       if (!state.query && !state.activeScene && !state.activeSpeaker && state.selectedDate) {
         selectDay(state.selectedDate);
@@ -2276,14 +3239,27 @@
 
     document.addEventListener('keydown', (e) => {
       const input = document.getElementById('searchInput');
-      if (e.key === '/' && document.activeElement !== input) {
+      if (e.key === '/' && document.activeElement !== input && !['INPUT', 'TEXTAREA', 'SELECT'].includes((document.activeElement?.tagName || ''))) {
         e.preventDefault();
         input.focus();
-      } else if (e.key === 'Escape' && document.activeElement === input) {
-        input.value = '';
-        input.blur();
-        state.query = '';
-        if (state.selectedDate && !state.activeScene && !state.activeSpeaker) selectDay(state.selectedDate);
+        return;
+      }
+      if (e.key === 'Escape') {
+        const openModal = document.querySelector('.modal-backdrop.open');
+        if (openModal) {
+          openModal.classList.remove('open');
+          return;
+        }
+        if (state.drawerOpen) {
+          closeDrawer({ restoreFocus: true });
+          return;
+        }
+        if (document.activeElement === input) {
+          input.value = '';
+          input.blur();
+          state.query = '';
+          if (state.selectedDate && !state.activeScene && !state.activeSpeaker) selectDay(state.selectedDate);
+        }
       }
     });
 
@@ -2304,18 +3280,18 @@
       const sub = document.getElementById('healthSub');
       const grid = document.getElementById('healthGrid');
       if (!h) {
-        sub.textContent = '暂时无法获取健康状态。';
+        sub.textContent = t('health.unavailable');
         grid.replaceChildren();
       } else {
         sub.textContent = (h.warnings && h.warnings.length)
-          ? h.warnings.join('；')
-          : `运行正常 · 最近入库：${h.memories.last_ingest_at || '暂无'}`;
+          ? h.warnings.join(' · ')
+          : t('health.ok_sub', { last: h.memories.last_ingest_at || t('health.none') });
         grid.replaceChildren();
         for (const [lbl, val] of [
-          ['待处理 / 失败任务', `${h.queue.PENDING || 0} / ${h.queue.FAILED || 0}`],
-          ['已注册声纹数', `${h.voiceprints_count} 个`],
-          ['语义向量覆盖', `${h.memories.embedded}/${h.memories.total}`],
-          ['磁盘可用（Inbox）', h.disk_free_gb.inbox !== null ? `${h.disk_free_gb.inbox} GB` : '未知'],
+          [t('health.queue_lbl'), `${h.queue.PENDING || 0} / ${h.queue.FAILED || 0}`],
+          [t('health.vp_lbl'), t('health.vp_val', { count: h.voiceprints_count })],
+          [t('health.vec_lbl'), `${h.memories.embedded}/${h.memories.total}`],
+          [t('health.disk_lbl'), h.disk_free_gb.inbox !== null ? `${h.disk_free_gb.inbox} GB` : t('health.unknown')],
         ]) {
           const card = el('div', 'stat-card');
           card.appendChild(el('div', 'stat-label', lbl));
@@ -2340,8 +3316,8 @@
       const fileInput = document.getElementById('uploadFile');
       const statusEl = document.getElementById('uploadStatus');
       const file = fileInput && fileInput.files && fileInput.files[0];
-      if (!file) { statusEl.textContent = '请先选择一个音频文件。'; return; }
-      statusEl.textContent = '正在上传…';
+      if (!file) { statusEl.textContent = t('upload.pick_first'); return; }
+      statusEl.textContent = t('upload.uploading');
       try {
         const fd = new FormData();
         fd.append('file', file);
@@ -2351,15 +3327,16 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         statusEl.textContent = data.deduplicated
-          ? `已存在相同内容：${data.filename}（已自动跳过重复）`
-          : `上传成功：${data.filename}（已入队 #${data.task_id || ''}）`;
+          ? t('upload.dedup', { file: data.filename })
+          : t('upload.ok', { file: data.filename, id: data.task_id || '' });
         await loadHealth();
       } catch (err) {
-        statusEl.textContent = `上传失败：${err.message}`;
+        statusEl.textContent = t('upload.err', { error: err.message });
       }
     });
 
     (async function init() {
+      applyStaticI18n();
       await loadStats();
       await loadHealth();
       await loadCalendar(state.currentMonth);

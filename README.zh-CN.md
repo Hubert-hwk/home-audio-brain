@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-148%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-152%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -28,7 +28,7 @@
 
 ## 🎬 实机效果一览
 
-> 借鉴 Craft / Day One 的**极简暖纸风《每日语音日记》**（浅色模式），叠加可闭环的**人物关系档案与口头承诺追踪**（深色模式）——纯标准库本地运行，零前端构建依赖。
+> 借鉴 Craft / Day One 的**极简暖纸风《每日语音日记》**（浅色模式），叠加可闭环的**人物关系档案与口头承诺追踪**（深色模式）——纯标准库本地运行，零前端构建依赖，原生支持**中 / 英 / 日三语无刷新切换**与**手机端侧滑抽屉导航**。
 
 <p align="center">
   <img src="assets/demo-light.png" alt="Home Audio Brain — 浅色模式电子日记与月度日历看板" width="100%" />
@@ -142,7 +142,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # 启动隔离交互沙盒 http://127.0.0.1:8766（退出自动清理）
-pytest -q                        # 验证全部 148 个纯 CPU 单元测试
+pytest -q                        # 验证全部 152 个纯 CPU 单元测试
 ```
 
 > Demo 沙盒运行在独立临时目录中（严禁且绝不触碰真实 `data/` 或 `models/`），内置中英双语示例记忆、可拖动播放的合成 WAV 原声（HTTP 206 Range 流）、2 个可「一键认人」的未知声纹簇、语音情绪光谱与承诺拖延雷达；如需持久化体验可加 `--keep-dir ./my-demo`。
