@@ -1,28 +1,39 @@
-# Home Audio Brain — 一键编排
-# 用法：
-#   cp .env.example .env   # 填写 API Key
+# Home Audio Brain — HomeLab / NAS 生产级 Docker Compose 编排
+#
+# 快速启动（默认同时拉起 Worker + Web 看板）：
+#   cp .env.example .env      # 按需填写 API Key / WEB_AUTH_TOKEN（不填也可离线跑）
 #   docker compose up -d
-#   docker compose logs -f audio-worker
+#   docker compose logs -f audio-worker audio-web
+#
+# 启用可选组件：
+#   --profile schedule   每日定时生成语音日记并按 NOTIFY_CHANNEL 推送
+#   --profile sync       启动 Syncthing 接收手机端静默同步录音
+#   --profile local      启动本地 Ollama（容器间访问请将 .env 中 OLLAMA_BASE_URL 设为 http://ollama:11434）
+#
+# 锁定/回滚镜像版本：
+#   HAB_IMAGE=ghcr.io/hubert-hwk/home-audio-brain:v0.2.0 docker compose up -d
 
 services:
   # ---------------------------------------------------------
-  # 主处理引擎：监听 inbox，预处理 + ASR + 提炼
+  # 1. 核心语音管线：监听 inbox，执行预处理 + SCD + ASR + 声纹 + 摘要
   # ---------------------------------------------------------
   audio-worker:
     build:
       context: .
       dockerfile: Dockerfile
-    image: home-audio-brain:latest
+      target: full
+    image: ${HAB_IMAGE:-ghcr.io/hubert-hwk/home-audio-brain:latest}
     container_name: hab-worker
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
     volumes:
-      # 数据目录：inbox/archive/vault 均挂在这里
       - ./data:/app/data
-      # 模型权重缓存：首次启动自动下载，之后复用
       - ./models:/app/models
-    # 若部署机有 NVIDIA 显卡，取消下面注释（需安装 nvidia-container-toolkit）
+    # 若宿主机有 NVIDIA GPU，可取消下面注释并改用 CUDA 基础镜像
     # deploy:
     #   resources:
     #     reservations:
@@ -44,11 +55,79 @@ services:
         max-file: "3"
 
   # ---------------------------------------------------------
-  # 手机录音静默同步（路径 B）
-  # 与手机端 Syncthing 配对后，手机录音自动落到 data/inbox
+  # 2. 本地电子日记 Web 看板与 REST API（默认仅绑定本机 127.0.0.1）
+  #    局域网/Tailscale 暴露请设置 HAB_WEB_BIND=0.0.0.0 并在 .env 中配置 WEB_AUTH_TOKEN
+  # ---------------------------------------------------------
+  audio-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: full
+    image: ${HAB_IMAGE:-ghcr.io/hubert-hwk/home-audio-brain:latest}
+    container_name: hab-web
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    ports:
+      - "${HAB_WEB_BIND:-127.0.0.1}:8765:8765"
+    command: ["web", "--host", "0.0.0.0", "--port", "8765"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=5)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ---------------------------------------------------------
+  # 3. 可选：每日定时语音日记汇总与推送（--profile schedule）
+  # ---------------------------------------------------------
+  daily-scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: full
+    image: ${HAB_IMAGE:-ghcr.io/hubert-hwk/home-audio-brain:latest}
+    container_name: hab-scheduler
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    command: ["daily", "--schedule", "--push"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    profiles:
+      - schedule
+
+  # ---------------------------------------------------------
+  # 4. 可选：手机录音静默同步（--profile sync）
   # ---------------------------------------------------------
   syncthing:
-    image: syncthing/syncthing:latest
+    image: syncthing/syncthing:1
     container_name: hab-syncthing
     restart: unless-stopped
     environment:
@@ -57,24 +136,23 @@ services:
       - STGUIADDRESS=0.0.0.0:8384
     volumes:
       - ./syncthing-config:/var/syncthing/config
-      # 把 inbox 暴露给 Syncthing，手机同步直接落盘到这里
       - ./data/inbox:/var/syncthing/inbox
     ports:
-      - "8384:8384"   # Web 管理界面
-      - "22000:22000/tcp"  # Syncthing 数据端口
-      - "22000:22000/udp"  # QUIC
-      - "21027:21027/udp"  # 本地发现
+      - "127.0.0.1:8384:8384"
+      - "22000:22000/tcp"
+      - "22000:22000/udp"
+      - "21027:21027/udp"
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
     profiles:
-      - sync   # 默认不启动，用 docker compose --profile sync up 启用
+      - sync
 
   # ---------------------------------------------------------
-  # 本地 LLM（私密内容全离线处理）
-  # 首次使用需拉模型：docker compose exec ollama ollama pull qwen2.5:7b
+  # 5. 可选：本地 Ollama（私密内容全离线处理，--profile local）
+  #    启用后请将 .env 中 OLLAMA_BASE_URL 设为 http://ollama:11434
   # ---------------------------------------------------------
   ollama:
     image: ollama/ollama:latest
@@ -83,11 +161,11 @@ services:
     volumes:
       - ./ollama-models:/root/.ollama
     ports:
-      - "127.0.0.1:11434:11434"  # 仅本机可访问，不对外暴露
+      - "127.0.0.1:11434:11434"
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
     profiles:
-      - local   # 默认不启动，用 docker compose --profile local up 启用
+      - local
