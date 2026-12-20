@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -43,6 +44,13 @@ _SENSEVOICE_TAG_RE: Final[re.Pattern[str]] = re.compile(r"<\|[^|]+?\|>")
 # 提取声纹的最短有效语音时长（秒），太短的拟声词声纹特征不可靠
 _MIN_VOICEPRINT_SEC: Final[float] = 0.6
 
+# 滑窗 RMS 静音门控（dBFS），低于此值跳过 CAM++，避免放大底噪诱发假变点
+_SCD_MIN_RMS_DB: Final[float] = -45.0
+
+# SCD 变点吸附能量谷时的搜索半径与短帧长度
+_SCD_VALLEY_RADIUS_SEC: Final[float] = 0.35
+_SCD_VALLEY_FRAME_MS: Final[float] = 30.0
+
 # 默认 ASR 采样率
 _ASR_SAMPLE_RATE: Final[int] = 16_000
 
@@ -68,6 +76,7 @@ class Utterance:
     text: str
     speaker: SpeakerLabel | str
     similarity: float | None = None
+    embedding: np.ndarray | None = None
 
     @property
     def speaker_name(self) -> str:
@@ -257,6 +266,148 @@ def average_embeddings(embeddings: list[np.ndarray]) -> tuple[np.ndarray, float]
     return mean_vec, consistency
 
 
+def _window_rms_db(chunk: np.ndarray) -> float:
+    """计算音频短窗的 RMS 响度（dBFS），空窗或静音返回 -120.0."""
+    if chunk.size == 0:
+        return -120.0
+    arr = np.asarray(chunk, dtype=np.float32)
+    rms = float(np.sqrt(np.mean(arr * arr)))
+    if rms <= 1e-6:
+        return -120.0
+    return float(20.0 * np.log10(rms))
+
+
+def snap_to_energy_valley(
+    audio: np.ndarray,
+    approx_sec: float,
+    *,
+    sample_rate: int,
+    search_radius_sec: float = _SCD_VALLEY_RADIUS_SEC,
+    frame_ms: float = _SCD_VALLEY_FRAME_MS,
+) -> float:
+    """在近似切点附近寻找 30ms 短帧 RMS 最低点（能量谷），避免截断字词."""
+    total_sec = len(audio) / float(sample_rate) if len(audio) else 0.0
+    if total_sec <= 0.0:
+        return 0.0
+    center = max(0.0, min(total_sec, approx_sec))
+    lo = max(0.0, center - search_radius_sec)
+    hi = min(total_sec, center + search_radius_sec)
+    frame_samples = max(1, int(round(sample_rate * frame_ms / 1000.0)))
+    step_samples = max(1, frame_samples // 2)
+    s_idx = int(round(lo * sample_rate))
+    e_idx = int(round(hi * sample_rate))
+    if e_idx - s_idx < frame_samples:
+        return center
+
+    best_pos = s_idx + (e_idx - s_idx) // 2
+    best_energy = float("inf")
+    for pos in range(s_idx, e_idx - frame_samples + 1, step_samples):
+        frame = audio[pos : pos + frame_samples]
+        energy = float(np.mean(frame * frame))
+        if energy < best_energy:
+            best_energy = energy
+            best_pos = pos + frame_samples // 2
+    return best_pos / float(sample_rate)
+
+
+def find_speaker_change_points(
+    window_times: list[float],
+    window_embeddings: list[np.ndarray],
+    window_labels: list[str] | None = None,
+    *,
+    gallery: dict[str, np.ndarray] | None = None,
+    voiceprint_threshold: float = 0.72,
+    voiceprint_unknown_floor: float = 0.55,
+    threshold: float = 0.55,
+    min_subseg_sec: float = 1.2,
+    total_duration_sec: float = 0.0,
+) -> list[float]:
+    """根据滑窗声纹序列检测说话人变点（双侧 2 窗共识 + 迟滞极小值 + 共识标签佐证）.
+
+    返回相对于片段起点的候选切点秒数列表（严格递增）。
+    """
+    n = min(len(window_times), len(window_embeddings))
+    if n < 2:
+        return []
+
+    normed = [normalize_embedding(v) for v in window_embeddings[:n]]
+    scores: list[tuple[int, float]] = []
+    edge_boost = min(0.95, threshold + 0.08)
+
+    for i in range(n - 1):
+        left_slice = normed[max(0, i - 1) : i + 1]
+        right_slice = normed[i + 1 : min(n, i + 3)]
+        left_mean = normalize_embedding(np.mean(np.stack(left_slice, axis=0), axis=0))
+        right_mean = normalize_embedding(np.mean(np.stack(right_slice, axis=0), axis=0))
+        sim = cosine_similarity(left_mean, right_mean)
+
+        is_change = sim < threshold
+        lbl_l: str | None = None
+        lbl_r: str | None = None
+        if gallery:
+            ml, _ = match_speaker(
+                left_mean,
+                gallery,
+                threshold=voiceprint_threshold,
+                unknown_floor=voiceprint_unknown_floor,
+            )
+            mr, _ = match_speaker(
+                right_mean,
+                gallery,
+                threshold=voiceprint_threshold,
+                unknown_floor=voiceprint_unknown_floor,
+            )
+            lbl_l = ml.value if isinstance(ml, SpeakerLabel) else str(ml)
+            lbl_r = mr.value if isinstance(mr, SpeakerLabel) else str(mr)
+        elif window_labels is not None and len(window_labels) >= n:
+            lbl_l = window_labels[i]
+            lbl_r = window_labels[i + 1]
+
+        if lbl_l is not None and lbl_r is not None:
+            known_l = lbl_l not in {"", SpeakerLabel.UNKNOWN.value, SpeakerLabel.OTHER.value}
+            known_r = lbl_r not in {"", SpeakerLabel.UNKNOWN.value, SpeakerLabel.OTHER.value}
+            if known_l and known_r:
+                if lbl_l == lbl_r:
+                    # 两侧共识均值均高置信度指向同一已知说话人时抑制误切（平滑单窗笑声/停顿抖动）
+                    is_change = False
+                elif sim < edge_boost:
+                    # 两侧共识均值高置信度指向不同已知说话人且在边缘阈值带，允许切分
+                    is_change = True
+
+        if is_change:
+            scores.append((i, sim))
+
+    if not scores:
+        return []
+
+    # 迟滞聚合：把连续的低分变点簇合并，仅取每簇相似度最低的边界
+    clusters: list[list[tuple[int, float]]] = [[scores[0]]]
+    for item in scores[1:]:
+        if item[0] == clusters[-1][-1][0] + 1:
+            clusters[-1].append(item)
+        else:
+            clusters.append([item])
+
+    raw_cuts: list[float] = []
+    for cluster in clusters:
+        best_idx, _ = min(cluster, key=lambda pair: pair[1])
+        cut_t = 0.5 * (window_times[best_idx] + window_times[best_idx + 1])
+        raw_cuts.append(cut_t)
+
+    # 强制最小子段时长
+    accepted: list[float] = []
+    prev = 0.0
+    end_bound = total_duration_sec if total_duration_sec > 0.0 else (window_times[-1] + min_subseg_sec)
+    for cut in sorted(raw_cuts):
+        if cut - prev < min_subseg_sec:
+            continue
+        if end_bound - cut < min_subseg_sec:
+            continue
+        accepted.append(cut)
+        prev = cut
+    return accepted
+
+
 # ---------- 模型调用适配层 ----------
 
 
@@ -414,6 +565,96 @@ def extract_embedding(
         return None
 
 
+def split_segment_by_speaker(
+    audio: np.ndarray,
+    seg: SpeechSegment,
+    *,
+    sample_rate: int,
+    asr_config: AsrConfig,
+    gallery: dict[str, np.ndarray],
+    manager: ModelManager,
+) -> list[SpeechSegment]:
+    """对长 VAD 片段执行滑窗声纹变点检测并吸附 RMS 能量谷二次切分."""
+    if not asr_config.speaker_split_enabled or seg.duration_sec < asr_config.speaker_split_min_sec:
+        return [seg]
+
+    win_sec = max(0.8, asr_config.speaker_split_window_sec)
+    hop_sec = max(0.25, asr_config.speaker_split_hop_sec)
+    min_subseg = max(0.6, asr_config.speaker_split_min_subseg_sec)
+
+    seg_audio = slice_audio(audio, seg, sample_rate=sample_rate)
+    seg_dur = len(seg_audio) / float(sample_rate) if len(seg_audio) else 0.0
+    if seg_dur < asr_config.speaker_split_min_sec:
+        return [seg]
+
+    starts: list[float] = []
+    t = 0.0
+    while t + win_sec <= seg_dur + 1e-6:
+        starts.append(t)
+        t += hop_sec
+    if starts and seg_dur - (starts[-1] + win_sec) >= 0.8:
+        starts.append(max(0.0, seg_dur - win_sec))
+    if len(starts) < 2:
+        return [seg]
+
+    window_times: list[float] = []
+    window_embs: list[np.ndarray] = []
+
+    for ws in starts:
+        we = min(seg_dur, ws + win_sec)
+        w_chunk = seg_audio[int(round(ws * sample_rate)) : int(round(we * sample_rate))]
+        if w_chunk.size < int(_MIN_VOICEPRINT_SEC * sample_rate):
+            continue
+        if _window_rms_db(w_chunk) < _SCD_MIN_RMS_DB:
+            continue
+        try:
+            emb = extract_embedding(w_chunk, manager=manager)
+        except Exception as exc:  # noqa: BLE001 — 单测未注入 speaker 模型时降级并记录
+            if gallery:
+                logger.warning("SCD 滑窗声纹提取异常，降级为整段处理：%s", exc)
+            return [seg]
+        if emb is None:
+            continue
+        window_times.append(0.5 * (ws + we))
+        window_embs.append(emb)
+
+    if len(window_embs) < 2:
+        return [seg]
+
+    cuts = find_speaker_change_points(
+        window_times,
+        window_embs,
+        gallery=gallery or None,
+        voiceprint_threshold=asr_config.voiceprint_threshold,
+        voiceprint_unknown_floor=asr_config.voiceprint_unknown_floor,
+        threshold=asr_config.speaker_split_threshold,
+        min_subseg_sec=min_subseg,
+        total_duration_sec=seg_dur,
+    )
+    if not cuts:
+        return [seg]
+
+    # 吸附到 ±0.35s 能量谷（不加内部 250ms 重叠 padding，避免串音与重复字）
+    snapped: list[float] = []
+    prev = 0.0
+    for c in cuts:
+        v = snap_to_energy_valley(seg_audio, c, sample_rate=sample_rate)
+        if v - prev < min_subseg or seg_dur - v < min_subseg:
+            continue
+        snapped.append(v)
+        prev = v
+    if not snapped:
+        return [seg]
+
+    result: list[SpeechSegment] = []
+    cursor = 0.0
+    for c in snapped:
+        result.append(SpeechSegment(start_sec=seg.start_sec + cursor, end_sec=seg.start_sec + c))
+        cursor = c
+    result.append(SpeechSegment(start_sec=seg.start_sec + cursor, end_sec=seg.end_sec))
+    return result
+
+
 # ---------- 主入口 ----------
 
 
@@ -459,7 +700,25 @@ def transcribe_and_diarize(
             logger.info("已加载 %d 个声纹：%s", len(gallery), ", ".join(gallery))
 
         utterances: list[Utterance] = []
+        scd_start = time.monotonic()
+        scd_splits = 0
+        sub_segments: list[SpeechSegment] = []
         for seg in segments:
+            pieces = split_segment_by_speaker(
+                audio,
+                seg,
+                sample_rate=sr,
+                asr_config=asr_config,
+                gallery=gallery,
+                manager=active_manager,
+            )
+            if len(pieces) > 1:
+                scd_splits += len(pieces) - 1
+            sub_segments.extend(pieces)
+        scd_elapsed = time.monotonic() - scd_start
+
+        extract_without_gallery = asr_config.cache_embeddings_without_gallery
+        for seg in sub_segments:
             chunk = slice_audio(audio, seg, sample_rate=sr)
             if chunk.size == 0:
                 continue
@@ -470,9 +729,16 @@ def transcribe_and_diarize(
 
             speaker: SpeakerLabel | str = SpeakerLabel.UNKNOWN
             similarity: float | None = None
-            if voiceprint_enabled:
-                if seg.duration_sec >= _MIN_VOICEPRINT_SEC:
+            emb: np.ndarray | None = None
+            if seg.duration_sec >= _MIN_VOICEPRINT_SEC and (voiceprint_enabled or extract_without_gallery):
+                try:
                     emb = extract_embedding(chunk, manager=active_manager)
+                except Exception:  # noqa: BLE001 — 无声纹库且未配置 speaker 模型时不阻塞转写
+                    if voiceprint_enabled:
+                        raise
+                    emb = None
+                    extract_without_gallery = False
+                if voiceprint_enabled and emb is not None:
                     speaker, similarity = match_speaker(
                         emb,
                         gallery,
@@ -486,14 +752,17 @@ def transcribe_and_diarize(
                     text=text,
                     speaker=speaker,
                     similarity=similarity,
+                    embedding=emb,
                 )
             )
 
         logger.info(
-            "转写完成：%s（%.1fs，%d 段人声，声纹=%s）",
+            "转写完成：%s（%.1fs，%d 段人声，SCD切分=%d，SCD耗时=%.2fs，声纹=%s）",
             wav_path.name,
             duration_sec,
             len(utterances),
+            scd_splits,
+            scd_elapsed,
             "开" if voiceprint_enabled else "关",
         )
         return DiarizeResult(

@@ -319,6 +319,9 @@ _ORAL_COMMITMENT_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:答应|别忘了|提醒我|待办|记得|下周|明天|后天|回头|一会儿|等下).*"
     r"|我(?:会|要|来|去|明天|下周|回头)?(?:把|给|发|交|买|约|改|查|确认|整理|联系)"
 )
+_FALSE_ORAL_RE: Final[re.Pattern[str]] = re.compile(
+    r"^(?:我?记得(?:不行|我?当时|以前|之前|好像|那个)|那个.*(?:来着|有点搞))"
+)
 _WD_CHAR_MAP: Final[dict[str, int]] = {
     "一": 0,
     "二": 1,
@@ -433,9 +436,14 @@ def extract_commitments(
             if not _ORAL_COMMITMENT_RE.search(text):
                 continue
             content = re.sub(r"^(?:记一下|记录一下|待办|提醒我|别忘了)[：:\s]*", "", text).strip(" 。，")
-            if len(content) < 4 or content in seen_contents:
+            if len(content) < 5 or _FALSE_ORAL_RE.search(content) or content in seen_contents:
                 continue
-            owner = "我" if spk in {"我", "我本人", "UNKNOWN", ""} else spk
+            if spk in {"我", "我本人", ""}:
+                owner = "我"
+            elif spk in {"UNKNOWN", "他人", "Misc_Other"}:
+                owner = "未识别"
+            else:
+                owner = spk
             due_date = _resolve_due_date(text, ref)
             m_time = re.search(r"(明天|后天|今天|(?:下|本|这)?(?:周|星期)[一二三四五六日天]|20\d{2}-\d{1,2}-\d{1,2})", text)
             due_hint = m_time.group(1) if m_time else ""

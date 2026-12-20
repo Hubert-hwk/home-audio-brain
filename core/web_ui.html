@@ -807,6 +807,44 @@
       max-width: 340px;
     }
     .toast.show { opacity: 0.95; }
+    .md-prose blockquote {
+      margin: 10px 0;
+      padding: 6px 12px;
+      border-left: 3px solid var(--border);
+      color: var(--ink-muted);
+      font-size: 13px;
+      background: rgba(0, 0, 0, 0.02);
+      border-radius: 0 6px 6px 0;
+    }
+    .md-prose hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 16px 0;
+    }
+    .md-prose pre {
+      margin: 8px 0;
+      padding: 10px 12px;
+      background: rgba(0, 0, 0, 0.03);
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .md-prose details.md-fold {
+      margin: 8px 0 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.015);
+    }
+    .md-prose details.md-fold > summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      user-select: none;
+    }
   </style>
 </head>
 <body>
@@ -977,13 +1015,14 @@
     }
 
     function appendInlineMd(parent, text) {
-      const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+      const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[\[[^\]]+\]\])/g;
       let last = 0, m;
       while ((m = regex.exec(text)) !== null) {
         if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
         const tok = m[0];
         if (tok.startsWith('**')) parent.appendChild(el('strong', '', tok.slice(2, -2)));
         else if (tok.startsWith('`')) parent.appendChild(el('code', '', tok.slice(1, -1)));
+        else if (tok.startsWith('[[')) parent.appendChild(el('code', '', tok.slice(2, -2)));
         last = regex.lastIndex;
       }
       if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
@@ -996,6 +1035,45 @@
       while (i < lines.length) {
         const line = lines[i].trim();
         if (!line) { i++; continue; }
+
+        if (line.startsWith('```')) {
+          const codeLines = [];
+          i++;
+          while (i < lines.length && !lines[i].trim().startsWith('```')) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          if (i < lines.length && lines[i].trim().startsWith('```')) i++;
+          const pre = el('pre');
+          pre.appendChild(el('code', '', codeLines.join('\n')));
+          if (codeLines.length > 6) {
+            const det = el('details', 'md-fold');
+            det.appendChild(el('summary', '', `展开转写原文（${codeLines.length} 行）`));
+            det.appendChild(pre);
+            wrap.appendChild(det);
+          } else {
+            wrap.appendChild(pre);
+          }
+          continue;
+        }
+
+        if (/^[-*_]{3,}$/.test(line)) {
+          wrap.appendChild(el('hr'));
+          i++;
+          continue;
+        }
+
+        if (line.startsWith('>')) {
+          const bq = el('blockquote');
+          const bqLines = [];
+          while (i < lines.length && lines[i].trim().startsWith('>')) {
+            bqLines.push(lines[i].trim().replace(/^>\s?/, ''));
+            i++;
+          }
+          appendInlineMd(bq, bqLines.join(' '));
+          wrap.appendChild(bq);
+          continue;
+        }
 
         if (line.startsWith('|') && i + 1 < lines.length && lines[i + 1].trim().startsWith('|') && lines[i + 1].includes('---')) {
           const table = el('table');
@@ -1039,6 +1117,18 @@
             i++;
           }
           wrap.appendChild(ul);
+          continue;
+        }
+
+        if (/^\d+\.\s+/.test(line)) {
+          const ol = el('ol');
+          while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+            const li = el('li');
+            appendInlineMd(li, lines[i].trim().replace(/^\d+\.\s+/, ''));
+            ol.appendChild(li);
+            i++;
+          }
+          wrap.appendChild(ol);
           continue;
         }
 

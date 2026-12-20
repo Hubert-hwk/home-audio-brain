@@ -189,6 +189,13 @@ class AsrConfig:
     voiceprint_unknown_floor: float
     model_idle_unload_sec: int
     ignored_speakers: list[str] = field(default_factory=list)
+    speaker_split_enabled: bool = True
+    speaker_split_min_sec: float = 5.0
+    speaker_split_window_sec: float = 1.8
+    speaker_split_hop_sec: float = 0.75
+    speaker_split_threshold: float = 0.55
+    speaker_split_min_subseg_sec: float = 1.2
+    cache_embeddings_without_gallery: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,6 +263,7 @@ class Config:
     trace_audio_source: bool
     embedding: EmbeddingSettings = field(default_factory=EmbeddingSettings)
     web_auth_token: str = ""
+    mcp_allow_write: bool = False
 
 
 def load_config(env_file: Path | str | None = None) -> Config:
@@ -286,6 +294,24 @@ def load_config(env_file: Path | str | None = None) -> Config:
             "声纹阈值需满足 0 <= VOICEPRINT_UNKNOWN_FLOOR "
             f"<= VOICEPRINT_THRESHOLD <= 1，当前 "
             f"floor={unknown_floor}, threshold={threshold}"
+        )
+
+    split_min_sec = _get_float("SPEAKER_SPLIT_MIN_SEC", 5.0)
+    split_window_sec = _get_float("SPEAKER_SPLIT_WINDOW_SEC", 1.8)
+    split_hop_sec = _get_float("SPEAKER_SPLIT_HOP_SEC", 0.75)
+    split_threshold = _get_float("SPEAKER_SPLIT_THRESHOLD", 0.55)
+    split_min_subseg_sec = _get_float("SPEAKER_SPLIT_MIN_SUBSEG_SEC", 1.2)
+    if split_window_sec <= 0.0 or split_hop_sec <= 0.0:
+        raise ConfigError(
+            f"SCD 滑窗参数必须为正数，当前 window={split_window_sec}, hop={split_hop_sec}"
+        )
+    if split_min_sec <= 0.0 or split_min_subseg_sec <= 0.0:
+        raise ConfigError(
+            f"SCD 时长参数必须为正数，当前 min_sec={split_min_sec}, min_subseg={split_min_subseg_sec}"
+        )
+    if not 0.0 < split_threshold < 1.0:
+        raise ConfigError(
+            f"SPEAKER_SPLIT_THRESHOLD 必须位于 (0, 1)，当前 {split_threshold}"
         )
 
     daily_time = _get_str("DAILY_SUMMARY_TIME", "22:30")
@@ -320,6 +346,13 @@ def load_config(env_file: Path | str | None = None) -> Config:
             voiceprint_unknown_floor=unknown_floor,
             model_idle_unload_sec=_get_int("MODEL_IDLE_UNLOAD_SEC", 300),
             ignored_speakers=_get_list("IGNORED_SPEAKERS"),
+            speaker_split_enabled=_get_bool("SPEAKER_SPLIT_ENABLED", True),
+            speaker_split_min_sec=split_min_sec,
+            speaker_split_window_sec=split_window_sec,
+            speaker_split_hop_sec=split_hop_sec,
+            speaker_split_threshold=split_threshold,
+            speaker_split_min_subseg_sec=split_min_subseg_sec,
+            cache_embeddings_without_gallery=_get_bool("CACHE_EMBEDDINGS_WITHOUT_GALLERY", True),
         ),
         llm=LlmConfig(
             provider=_get_choice("LLM_PROVIDER", "cloud", VALID_LLM_PROVIDERS),
@@ -361,6 +394,7 @@ def load_config(env_file: Path | str | None = None) -> Config:
             min_score=_get_float("EMBEDDING_MIN_SCORE", 0.42),
         ),
         web_auth_token=_get_str("WEB_AUTH_TOKEN"),
+        mcp_allow_write=_get_bool("MCP_ALLOW_WRITE", False),
     )
 
 

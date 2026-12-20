@@ -3,11 +3,18 @@
 让本机任意支持 MCP 的 Agent（Antigravity、Codex、Claude Code、Hermes 等）
 都能直接检索与调用你的个人语音记忆库，而不必人工翻文件夹。
 
-暴露 4 个只读工具：
-- search_voice_memory : 按关键词/场景/日期/人物全文搜索语音记忆
-- get_day_memories    : 获取某一天的全部语音记忆时间线（含原文）
-- list_recent_memories: 列出最近的语音记忆片段
-- get_memory_stats    : 查看记忆库总量、总时长与场景分布
+暴露 6 个默认只读工具：
+- search_voice_memory   : 按关键词/场景/日期/人物全文搜索语音记忆
+- get_day_memories      : 获取某一天的全部语音记忆时间线（含原文）
+- list_recent_memories  : 列出最近的语音记忆片段
+- get_memory_stats      : 查看记忆库总量、总时长、待摘要数与场景分布
+- list_open_commitments : 查询口头承诺与待办闭环列表
+- get_person_history    : 查询指定人物的互动档案与未闭环承诺
+
+通过 `--allow-write` 或 `MCP_ALLOW_WRITE=true` 显式开启后，额外暴露 3 个受控写工具：
+- import_memory_analysis   : 回写外部 Agent 的结构化摘要、场景、说话人重映射与承诺
+- write_daily_journal      : 写入带 frontmatter 与私密传染标记的每日日记
+- update_commitment_status : 更新承诺闭环状态（open / done / dismissed）
 
 启动方式：
   python -m core.cli mcp
@@ -19,9 +26,11 @@ from __future__ import annotations
 import json
 import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Final, TextIO
 
 from core import __version__
+from core.analysis_import import apply_analysis_payload
 from core.memory import MemoryStore
 from core.settings import load_config
 
@@ -165,11 +174,84 @@ _TOOLS: Final[list[dict[str, Any]]] = [
 ]
 
 
+_WRITE_TOOLS: Final[list[dict[str, Any]]] = [
+    {
+        "name": "import_memory_analysis",
+        "description": (
+            "Write structured analysis (episode summaries, scene, speaker remaps, commitments, "
+            "and optional daily journal) back to the local voice memory archive. Never modifies raw transcripts. "
+            "Requires --allow-write or MCP_ALLOW_WRITE=true."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "schema_version": {"type": "integer", "default": 1},
+                "provider": {"type": "string", "default": "agent"},
+                "model": {"type": "string", "default": "agent-manual"},
+                "dry_run": {"type": "boolean", "default": False},
+                "overwrite": {"type": "boolean", "default": False},
+                "commitments_mode": {
+                    "type": "string",
+                    "enum": ["replace_open", "merge"],
+                    "default": "replace_open",
+                },
+                "episodes": {"type": "array"},
+                "daily_journal": {"type": "object"},
+            },
+        },
+    },
+    {
+        "name": "write_daily_journal",
+        "description": (
+            "Write or update a structured daily voice journal markdown file (with YAML frontmatter, "
+            "privacy propagation, and episode links). Requires --allow-write or MCP_ALLOW_WRITE=true."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "Target date in YYYY-MM-DD format."},
+                "body_markdown": {"type": "string", "description": "Journal body markdown."},
+                "provider": {"type": "string", "default": "agent"},
+                "model": {"type": "string", "default": "agent-manual"},
+                "overwrite": {"type": "boolean", "default": False},
+                "dry_run": {"type": "boolean", "default": False},
+            },
+            "required": ["date", "body_markdown"],
+        },
+    },
+    {
+        "name": "update_commitment_status",
+        "description": (
+            "Update the status of an extracted commitment/action item ('open', 'done', or 'dismissed'). "
+            "Requires --allow-write or MCP_ALLOW_WRITE=true."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "commitment_id": {"type": "integer"},
+                "status": {"type": "string", "enum": ["open", "done", "dismissed"]},
+            },
+            "required": ["commitment_id", "status"],
+        },
+    },
+]
+
+_WRITE_TOOL_NAMES: Final[frozenset[str]] = frozenset(t["name"] for t in _WRITE_TOOLS)
+
+
 class MemoryMcpServer:
     """个人语音记忆 MCP 协议处理器（可脱离 stdio 直接单测）."""
 
-    def __init__(self, store: MemoryStore) -> None:
+    def __init__(
+        self,
+        store: MemoryStore,
+        *,
+        vault_dir: Path | None = None,
+        allow_write: bool = False,
+    ) -> None:
         self._store = store
+        self._vault_dir = vault_dir
+        self._allow_write = allow_write
 
     def handle_request(self, message: dict[str, Any]) -> dict[str, Any] | None:
         """处理单条 JSON-RPC 2.0 消息；通知类消息返回 None."""
@@ -198,7 +280,8 @@ class MemoryMcpServer:
             return self._ok(req_id, {})
 
         if method == "tools/list":
-            return self._ok(req_id, {"tools": _TOOLS})
+            tools = list(_TOOLS) + (list(_WRITE_TOOLS) if self._allow_write else [])
+            return self._ok(req_id, {"tools": tools})
 
         if method == "tools/call":
             tool_name = params.get("name", "")
@@ -289,6 +372,45 @@ class MemoryMcpServer:
             limit = max(1, min(30, int(args.get("limit", 15))))
             return self._store.get_person_profile(person_name, limit=limit)
 
+        if name in _WRITE_TOOL_NAMES:
+            if not self._allow_write:
+                raise PermissionError(
+                    f"Write tool '{name}' is disabled (read-only mode). "
+                    "Start MCP with --allow-write or set MCP_ALLOW_WRITE=true."
+                )
+            if name == "import_memory_analysis":
+                report = apply_analysis_payload(
+                    dict(args),
+                    store=self._store,
+                    vault_dir=self._vault_dir,
+                )
+                return report.to_dict()
+            if name == "write_daily_journal":
+                payload = {
+                    "schema_version": 1,
+                    "provider": args.get("provider", "agent"),
+                    "model": args.get("model", "agent-manual"),
+                    "dry_run": bool(args.get("dry_run", False)),
+                    "daily_journal": {
+                        "date": args.get("date", ""),
+                        "body_markdown": args.get("body_markdown", ""),
+                        "overwrite": bool(args.get("overwrite", False)),
+                    },
+                }
+                report = apply_analysis_payload(
+                    payload,
+                    store=self._store,
+                    vault_dir=self._vault_dir,
+                )
+                return report.to_dict()
+            if name == "update_commitment_status":
+                cid = int(args["commitment_id"])
+                status = str(args["status"])
+                updated = self._store.update_commitment_status(cid, status)
+                if updated is None:
+                    raise ValueError(f"Commitment not found: {cid}")
+                return updated.to_dict()
+
         raise ValueError(f"Unknown tool: {name}")
 
     @staticmethod
@@ -299,6 +421,8 @@ class MemoryMcpServer:
 def serve_stdio(
     store: MemoryStore,
     *,
+    vault_dir: Path | None = None,
+    allow_write: bool = False,
     stdin: TextIO = sys.stdin,
     stdout: TextIO = sys.stdout,
 ) -> None:
@@ -308,7 +432,7 @@ def serve_stdio(
     if stdout is sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    server = MemoryMcpServer(store)
+    server = MemoryMcpServer(store, vault_dir=vault_dir, allow_write=allow_write)
     for raw_line in stdin:
         line = raw_line.lstrip("\ufeff").strip()
         if not line:
@@ -336,7 +460,11 @@ def main() -> int:
 
     config = load_config()
     store = open_memory_store(config)
-    serve_stdio(store)
+    serve_stdio(
+        store,
+        vault_dir=config.paths.vault,
+        allow_write=config.mcp_allow_write,
+    )
     return 0
 
 

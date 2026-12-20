@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-128%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -160,9 +160,10 @@ python -m core.cli doctor
 <summary><b>🛠️ Essential Daily Commands</b></summary>
 
 ```bash
-# Voiceprints (or click any speaker directly in Web UI)
+# Voiceprints & fast speaker relabeling (reuses cached 192-dim embeddings, skips ASR)
 python -m core.cli register-voice ./my_voice.wav
 python -m core.cli register-voice ./alex.wav --name Alex --merge
+python -m core.cli relabel --date today
 
 # Multi-source capture
 python -m core.cli pull-usb --once --raw-archive D:/VoiceArchive/raw --delete-source
@@ -175,9 +176,11 @@ python -m core.cli search "last Friday Alex" --json
 python -m core.cli commitments list --status open --json
 python -m core.cli person Alex --json
 
-# Daily journal + scheduled webhook digest
+# Daily journal, Agent write-back (LLM-less mode) & scheduled digest
 python -m core.cli daily --date today --push
 python -m core.cli daily --schedule
+python -m core.cli import-analysis ./analysis.json --dry-run --json
+python -m core.cli mcp --allow-write   # opt-in MCP write tools for local Agents
 ```
 
 </details>

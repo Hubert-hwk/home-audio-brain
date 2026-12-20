@@ -245,6 +245,10 @@ def cmd_status(args: argparse.Namespace) -> int:
     print("任务统计：")
     for state, count in counts.items():
         print(f"  {state.value:<12} {count}")
+    mem_stats = MemoryStore(config.paths.memory_db).stats()
+    pending_cnt = int(mem_stats.get("pending_summary_count", 0))
+    if pending_cnt > 0:
+        print(f"\n待补摘要记忆：{pending_cnt} 条（可用 import-analysis 回写）")
     print("\n最近任务：")
     if not records:
         print("  （无）")
@@ -711,6 +715,41 @@ def cmd_daily(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_relabel(args: argparse.Namespace) -> int:
+    """增量声纹重标注（优先复用缓存向量，跳过 ASR 重跑）."""
+    from datetime import date as _date
+
+    from core.relabeler import relabel_memories
+
+    config = load_config()
+    mem_store = MemoryStore(config.paths.vault.parent / "memory.db")
+    target_date: str | None = None
+    if not getattr(args, "all", False):
+        raw_date = (getattr(args, "date", None) or "today").strip()
+        target_date = _date.today().isoformat() if raw_date.lower() == "today" else raw_date
+
+    try:
+        results = relabel_memories(
+            config,
+            mem_store,
+            date_str=target_date,
+            all_dates=bool(getattr(args, "all", False)),
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"声纹重标注失败：{exc}")
+        return _EXIT_ERROR
+
+    if not results:
+        print("没有找到需要重标注的记忆。")
+        return _EXIT_OK
+
+    for r in results:
+        mode = "缓存秒级" if r.used_cache else "CAM++补算并缓存"
+        print(f"  #{r.memory_id} [{mode}] {r.source_name} -> {r.speaker_counts}")
+    print(f"重标注完成，共更新 {len(results)} 条记忆。")
+    return _EXIT_OK
+
+
 def cmd_reindex_vectors(args: argparse.Namespace) -> int:
     """为记忆库中所有记录重建本地语义向量索引."""
     from dataclasses import replace
@@ -771,7 +810,57 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
     config = load_config()
     store = open_memory_store(config)
-    serve_stdio(store)
+    allow_write = bool(getattr(args, "allow_write", False)) or config.mcp_allow_write
+    serve_stdio(
+        store,
+        vault_dir=config.paths.vault,
+        allow_write=allow_write,
+    )
+    return _EXIT_OK
+
+
+def cmd_import_analysis(args: argparse.Namespace) -> int:
+    """从 JSON 文件或 stdin (`-`) 回写外部 Agent 生成的结构化摘要、待办与每日日记."""
+    import json
+
+    from core.analysis_import import (
+        AnalysisImportError,
+        apply_analysis_payload,
+        load_analysis_payload_from_source,
+    )
+    from core.memory import open_memory_store
+
+    config = load_config()
+    store = open_memory_store(config)
+    try:
+        payload = load_analysis_payload_from_source(args.source)
+        report = apply_analysis_payload(
+            payload,
+            store=store,
+            vault_dir=config.paths.vault,
+            force=bool(args.force),
+            dry_run=True if args.dry_run else None,
+        )
+    except AnalysisImportError as exc:
+        if args.json_output:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        else:
+            print(f"导入失败：{exc}")
+        return _EXIT_ERROR
+
+    if args.json_output:
+        print(json.dumps({"ok": True, **report.to_dict()}, ensure_ascii=False, indent=2))
+    else:
+        tag = "[dry-run] " if report.dry_run else ""
+        print(
+            f"{tag}导入完成：更新 {len(report.updated_episodes)} 段，"
+            f"跳过 {len(report.skipped_episodes)} 段，"
+            f"写入承诺 {report.commitments_written} 条，"
+            f"忽略承诺 {report.commitments_dismissed} 条，"
+            f"说话人重映射 {report.speakers_remapped} 项"
+        )
+        if report.daily_journal_path:
+            print(f"{tag}每日日记：{report.daily_journal_path}（{report.daily_journal_status}）")
     return _EXIT_OK
 
 
@@ -1134,6 +1223,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_daily.set_defaults(func=cmd_daily)
 
+    p_relabel = sub.add_parser(
+        "relabel",
+        help="增量声纹重标注（优先复用缓存向量，跳过 ASR）",
+    )
+    p_relabel.add_argument(
+        "--date", default="today", help="目标日期 YYYY-MM-DD 或 today（默认 today）"
+    )
+    p_relabel.add_argument(
+        "--all", action="store_true", help="重标注全部历史记忆"
+    )
+    p_relabel.set_defaults(func=cmd_relabel)
+
     p_reindex = sub.add_parser(
         "reindex-vectors", help="为全部历史记忆构建本地语义向量索引（单文件 SQLite）"
     )
@@ -1161,7 +1262,31 @@ def build_parser() -> argparse.ArgumentParser:
     p_mcp = sub.add_parser(
         "mcp", help="启动本地 stdio MCP Server（供本机其他 Agent 调用个人记忆）"
     )
+    p_mcp.add_argument(
+        "--allow-write",
+        action="store_true",
+        help="显式启用 MCP 写工具（import_memory_analysis / write_daily_journal / update_commitment_status）",
+    )
     p_mcp.set_defaults(func=cmd_mcp)
+
+    p_import = sub.add_parser(
+        "import-analysis",
+        help="从 JSON 文件或 stdin (-) 回写外部 Agent 的结构化摘要、待办与每日日记",
+    )
+    p_import.add_argument(
+        "source",
+        help="JSON 文件路径，或 '-' 从 stdin 读取",
+    )
+    p_import.add_argument(
+        "--dry-run", action="store_true", help="仅校验并预览变更，不写入数据库或文件"
+    )
+    p_import.add_argument(
+        "--force", action="store_true", help="允许覆盖已有摘要与已有每日日记"
+    )
+    p_import.add_argument(
+        "--json", dest="json_output", action="store_true", help="输出 JSON"
+    )
+    p_import.set_defaults(func=cmd_import_analysis)
 
     p_comm = sub.add_parser("commitments", help="查看与管理口头承诺闭环状态")
     comm_sub = p_comm.add_subparsers(dest="comm_action", required=True)

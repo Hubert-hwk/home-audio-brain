@@ -151,6 +151,29 @@ def _build_transcript_only_markdown(
     return out_path
 
 
+def _save_cached_voiceprints(
+    mem_store: MemoryStore,
+    mem_id: int,
+    diarized: Any,
+    ignored_speakers: list[str] | tuple[str, ...] | set[str] | None,
+) -> None:
+    """将每句的 192 维 CAM++ 声纹向量缓存到数据库，供后续秒级重标注."""
+    import numpy as np
+
+    ignore_set = {s.strip() for s in (ignored_speakers or ()) if s.strip()}
+    items: list[tuple[int, float, float, bytes]] = []
+    line_idx = 0
+    for u in getattr(diarized, "utterances", ()):
+        if not u.text.strip() or u.speaker_name in ignore_set:
+            continue
+        if u.embedding is not None:
+            vec = np.asarray(u.embedding, dtype=np.float32)
+            items.append((line_idx, float(u.start_sec), float(u.end_sec), vec.tobytes()))
+        line_idx += 1
+    if items:
+        mem_store.save_utterance_voiceprints(mem_id, items)
+
+
 def process_audio_file(
     source: Path,
     *,
@@ -242,6 +265,7 @@ def process_audio_file(
                 source_id=source_meta.source_id,
                 source_kind=source_meta.source_kind,
             )
+            _save_cached_voiceprints(mem_store, mem_id, diarized, config.asr.ignored_speakers)
             drafts = extract_commitments(
                 "",
                 transcript,
@@ -315,6 +339,7 @@ def process_audio_file(
             source_id=source_meta.source_id,
             source_kind=source_meta.source_kind,
         )
+        _save_cached_voiceprints(mem_store, mem_id, diarized, config.asr.ignored_speakers)
         drafts = (
             list(summary_res.commitments)
             if summary_res.commitments

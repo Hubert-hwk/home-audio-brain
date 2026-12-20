@@ -109,6 +109,17 @@ CREATE TABLE IF NOT EXISTS commitments (
 
 CREATE INDEX IF NOT EXISTS idx_commitments_status ON commitments(status);
 CREATE INDEX IF NOT EXISTS idx_commitments_memory ON commitments(memory_id);
+
+CREATE TABLE IF NOT EXISTS utterance_voiceprints (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    memory_id   INTEGER NOT NULL REFERENCES memories(id) ON DELETE CASCADE,
+    line_index  INTEGER NOT NULL,
+    start_sec   REAL    NOT NULL,
+    end_sec     REAL    NOT NULL,
+    embedding   BLOB    NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_uvp_memory ON utterance_voiceprints(memory_id);
 """
 
 _DAILY_DIARY_PROMPT: Final[str] = """你是一个懂生活、有洞察力的个人语音日记整理助手。
@@ -325,7 +336,12 @@ class MemoryStore:
     ) -> int:
         """写入或更新一条语音记忆（按 markdown_path 幂等）."""
         ts = time.time() if created_at is None else created_at
-        spk_json = json.dumps(list(speakers), ensure_ascii=False)
+        norm_speakers: list[str] = []
+        for s in speakers:
+            canon = "我" if s.strip() == "我本人" else s.strip()
+            if canon and canon not in norm_speakers:
+                norm_speakers.append(canon)
+        spk_json = json.dumps(norm_speakers, ensure_ascii=False)
         bm_json = json.dumps(list(bookmarks), ensure_ascii=False)
         md_str = str(markdown_path)
 
@@ -960,6 +976,11 @@ class MemoryStore:
                     "SELECT COUNT(*) AS cnt FROM commitments WHERE status = 'open'"
                 ).fetchone()["cnt"]
             )
+            pending_summary_count = int(
+                conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM memories WHERE TRIM(COALESCE(summary, '')) = ''"
+                ).fetchone()["cnt"]
+            )
         return {
             "total_memories": int(total_row["cnt"]),
             "total_duration_sec": round(float(total_row["dur"]), 1),
@@ -969,7 +990,204 @@ class MemoryStore:
                 for row in date_rows
             ],
             "open_commitments": open_commitments,
+            "pending_summary_count": pending_summary_count,
         }
+
+    def update_memory_analysis(
+        self,
+        memory_id: int,
+        *,
+        summary: str | None = None,
+        scene: str | None = None,
+    ) -> MemoryItem | None:
+        """在不改动 transcript 的前提下原子更新摘要/场景（供 import-analysis 使用）."""
+        updates: list[str] = []
+        params: list[Any] = []
+        if summary is not None:
+            updates.append("summary = ?")
+            params.append(summary.strip())
+        if scene is not None:
+            updates.append("scene = ?")
+            params.append(scene.strip())
+        if not updates:
+            return self.get_memory(memory_id)
+        params.append(memory_id)
+        with self._lock, self._connect() as conn:
+            cursor = conn.execute(
+                f"UPDATE memories SET {', '.join(updates)} WHERE id = ?",
+                params,
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = conn.execute(
+                "SELECT * FROM memories WHERE id = ?",
+                (memory_id,),
+            ).fetchone()
+        return MemoryItem.from_row(row) if row is not None else None
+
+    def list_commitments_for_memory(self, memory_id: int) -> list[CommitmentItem]:
+        """按 memory_id 精确查询该条记忆下的全部承诺（无全局条数上限）."""
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT c.*, m.recorded_date, m.source_name, m.private
+                FROM commitments c
+                LEFT JOIN memories m ON m.id = c.memory_id
+                WHERE c.memory_id = ?
+                ORDER BY c.id ASC
+                """,
+                (memory_id,),
+            ).fetchall()
+        return [CommitmentItem.from_row(r) for r in rows]
+
+    def apply_episode_analysis_batch(
+        self,
+        operations: list[dict[str, Any]],
+        *,
+        commitments_mode: str = "replace_open",
+    ) -> tuple[int, int, list[tuple[Path, str | None, dict[str, str]]]]:
+        """在单个 SQLite 事务中原子执行多条 Episode 的分析回写（说话人重映射、摘要、场景、承诺）.
+
+        返回 (commitments_written, commitments_dismissed, md_sync_tasks)。
+        """
+        now = time.time()
+        commitments_written = 0
+        commitments_dismissed = 0
+        md_sync_tasks: list[tuple[Path, str | None, dict[str, str]]] = []
+
+        with self._lock, self._connect() as conn:
+            for op in operations:
+                mem_id = int(op["memory_id"])
+                row = conn.execute(
+                    "SELECT * FROM memories WHERE id = ?", (mem_id,)
+                ).fetchone()
+                if row is None:
+                    raise ValueError(f"找不到 memory_id={mem_id} 对应的语音记忆")
+                item = MemoryItem.from_row(row)
+
+                transcript = item.transcript
+                bookmarks = list(item.bookmarks)
+                speakers = list(item.speakers)
+                summary = item.summary
+                scene = item.scene
+                changed_memory = False
+
+                remap: dict[str, str] = op.get("speakers_remap") or {}
+                for old_clean, new_clean in remap.items():
+                    old_tag = f"[{old_clean}]"
+                    new_tag = f"[{new_clean}]"
+                    transcript = transcript.replace(old_tag, new_tag)
+                    bookmarks = [bm.replace(old_tag, new_tag) for bm in bookmarks]
+                    summary = summary.replace(old_tag, new_tag)
+                    if old_clean.startswith(("UNKNOWN", "Speaker_", "Misc_")):
+                        summary = summary.replace(old_clean, new_clean)
+                    new_speakers: list[str] = []
+                    seen_spk: set[str] = set()
+                    replaced = False
+                    for spk in speakers:
+                        target = new_clean if spk == old_clean else spk
+                        if spk == old_clean:
+                            replaced = True
+                        if target and target != "UNKNOWN" and target not in seen_spk:
+                            seen_spk.add(target)
+                            new_speakers.append(target)
+                    if not replaced and new_clean not in seen_spk:
+                        new_speakers.append(new_clean)
+                    speakers = new_speakers
+                    conn.execute(
+                        "UPDATE commitments SET owner = ?, updated_at = ? WHERE memory_id = ? AND owner = ?",
+                        (new_clean, now, mem_id, old_clean),
+                    )
+                    conn.execute(
+                        "UPDATE commitments SET counterparty = ?, updated_at = ? WHERE memory_id = ? AND counterparty = ?",
+                        (new_clean, now, mem_id, old_clean),
+                    )
+                    changed_memory = True
+
+                eff_summary: str | None = op.get("effective_summary")
+                if eff_summary is not None:
+                    summary = eff_summary.strip()
+                    changed_memory = True
+                new_scene: str | None = op.get("scene")
+                if new_scene is not None:
+                    scene = new_scene.strip()
+                    changed_memory = True
+
+                if changed_memory:
+                    conn.execute(
+                        """
+                        UPDATE memories
+                        SET speakers_json = ?, bookmarks_json = ?, summary = ?, transcript = ?, scene = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            json.dumps(speakers, ensure_ascii=False),
+                            json.dumps(bookmarks, ensure_ascii=False),
+                            summary,
+                            transcript,
+                            scene,
+                            mem_id,
+                        ),
+                    )
+
+                for cid in op.get("dismiss_commitment_ids") or []:
+                    cur = conn.execute(
+                        "UPDATE commitments SET status = 'dismissed', updated_at = ? WHERE id = ? AND memory_id = ?",
+                        (now, int(cid), mem_id),
+                    )
+                    if cur.rowcount == 0:
+                        raise ValueError(f"承诺 id={cid} 不属于 memory_id={mem_id}")
+                    commitments_dismissed += 1
+
+                drafts = op.get("commitments")
+                if drafts is not None:
+                    existing_rows = conn.execute(
+                        "SELECT owner, content, status FROM commitments WHERE memory_id = ?",
+                        (mem_id,),
+                    ).fetchall()
+                    if commitments_mode == "replace_open":
+                        seen_keys = {
+                            (r["owner"], r["content"])
+                            for r in existing_rows
+                            if r["status"] in {"done", "dismissed"}
+                        }
+                        conn.execute(
+                            "DELETE FROM commitments WHERE memory_id = ? AND status = 'open'",
+                            (mem_id,),
+                        )
+                    else:
+                        seen_keys = {(r["owner"], r["content"]) for r in existing_rows}
+
+                    for d in drafts:
+                        owner = str(d.get("owner") or "我").strip() or "我"
+                        content = str(d.get("content") or "").strip()
+                        if not content or (owner, content) in seen_keys:
+                            continue
+                        seen_keys.add((owner, content))
+                        conn.execute(
+                            """
+                            INSERT INTO commitments (
+                                memory_id, owner, counterparty, content, due_hint, due_date, status, created_at, updated_at
+                            )
+                            VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?)
+                            """,
+                            (
+                                mem_id,
+                                owner,
+                                str(d.get("counterparty") or "").strip(),
+                                content,
+                                str(d.get("due_hint") or "").strip(),
+                                d.get("due_date"),
+                                now,
+                                now,
+                            ),
+                        )
+                        commitments_written += 1
+
+                if eff_summary is not None or remap:
+                    md_sync_tasks.append((item.markdown_path, eff_summary, remap))
+
+        return commitments_written, commitments_dismissed, md_sync_tasks
 
     # ---------- 口头承诺追踪（Commitments）与人物关系档案（People Graph） ----------
 
@@ -1065,6 +1283,46 @@ class MemoryStore:
                 )
                 inserted_ids.append(int(cursor.lastrowid))
         return inserted_ids
+
+    def save_utterance_voiceprints(
+        self,
+        memory_id: int,
+        items: list[tuple[int, float, float, bytes]],
+    ) -> None:
+        """缓存每句话的 (line_index, start_sec, end_sec, float32_embedding_bytes)，供秒级声纹重标注."""
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "DELETE FROM utterance_voiceprints WHERE memory_id = ?",
+                (memory_id,),
+            )
+            if items:
+                conn.executemany(
+                    """
+                    INSERT INTO utterance_voiceprints (memory_id, line_index, start_sec, end_sec, embedding)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    [(memory_id, idx, s, e, blob) for idx, s, e, blob in items],
+                )
+
+    def get_utterance_voiceprints(
+        self,
+        memory_id: int,
+    ) -> list[tuple[int, float, float, bytes]]:
+        """读取已缓存的逐句声纹向量."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT line_index, start_sec, end_sec, embedding
+                FROM utterance_voiceprints
+                WHERE memory_id = ?
+                ORDER BY line_index ASC
+                """,
+                (memory_id,),
+            ).fetchall()
+            return [
+                (int(r["line_index"]), float(r["start_sec"]), float(r["end_sec"]), bytes(r["embedding"]))
+                for r in rows
+            ]
 
     def list_commitments(
         self,

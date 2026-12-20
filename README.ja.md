@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg?style=flat-square)](#テスト)
+[![Tests](https://img.shields.io/badge/Tests-128%20passed-2ea44f.svg?style=flat-square)](#テスト)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#プライバシーとデータ所有権)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -66,7 +66,7 @@ cd home-audio-brain
 python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 
-# 30秒ライト体験（PyTorch 不要・111 件のテスト＋Web UI 起動）
+# 30秒ライト体験（PyTorch 不要・128 件のテスト＋Web UI 起動）
 pip install -e ".[dev]"
 pytest -q
 python -m core.cli web --open
@@ -87,6 +87,11 @@ python -m core.cli setup-agent codex
 python -m core.cli setup-agent cursor
 python -m core.cli setup-agent antigravity
 python -m core.cli setup-agent pi --install-skill
+
+# 声紋の高速再ラベリング＆外部 Agent 分析書き戻し（API キー不要）
+python -m core.cli relabel --date today
+python -m core.cli import-analysis ./analysis.json --dry-run --json
+python -m core.cli mcp --allow-write
 ```
 
 ## 🔒 プライバシーとデータ所有権
@@ -98,7 +103,7 @@ python -m core.cli setup-agent pi --install-skill
 ## 🧪 テスト
 
 ```bash
-pytest -q   # 111 件の純粋 CPU ユニットテストを実行
+pytest -q   # 128 件の純粋 CPU ユニットテストを実行
 ```
 
 ## 🌟 Star History

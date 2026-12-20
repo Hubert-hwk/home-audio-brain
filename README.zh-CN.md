@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-111%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-128%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -159,9 +159,10 @@ python -m core.cli doctor
 <summary><b>🛠️ 日常高频命令速查</b></summary>
 
 ```bash
-# 声纹注册与增量校准（也可直接在 Web 看板里点击说话人学习）
+# 声纹注册、增量校准与秒级重标注（复用缓存的 192 维向量，跳过 ASR 重跑）
 python -m core.cli register-voice ./my_voice.wav
 python -m core.cli register-voice ./friend.wav --name 老王 --merge
+python -m core.cli relabel --date today
 
 # 多源采集：DJI USB / PC 独白防外放 / Windows WASAPI 会议双轨
 python -m core.cli pull-usb --once --raw-archive D:\VoiceArchive\raw --delete-source
@@ -175,9 +176,11 @@ python -m core.cli commitments list --status open --json
 python -m core.cli commitments done 12
 python -m core.cli person 老王 --json
 
-# 每日语音日记与多渠道定时推送
+# 每日语音日记、外部 Agent 结构化回写（免独立 API Key）与定时推送
 python -m core.cli daily --date today --push
 python -m core.cli daily --schedule
+python -m core.cli import-analysis ./analysis.json --dry-run --json
+python -m core.cli mcp --allow-write   # 显式开启 MCP 写工具（默认只读）
 ```
 
 </details>
