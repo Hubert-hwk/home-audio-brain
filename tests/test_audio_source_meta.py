@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from core.asr_diarize import DiarizeResult, Utterance
@@ -79,7 +80,7 @@ def test_source_meta_sidecar_and_chronological_timeline(tmp_path: Path) -> None:
             source_id="pc_mic",
             source_kind=SourceKind.PC_MIC.value,
             device_name="USB Mic",
-            recorded_at=1797400800.0,  # 晚于 09:00
+            recorded_at=datetime(2026, 12, 16, 14, 0, 0).timestamp(),  # 晚于同日当地 09:00
         ),
     )
 
