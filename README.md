@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-174%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -143,7 +143,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # Isolated sandbox on http://127.0.0.1:8766 (auto-cleaned on exit)
-pytest -q                        # Verify all 174 pure-CPU tests pass
+pytest -q                        # Verify all 179 pure-CPU tests pass
 ```
 
 > The demo sandbox runs in an isolated temporary directory (never touching real `data/` or `models/`), seeded with bilingual memories, playable synthesized WAV clips (HTTP 206 Range streaming), 2 discoverable unknown speaker clusters for 1-click enrollment, mood spectrum, and overdue commitment radar. Use `--keep-dir ./my-demo` to persist it.
@@ -178,6 +178,7 @@ python -m core.cli hotwords add Antigravity --alias anti-gravity --apply-history
 python -m core.cli hotwords apply-history --apply   # preview without --apply
 python -m core.cli search "last Friday Alex" --json
 python -m core.cli pack "Alex" --format xml --max-tokens 2400   # token-budgeted, privacy-filtered AI context pack
+python -m core.cli export --days 7 --redact --alias-speakers -o ./share.md   # deterministic PII & speaker-redacted export
 python -m core.cli commitments list --status open --json
 python -m core.cli person Alex --json
 
@@ -213,8 +214,8 @@ python -m core.cli setup-agent pi --install-skill   # Installs ~/.agents/skills/
 | Agent Ecosystem | Integration | What It Gets |
 | :--- | :--- | :--- |
 | **Claude Code / Codex / Cursor / Antigravity** | **MCP Server** (`python -m core.cli mcp`) | 7 tools: `search_voice_memory`, `get_day_memories`, `list_recent_memories`, `get_memory_stats`, `list_open_commitments`, `get_person_history`, `build_context_pack` |
-| **Pi (`pi-coding-agent`) & Shell Agents** | **CLI `--json` + `SKILL.md`** | Zero plugins, minimal token footprint (`search`, `day`, `pack`, `commitments`, `person`, `hotwords`, `status`) |
-| **iOS Shortcuts / n8n / Mobile** | **REST API** (`localhost:8765`) | `/api/stats`, `/api/health`, `/api/calendar`, `/api/day/{date}`, `/api/search`, `/api/pack`, `/api/commitments`, `/api/people`, `/api/upload` |
+| **Pi (`pi-coding-agent`) & Shell Agents** | **CLI `--json` + `SKILL.md`** | Zero plugins, minimal token footprint (`search`, `day`, `pack`, `export`, `commitments`, `person`, `hotwords`, `status`) |
+| **iOS Shortcuts / n8n / Mobile** | **REST API** (`localhost:8765`) | `/api/stats`, `/api/health`, `/api/calendar`, `/api/day/{date}`, `/api/search`, `/api/pack`, `/api/export`, `/api/commitments`, `/api/people`, `/api/upload` |
 
 ---
 
@@ -233,13 +234,14 @@ home-audio-brain/
 │   ├── memory.py            # Single-file SQLite (FTS5 + local vectors + commitments + people)
 │   ├── memory_sources.py    # Pluggable MemorySource registry (voice, notes, future sources)
 │   ├── context_pack.py      # Token-budgeted, privacy-filtered AI context packager (Markdown / XML / JSON)
+│   ├── exporter.py          # Deterministic PII & speaker-alias redacted exporter (Markdown / JSONL / TXT)
 │   ├── mcp_server.py        # Zero-dependency stdio MCP Server (7 read-only + 3 opt-in write tools)
 │   ├── web_server.py        # Zero-dependency REST API + LAN upload + WEB_AUTH_TOKEN + health
 │   ├── web_ui.html          # Editorial Diary Calendar, Commitments, People Graph, 1-Click Enroll
 │   └── notifier.py          # Privacy-safe daily digest push (Feishu/WeCom/Telegram/Bark/Webhook)
 ├── docs/                    # Architecture decisions, roadmap, mobile sync guide
 ├── skills/                  # Portable SKILL.md for CLI/Bash-first Agents
-└── tests/                   # 174 fast pure-CPU unit & integration tests
+└── tests/                   # 179 fast pure-CPU unit & integration tests
 ```
 
 ---
@@ -253,7 +255,7 @@ home-audio-brain/
 ## 🧪 Testing
 
 ```bash
-pytest -q             # 174 pure-CPU tests (~18s, zero GPU required)
+pytest -q             # 179 pure-CPU tests (~20s, zero GPU required)
 pytest --cov=core -q
 ```
 

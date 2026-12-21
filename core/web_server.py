@@ -37,6 +37,7 @@ from core.audio_source import (
 from core.context_pack import build_context_pack
 from core.digest import build_digest
 from core.emotions import analyze_mood_for_memories
+from core.exporter import EXPORT_MIME_TYPES, ExportResult, export_memories
 from core.hotwords import (
     HotwordGlossary,
     apply_hotwords_to_history,
@@ -629,6 +630,40 @@ class MemoryWebApp:
         )
         return pack.to_dict()
 
+    def get_export(
+        self,
+        *,
+        query: str = "",
+        person: str | None = None,
+        scene: str | None = None,
+        date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        days: int | None = None,
+        output_format: str = "markdown",
+        redact: bool = True,
+        alias_speakers: bool = False,
+        redact_terms: str = "",
+        summary_only: bool = False,
+    ) -> ExportResult:
+        """构建隐私脱敏导出结果（Web 接口硬性锁定 include_private=False）."""
+        return export_memories(
+            self._store,
+            query=query,
+            person=person,
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            days=days,
+            output_format=output_format,
+            redact=redact,
+            alias_speakers=alias_speakers,
+            redact_terms=redact_terms,
+            summary_only=summary_only,
+            include_private=False,
+        )
+
     def upload_audio(
         self,
         *,
@@ -989,6 +1024,66 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                             output_format=fmt,
                         )
                     )
+                    return
+
+                if path == "/api/export":
+                    def _qbool(key: str, default: bool) -> bool:
+                        raw = qs.get(key, [None])[0]
+                        if raw is None:
+                            return default
+                        low = raw.strip().lower()
+                        if low in ("1", "true", "yes", "on"):
+                            return True
+                        if low in ("0", "false", "no", "off"):
+                            return False
+                        return default
+
+                    q = qs.get("q", [""])[0]
+                    person = qs.get("person", [None])[0]
+                    scene = qs.get("scene", [None])[0]
+                    date = qs.get("date", [None])[0]
+                    date_from = qs.get("date_from", [None])[0]
+                    date_to = qs.get("date_to", [None])[0]
+                    days_raw = qs.get("days", [None])[0]
+                    days_val = int(days_raw) if (days_raw and days_raw.isdigit()) else None
+                    fmt = qs.get("format", ["markdown"])[0]
+                    redact_flag = _qbool("redact", True)
+                    alias_flag = _qbool("alias_speakers", False)
+                    summary_only_flag = _qbool("summary_only", False)
+                    download_flag = _qbool("download", False)
+                    redact_terms = qs.get("redact_terms", [""])[0]
+
+                    res = app.get_export(
+                        query=q,
+                        person=person,
+                        scene=scene,
+                        date=date,
+                        date_from=date_from,
+                        date_to=date_to,
+                        days=days_val,
+                        output_format=fmt,
+                        redact=redact_flag,
+                        alias_speakers=alias_flag,
+                        redact_terms=redact_terms,
+                        summary_only=summary_only_flag,
+                    )
+                    if download_flag:
+                        raw_bytes = res.rendered_text.encode("utf-8")
+                        self.send_response(HTTPStatus.OK)
+                        self.send_header(
+                            "Content-Type",
+                            EXPORT_MIME_TYPES.get(res.format, "text/plain; charset=utf-8"),
+                        )
+                        self.send_header(
+                            "Content-Disposition",
+                            f'attachment; filename="{res.suggested_filename}"',
+                        )
+                        self.send_header("Content-Length", str(len(raw_bytes)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(raw_bytes)
+                    else:
+                        self._send_json(res.to_dict(include_text=True))
                     return
 
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)

@@ -30,7 +30,10 @@ python -m core.cli person 老王 --json
 python -m core.cli pack "关键词" --max-tokens 2400 --json
 python -m core.cli pack --person 老王 --format xml
 
-# 5. Check overall archive stats, hotwords, and registered speakers
+# 5. Export shareable Markdown/JSONL/TXT archive with deterministic PII & speaker redaction
+python -m core.cli export --days 7 --redact --alias-speakers -o ./share.md
+
+# 6. Check overall archive stats, hotwords, and registered speakers
 python -m core.cli status --json
 python -m core.cli hotwords list --json
 ```
@@ -56,6 +59,7 @@ If the `home-audio-brain` MCP server is connected, call these tools directly:
 - `GET http://127.0.0.1:8765/api/commitments?status=open&person=<name>`
 - `GET http://127.0.0.1:8765/api/people` / `GET http://127.0.0.1:8765/api/person/<name>`
 - `GET http://127.0.0.1:8765/api/pack?q=<keyword>&person=<name>&days=7&max_tokens=2400&format=markdown`
+- `GET http://127.0.0.1:8765/api/export?date=YYYY-MM-DD&format=markdown&redact=1&alias_speakers=1`
 
 ## Guidelines
 

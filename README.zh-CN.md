@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-174%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -142,7 +142,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # 启动隔离交互沙盒 http://127.0.0.1:8766（退出自动清理）
-pytest -q                        # 验证全部 174 个纯 CPU 单元测试
+pytest -q                        # 验证全部 179 个纯 CPU 单元测试
 ```
 
 > Demo 沙盒运行在独立临时目录中（严禁且绝不触碰真实 `data/` 或 `models/`），内置中英双语示例记忆、可拖动播放的合成 WAV 原声（HTTP 206 Range 流）、2 个可「一键认人」的未知声纹簇、语音情绪光谱与承诺拖延雷达；如需持久化体验可加 `--keep-dir ./my-demo`。
@@ -177,6 +177,7 @@ python -m core.cli hotwords add 任务TODO表 --alias TODO表,图度表 --apply-
 python -m core.cli hotwords apply-history --apply   # 不加 --apply 为只读预览
 python -m core.cli search "上周五和老王聊的方案" --json
 python -m core.cli pack "老王" --format xml --max-tokens 2400   # 遵守 Token 预算且隔离私密记忆的 AI 上下文打包
+python -m core.cli export --days 7 --redact --alias-speakers -o ./share.md   # 隐私脱敏导出（手机号/邮箱/证件/卡号/密钥 + 说话人匿名代号）
 python -m core.cli commitments list --status open --json
 python -m core.cli commitments done 12
 python -m core.cli person 老王 --json
@@ -213,8 +214,8 @@ python -m core.cli setup-agent pi --install-skill   # 安装通用 SKILL.md 到 
 | Agent 生态 | 接入方式 | 能力一览 |
 | :--- | :--- | :--- |
 | **Claude Code / Codex / Cursor / Antigravity** | **MCP Server**（`python -m core.cli mcp`） | 7 个原生工具：`search_voice_memory`、`get_day_memories`、`list_recent_memories`、`get_memory_stats`、`list_open_commitments`、`get_person_history`、`build_context_pack` |
-| **Pi (`pi-coding-agent`) 等极简 Agent** | **CLI `--json` + `SKILL.md`** | 零插件、极低 Token 消耗（`search`、`day`、`pack`、`commitments`、`person`、`hotwords`、`status` 均支持 `--json`） |
-| **iOS 快捷指令 / n8n / 手机浏览器** | **本地 REST API**（`localhost:8765`） | `/api/stats`、`/api/health`、`/api/calendar`、`/api/day/{date}`、`/api/search`、`/api/pack`、`/api/commitments`、`/api/people`、`/api/upload` |
+| **Pi (`pi-coding-agent`) 等极简 Agent** | **CLI `--json` + `SKILL.md`** | 零插件、极低 Token 消耗（`search`、`day`、`pack`、`export`、`commitments`、`person`、`hotwords`、`status` 均支持 `--json`） |
+| **iOS 快捷指令 / n8n / 手机浏览器** | **本地 REST API**（`localhost:8765`） | `/api/stats`、`/api/health`、`/api/calendar`、`/api/day/{date}`、`/api/search`、`/api/pack`、`/api/export`、`/api/commitments`、`/api/people`、`/api/upload` |
 
 ---
 
@@ -233,13 +234,14 @@ home-audio-brain/
 │   ├── memory.py            # 单文件 SQLite（FTS5 + 本地向量 + 承诺/人物图谱）
 │   ├── memory_sources.py    # 可插拔多源记忆契约（MemorySource）
 │   ├── context_pack.py      # 遵守 Token 预算且隔离私密记忆的上下文打包器（Markdown / XML / JSON）
+│   ├── exporter.py          # 隐私脱敏导出器（确定性 PII / 说话人代号脱敏，支持 Markdown / JSONL / TXT）
 │   ├── mcp_server.py        # 零依赖 stdio MCP Server（7 只读 + 3 可选写工具）
 │   ├── web_server.py        # 零依赖 REST API + 局域网上传 + WEB_AUTH_TOKEN + 健康诊断
 │   ├── web_ui.html          # 暖纸风电子日记、承诺闭环、人物档案、一键认人
 │   └── notifier.py          # 隐私脱敏定时推送（飞书 / 企微 / Telegram / Bark / Webhook）
 ├── docs/                    # 架构决策、路线图、手机轻量补位指南
 ├── skills/                  # 跨 Agent 通用 SKILL.md
-└── tests/                   # 174 个纯 CPU 单元与端到端测试
+└── tests/                   # 179 个纯 CPU 单元与端到端测试
 ```
 
 ---
@@ -255,7 +257,7 @@ home-audio-brain/
 设计决策见 [`docs/decisions.md`](docs/decisions.md)，路线图见 [`docs/roadmap.md`](docs/roadmap.md)，手机补位配置见 [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md)。
 
 ```bash
-pytest -q             # 运行全部 174 个纯 CPU 单元测试（约 18 秒）
+pytest -q             # 运行全部 179 个纯 CPU 单元测试（约 20 秒）
 pytest --cov=core -q
 ```
 

@@ -534,6 +534,13 @@
       justify-content: space-between;
       gap: 10px;
     }
+    .header-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
     .entry-title {
       margin: 0;
       font-family: var(--font-serif);
@@ -1305,6 +1312,60 @@
       content: "✕ ";
     }
 
+    /* Native <dialog> Privacy-Redacted Export Modal */
+    dialog.hab-dialog {
+      width: min(600px, calc(100vw - 28px));
+      max-width: 600px;
+      padding: 20px 22px;
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
+    }
+    dialog.hab-dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog.hab-dialog::backdrop {
+      background: rgba(17, 18, 20, 0.45);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+    .export-options {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .export-options .modal-check {
+      margin-bottom: 0;
+    }
+    .export-terms-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .export-terms-row label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .export-terms-row input {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 9px;
+      border: 1px solid var(--hairline);
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.84rem;
+    }
+    .export-terms-row input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
     @media (max-width: 640px) {
       .entry-title { font-size: 1.65rem; }
       .diary-prose { padding: 16px 16px; }
@@ -1552,6 +1613,45 @@
       </div>
     </div>
   </div>
+  <dialog id="exportModal" class="hab-dialog" closedby="any" aria-labelledby="exportModalTitle">
+    <h1 class="modal-title" id="exportModalTitle" data-i18n="export.modal_title">隐私脱敏导出</h1>
+    <p class="modal-sub" data-i18n="export.modal_sub">默认剔除私密记忆与本机绝对路径；可对手机号、邮箱、证件、银行卡、密钥与说话人真名做一致性编号脱敏。</p>
+    <div class="pack-controls">
+      <div class="pack-control-item">
+        <label for="exportFormatSelect" data-i18n="export.format_label">导出格式</label>
+        <select id="exportFormatSelect" class="lang-select">
+          <option value="markdown" data-i18n="export.fmt_md">Markdown (.md)</option>
+          <option value="jsonl" data-i18n="export.fmt_jsonl">JSONL (.jsonl)</option>
+          <option value="txt" data-i18n="export.fmt_txt">纯文本 (.txt)</option>
+        </select>
+      </div>
+      <span class="pack-meter" id="exportMetaInfo" role="status"></span>
+    </div>
+    <div class="export-options">
+      <label class="modal-check">
+        <input type="checkbox" id="exportRedactChk" checked />
+        <span data-i18n="export.opt_redact">自动脱敏手机号 / 邮箱 / 身份证 / 银行卡 / API 密钥 / IP</span>
+      </label>
+      <label class="modal-check">
+        <input type="checkbox" id="exportAliasChk" />
+        <span data-i18n="export.opt_alias">说话人姓名全字段匿名代号化（本人 → [ME]，他人 → [PERSON_A]…）</span>
+      </label>
+      <label class="modal-check">
+        <input type="checkbox" id="exportSummaryOnlyChk" />
+        <span data-i18n="export.opt_summary_only">仅导出摘要、标记与承诺（不含原始对话全文）</span>
+      </label>
+    </div>
+    <div class="export-terms-row">
+      <label for="exportTermsInput" data-i18n="export.terms_label">自定义敏感词（逗号分隔，可选）</label>
+      <input type="text" id="exportTermsInput" data-i18n-placeholder="export.terms_placeholder" placeholder="如：内部项目代号, 客户公司名" autocomplete="off" />
+    </div>
+    <label for="exportPreviewText" class="sr-only" data-i18n="export.preview_aria">脱敏导出内容预览</label>
+    <textarea id="exportPreviewText" class="pack-textarea" readonly spellcheck="false"></textarea>
+    <form method="dialog" class="modal-actions">
+      <button type="submit" value="cancel" class="btn-ghost" id="exportCloseBtn" data-i18n="health.close">关闭</button>
+      <button type="button" class="btn-primary" id="exportDownloadBtn" autofocus data-i18n="export.download_btn">下载脱敏文件</button>
+    </form>
+  </dialog>
   <div class="audio-dock" id="audioDock" role="region" data-i18n-aria-label="audio.region_aria" aria-label="原声试听播放器">
     <span class="audio-dock-meta" id="audioDockTitle" data-i18n="audio.playing">正在试听</span>
     <audio id="globalAudio" controls preload="none"></audio>
@@ -1788,7 +1888,27 @@
       "pack.copy_btn": "复制上下文",
       "pack.copied": "已复制到剪贴板",
       "pack.copy_failed": "复制失败，请手动全选复制",
-      "pack.err": "打包失败：{error}"
+      "pack.err": "打包失败：{error}",
+      "export.btn": "脱敏导出",
+      "export.btn_title": "导出可对外分享的脱敏归档（Markdown / JSONL / TXT）",
+      "export.modal_title": "隐私脱敏导出",
+      "export.modal_sub": "默认剔除私密记忆与本机绝对路径；可对手机号、邮箱、证件、银行卡、密钥与说话人真名做一致性编号脱敏。",
+      "export.format_label": "导出格式",
+      "export.fmt_md": "Markdown (.md)",
+      "export.fmt_jsonl": "JSONL (.jsonl)",
+      "export.fmt_txt": "纯文本 (.txt)",
+      "export.opt_redact": "自动脱敏手机号 / 邮箱 / 身份证 / 银行卡 / API 密钥 / IP",
+      "export.opt_alias": "说话人姓名全字段匿名代号化（本人 → [ME]，他人 → [PERSON_A]…）",
+      "export.opt_summary_only": "仅导出摘要、标记与承诺（不含原始对话全文）",
+      "export.terms_label": "自定义敏感词（逗号分隔，可选）",
+      "export.terms_placeholder": "如：内部项目代号, 客户公司名",
+      "export.preview_aria": "脱敏导出内容预览",
+      "export.loading": "正在生成脱敏导出预览…",
+      "export.meta": "{episodes} 段记忆 · {commits} 条承诺 · 已脱敏 {hits} 处",
+      "export.meta_private": "（屏蔽 {count} 段私密）",
+      "export.download_btn": "下载脱敏文件",
+      "export.downloaded_toast": "已开始下载：{file}",
+      "export.err": "脱敏导出失败：{error}"
     },
     "en": {
       "page.title": "Home Audio Brain · Voice Diary",
@@ -2017,7 +2137,27 @@
       "pack.copy_btn": "Copy Context",
       "pack.copied": "Copied to clipboard",
       "pack.copy_failed": "Copy failed — select and copy manually",
-      "pack.err": "Context pack failed: {error}"
+      "pack.err": "Context pack failed: {error}",
+      "export.btn": "Privacy Export",
+      "export.btn_title": "Export shareable redacted archive (Markdown / JSONL / TXT)",
+      "export.modal_title": "Privacy-Redacted Export",
+      "export.modal_sub": "Private memories and local host paths are always excluded. Deterministically masks phones, emails, IDs, cards, secrets, and speaker names.",
+      "export.format_label": "Format",
+      "export.fmt_md": "Markdown (.md)",
+      "export.fmt_jsonl": "JSONL (.jsonl)",
+      "export.fmt_txt": "Plain Text (.txt)",
+      "export.opt_redact": "Redact phones, emails, IDs, bank cards, API keys & IPs",
+      "export.opt_alias": "Alias speaker names everywhere (Me → [ME], others → [PERSON_A]…)",
+      "export.opt_summary_only": "Summaries, bookmarks & commitments only (omit raw transcripts)",
+      "export.terms_label": "Extra custom redaction terms (comma-separated, optional)",
+      "export.terms_placeholder": "e.g. ProjectPhoenix, AcmeCorp",
+      "export.preview_aria": "Redacted export preview",
+      "export.loading": "Generating redacted export preview…",
+      "export.meta": "{episodes} episodes · {commits} commitments · {hits} redactions",
+      "export.meta_private": " ({count} private withheld)",
+      "export.download_btn": "Download File",
+      "export.downloaded_toast": "Downloading: {file}",
+      "export.err": "Redacted export failed: {error}"
     },
     "ja": {
       "page.title": "Home Audio Brain · 音声日記",
@@ -2246,7 +2386,27 @@
       "pack.copy_btn": "コピーする",
       "pack.copied": "コピーしました",
       "pack.copy_failed": "コピー失敗（手動で選択してください）",
-      "pack.err": "コンテキスト生成に失敗：{error}"
+      "pack.err": "コンテキスト生成に失敗：{error}",
+      "export.btn": "匿名出力",
+      "export.btn_title": "共有用の匿名化アーカイブを出力（Markdown / JSONL / TXT）",
+      "export.modal_title": "プライバシー匿名エクスポート",
+      "export.modal_sub": "非公開の記憶とローカル絶対パスを自動除外し、電話番号・メール・ID・カード・APIキー・話者名を一貫した代号へマスクします。",
+      "export.format_label": "出力形式",
+      "export.fmt_md": "Markdown (.md)",
+      "export.fmt_jsonl": "JSONL (.jsonl)",
+      "export.fmt_txt": "テキスト (.txt)",
+      "export.opt_redact": "電話番号・メール・ID・カード・APIキー・IPを自動マスク",
+      "export.opt_alias": "話者名を全フィールド匿名化（自分 → [ME]、他者 → [PERSON_A]…）",
+      "export.opt_summary_only": "要約・ブックマーク・約束のみ出力（全文テキストを除く）",
+      "export.terms_label": "追加マスク語句（カンマ区切り・任意）",
+      "export.terms_placeholder": "例：社内プロジェクト名, 取引先名",
+      "export.preview_aria": "匿名エクスポートのプレビュー",
+      "export.loading": "匿名エクスポートを生成中…",
+      "export.meta": "記憶 {episodes} 件 · 約束 {commits} 件 · マスク {hits} 箇所",
+      "export.meta_private": "（非公開 {count} 件除外）",
+      "export.download_btn": "ファイルを保存",
+      "export.downloaded_toast": "ダウンロード開始：{file}",
+      "export.err": "匿名エクスポートに失敗：{error}"
     }
   }
   </script>
@@ -3053,7 +3213,7 @@
       const titleRow = el('div', 'entry-title-row');
       titleRow.append(
         el('h1', 'entry-title', info.md),
-        makeContextPackButton({ date: day.date })
+        makeHeaderActions({ date: day.date })
       );
       header.appendChild(titleRow);
 
@@ -3153,7 +3313,7 @@
       const titleRow = el('div', 'entry-title-row');
       titleRow.append(
         el('h1', 'entry-title', viewTitle),
-        makeContextPackButton({
+        makeHeaderActions({
           q: state.query,
           scene: state.activeScene,
           person: state.activeSpeaker,
@@ -3235,7 +3395,7 @@
         const titleRow = el('div', 'entry-title-row');
         titleRow.append(
           el('h1', 'entry-title', t('digest.title', { label: periodLabel })),
-          makeContextPackButton({
+          makeHeaderActions({
             date_from: d.period.start_date,
             date_to: d.period.end_date,
           })
@@ -3603,7 +3763,7 @@
       const titleRow = el('div', 'entry-title-row');
       titleRow.append(
         el('h1', 'entry-title', profile.name),
-        makeContextPackButton({ person: profile.name })
+        makeHeaderActions({ person: profile.name })
       );
       header.appendChild(titleRow);
       header.appendChild(el('div', 'entry-meta', profile.last_seen ? t('person.last_seen', { date: profile.last_seen }) : t('person.no_date')));
@@ -3659,6 +3819,20 @@
       btn.title = t('pack.btn_title');
       btn.addEventListener('click', () => openContextPackModal(scope));
       return btn;
+    }
+
+    function makeExportButton(scope) {
+      const btn = el('button', 'pill-btn pack-trigger-btn', t('export.btn'));
+      btn.type = 'button';
+      btn.title = t('export.btn_title');
+      btn.addEventListener('click', () => openExportModal(scope));
+      return btn;
+    }
+
+    function makeHeaderActions(scope) {
+      const wrap = el('div', 'header-actions');
+      wrap.append(makeContextPackButton(scope), makeExportButton(scope));
+      return wrap;
     }
 
     async function refreshContextPackPreview() {
@@ -3819,6 +3993,110 @@
     document.getElementById('contextPackModal')?.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'contextPackModal') closeContextPackModal();
     });
+
+    /* Privacy-Redacted Export Native <dialog> Controller */
+    let currentExportScope = {};
+    let exportReqSeq = 0;
+    let lastExportFilename = 'voice-export.md';
+    let exportTermsDebounce = null;
+
+    function buildExportParams(download = false) {
+      const params = new URLSearchParams();
+      params.set('format', document.getElementById('exportFormatSelect')?.value || 'markdown');
+      params.set('redact', document.getElementById('exportRedactChk')?.checked ? '1' : '0');
+      params.set('alias_speakers', document.getElementById('exportAliasChk')?.checked ? '1' : '0');
+      params.set('summary_only', document.getElementById('exportSummaryOnlyChk')?.checked ? '1' : '0');
+      const terms = (document.getElementById('exportTermsInput')?.value || '').trim();
+      if (terms) params.set('redact_terms', terms);
+      if (download) params.set('download', '1');
+      for (const key of ['q', 'person', 'scene', 'date', 'date_from', 'date_to', 'days']) {
+        const val = currentExportScope[key];
+        if (val !== undefined && val !== null && String(val).trim() !== '') {
+          params.set(key, String(val).trim());
+        }
+      }
+      return params;
+    }
+
+    async function refreshExportPreview() {
+      const seq = ++exportReqSeq;
+      const area = document.getElementById('exportPreviewText');
+      const metaEl = document.getElementById('exportMetaInfo');
+      if (!area) return;
+      area.value = t('export.loading');
+      if (metaEl) metaEl.textContent = '';
+
+      try {
+        const data = await fetchJson(`/api/export?${buildExportParams(false).toString()}`);
+        if (seq !== exportReqSeq) return;
+        area.value = data.rendered_text || '';
+        lastExportFilename = data.suggested_filename || 'voice-export.md';
+        if (metaEl) {
+          let metaText = t('export.meta', {
+            episodes: data.episodes_count,
+            commits: data.commitments_count,
+            hits: data.total_redactions,
+          });
+          if (data.withheld_private_memories > 0) {
+            metaText += t('export.meta_private', { count: data.withheld_private_memories });
+          }
+          metaEl.textContent = metaText;
+        }
+      } catch (err) {
+        if (seq !== exportReqSeq) return;
+        area.value = '';
+        if (metaEl) metaEl.textContent = t('export.err', { error: err.message });
+      }
+    }
+
+    function openExportModal(scope = {}) {
+      currentExportScope = { ...scope };
+      const dialog = document.getElementById('exportModal');
+      if (!dialog) return;
+      if (typeof dialog.showModal === 'function' && !dialog.open) {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+      refreshExportPreview();
+    }
+
+    document.getElementById('exportFormatSelect')?.addEventListener('change', refreshExportPreview);
+    document.getElementById('exportRedactChk')?.addEventListener('change', refreshExportPreview);
+    document.getElementById('exportAliasChk')?.addEventListener('change', refreshExportPreview);
+    document.getElementById('exportSummaryOnlyChk')?.addEventListener('change', refreshExportPreview);
+    document.getElementById('exportTermsInput')?.addEventListener('input', () => {
+      if (exportTermsDebounce) clearTimeout(exportTermsDebounce);
+      exportTermsDebounce = setTimeout(refreshExportPreview, 260);
+    });
+    document.getElementById('exportDownloadBtn')?.addEventListener('click', () => {
+      const url = `/api/export?${buildExportParams(true).toString()}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = lastExportFilename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(t('export.downloaded_toast', { file: lastExportFilename }));
+    });
+    document.getElementById('exportModal')?.addEventListener('close', (e) => {
+      e.currentTarget.returnValue = '';
+    });
+
+    // Progressive fallback for <dialog closedby="any"> on browsers without closedBy support
+    if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener('pointerup', (e) => {
+          if (pressedOutside && outside(e, dialog)) dialog.close();
+        });
+      }
+    }
 
     function openQuickHotwordModal(selectedTypo = '', lineContext = '') {
       const modal = document.getElementById('hotwordModal');

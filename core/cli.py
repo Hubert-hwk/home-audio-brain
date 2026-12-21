@@ -1183,6 +1183,74 @@ def cmd_pack(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    """导出可分享的 Markdown / JSONL / TXT 归档（支持 PII 脱敏与说话人代号化）."""
+    import json
+
+    from core.exporter import export_memories, validate_export_output_path
+    from core.memory import open_memory_store
+
+    config = load_config()
+    store = open_memory_store(config)
+
+    # `--redact` 开启 PII 脱敏；若用户显式传 `--no-redact` 则关闭
+    redact_enabled = bool(args.redact) and not bool(args.no_redact)
+    if not args.redact and not args.no_redact:
+        # 默认开启脱敏护栏，避免意外明文导出敏感信息
+        redact_enabled = True
+
+    try:
+        result = export_memories(
+            store,
+            query=args.query or "",
+            person=args.person,
+            scene=args.scene,
+            date=args.date,
+            date_from=args.date_from,
+            date_to=args.date_to,
+            days=args.days,
+            output_format=args.format,
+            redact=redact_enabled,
+            alias_speakers=bool(args.alias_speakers),
+            redact_terms=args.redact_terms,
+            summary_only=bool(args.summary_only),
+            include_private=bool(args.include_private),
+            limit=args.limit,
+        )
+    except ValueError as exc:
+        print(f"导出参数错误：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    if args.output:
+        try:
+            out_path = validate_export_output_path(
+                Path(args.output),
+                protected_paths=(config.paths.memory_db, config.paths.db),
+            )
+        except ValueError as exc:
+            print(f"导出路径错误：{exc}", file=sys.stderr)
+            return _EXIT_ERROR
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(result.rendered_text, encoding="utf-8")
+        if args.json_output:
+            payload = result.to_dict(include_text=False)
+            payload["output_path"] = str(out_path)
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(
+                f"[OK] 已导出至：{out_path}（格式={result.format}，"
+                f"记忆 {result.episodes_count} 段，承诺 {result.commitments_count} 条，"
+                f"脱敏 {result.total_redactions} 处，屏蔽私密 {result.withheld_private_memories} 段）"
+            )
+        return _EXIT_OK
+
+    if args.json_output:
+        print(json.dumps(result.to_dict(include_text=True), ensure_ascii=False, indent=2))
+    else:
+        print(result.rendered_text, end="")
+    return _EXIT_OK
+
+
 def cmd_digest(args: argparse.Namespace) -> int:
     """生成周度/周期复盘、语音情绪光谱与承诺拖延雷达."""
     import json
@@ -1815,6 +1883,63 @@ def build_parser() -> argparse.ArgumentParser:
     p_pack.add_argument("-o", "--output", default=None, help="将上下文包写入文件而非打印到终端")
     p_pack.add_argument("--json", dest="json_output", action="store_true", help="输出包含元数据的完整 JSON")
     p_pack.set_defaults(func=cmd_pack)
+
+    p_export = sub.add_parser(
+        "export",
+        help="隐私脱敏导出语音记忆与承诺（默认剔除私密记忆与本机路径，支持手机号/邮箱/证件/卡号/密钥与说话人代号脱敏）",
+    )
+    p_export.add_argument("query", nargs="?", default="", help="可选检索主题（留空默认导出近 30 天）")
+    p_export.add_argument("--person", default=None, help="按说话人或承诺相关人物过滤")
+    p_export.add_argument(
+        "--scene",
+        default=None,
+        choices=["monologue", "social", "meeting", "ambient"],
+        help="按场景过滤",
+    )
+    p_export.add_argument("--date", default=None, help="指定单日（YYYY-MM-DD）")
+    p_export.add_argument("--date-from", default=None, help="起始日期（YYYY-MM-DD）")
+    p_export.add_argument("--date-to", default=None, help="结束日期（YYYY-MM-DD）")
+    p_export.add_argument("--days", type=int, default=None, help="导出最近 N 天")
+    p_export.add_argument("--limit", type=int, default=200, help="最多导出记忆段数（默认 200）")
+    p_export.add_argument(
+        "--format",
+        default="markdown",
+        choices=["markdown", "jsonl", "txt"],
+        help="导出格式：markdown（默认）/ jsonl / txt",
+    )
+    p_export.add_argument(
+        "--redact",
+        action="store_true",
+        help="启用确定性 PII 敏感信息脱敏（手机号/邮箱/身份证/银行卡/API Key/IP，默认已开启）",
+    )
+    p_export.add_argument(
+        "--no-redact",
+        action="store_true",
+        help="显式关闭 PII 敏感信息正则脱敏",
+    )
+    p_export.add_argument(
+        "--alias-speakers",
+        action="store_true",
+        help="将说话人姓名全字段匿名代号化（本人 -> [ME]，他人 -> [PERSON_A]/[PERSON_B]…）",
+    )
+    p_export.add_argument(
+        "--redact-terms",
+        default="",
+        help="额外自定义敏感词（逗号分隔，如 内部项目,某客户，统一脱敏为 [TERM_N]）",
+    )
+    p_export.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="仅导出摘要、口头标记与承诺，不包含原始对话全文",
+    )
+    p_export.add_argument(
+        "--include-private",
+        action="store_true",
+        help="显式允许包含 private 私密记忆与连带承诺",
+    )
+    p_export.add_argument("-o", "--output", default=None, help="导出文件路径（自动校验不覆盖核心数据库与 .env）")
+    p_export.add_argument("--json", dest="json_output", action="store_true", help="输出结构化导出结果 JSON")
+    p_export.set_defaults(func=cmd_export)
 
     p_digest = sub.add_parser(
         "digest",
