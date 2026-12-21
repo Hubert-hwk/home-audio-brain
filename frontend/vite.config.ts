@@ -36,10 +36,11 @@ function habSingleFilePlugin(): Plugin {
     writeBundle(_options, bundle) {
       const htmlAsset = bundle['index.html'];
       if (htmlAsset && htmlAsset.type === 'asset') {
-        const content =
+        const content = (
           typeof htmlAsset.source === 'string'
             ? htmlAsset.source
-            : Buffer.from(htmlAsset.source).toString('utf-8');
+            : Buffer.from(htmlAsset.source).toString('utf-8')
+        ).replaceAll('\r\n', '\n');
         fs.writeFileSync(OUT_HTML, content, 'utf-8');
       }
     },

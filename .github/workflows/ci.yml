@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
 
       - name: Sync dev & crypto dependencies
-        run: uv pip install --system -e ".[dev,crypto]"
+        run: uv pip install --system --break-system-packages -e ".[dev,crypto]"
 
       - name: Run Ruff lint
         run: ruff check core tests scripts
@@ -72,7 +72,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies (dev + crypto)
-        run: uv pip install --system -e ".[dev,crypto]"
+        run: uv pip install --system --break-system-packages -e ".[dev,crypto]"
 
       - name: Run unit tests
         run: pytest -q
