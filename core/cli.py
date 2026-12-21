@@ -1136,6 +1136,53 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return _EXIT_OK
 
 
+def cmd_pack(args: argparse.Namespace) -> int:
+    """按主题、人物或时间窗口打包遵守 Token 预算且默认隔离私密的 Agent 上下文包."""
+    import json
+
+    from core.context_pack import build_context_pack
+    from core.memory import open_memory_store
+
+    config = load_config()
+    store = open_memory_store(config)
+    try:
+        pack = build_context_pack(
+            store,
+            query=args.query or "",
+            person=args.person,
+            scene=args.scene,
+            date=args.date,
+            date_from=args.date_from,
+            date_to=args.date_to,
+            days=args.days,
+            max_tokens=args.max_tokens,
+            output_format=args.format,
+            include_private=bool(args.include_private),
+            include_quotes=not bool(args.no_quotes),
+        )
+    except ValueError as exc:
+        print(f"打包参数错误：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    if args.output:
+        out_path = Path(args.output).expanduser().resolve()
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(pack.rendered_text + "\n", encoding="utf-8")
+        if not args.json_output:
+            print(
+                f"[OK] 上下文包已写入：{out_path}（格式={pack.format}，"
+                f"估算 {pack.estimated_tokens}/{pack.max_tokens} tokens，"
+                f"记忆 {len(pack.episodes)} 段，承诺 {len(pack.commitments)} 条）"
+            )
+            return _EXIT_OK
+
+    if args.json_output:
+        print(json.dumps(pack.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        print(pack.rendered_text)
+    return _EXIT_OK
+
+
 def cmd_digest(args: argparse.Namespace) -> int:
     """生成周度/周期复盘、语音情绪光谱与承诺拖延雷达."""
     import json
@@ -1739,6 +1786,35 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_demo.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON（配合 --seed-only）")
     p_demo.set_defaults(func=cmd_demo)
+
+    p_pack = sub.add_parser(
+        "pack",
+        help="生成遵守 Token 预算且自动隔离私密记忆的 AI Agent 上下文包（支持 Markdown / Claude XML / JSON）",
+    )
+    p_pack.add_argument("query", nargs="?", default="", help="可选检索主题或自然语言查询（留空默认打包近 7 天）")
+    p_pack.add_argument("--person", default=None, help="按说话人或承诺相关人物过滤")
+    p_pack.add_argument(
+        "--scene",
+        default=None,
+        choices=["monologue", "social", "meeting", "ambient"],
+        help="按场景过滤",
+    )
+    p_pack.add_argument("--date", default=None, help="指定单日（YYYY-MM-DD）")
+    p_pack.add_argument("--date-from", default=None, help="起始日期（YYYY-MM-DD）")
+    p_pack.add_argument("--date-to", default=None, help="结束日期（YYYY-MM-DD）")
+    p_pack.add_argument("--days", type=int, default=None, help="打包最近 N 天")
+    p_pack.add_argument("--max-tokens", type=int, default=2400, help="Token 预算上限（250~32000，默认 2400）")
+    p_pack.add_argument(
+        "--format",
+        default="markdown",
+        choices=["markdown", "xml", "json"],
+        help="输出格式：markdown（通用）/ xml（Claude 友好）/ json",
+    )
+    p_pack.add_argument("--no-quotes", action="store_true", help="仅打包摘要与承诺，不附带原声原句")
+    p_pack.add_argument("--include-private", action="store_true", help="显式允许包含 private 私密记忆与关联承诺")
+    p_pack.add_argument("-o", "--output", default=None, help="将上下文包写入文件而非打印到终端")
+    p_pack.add_argument("--json", dest="json_output", action="store_true", help="输出包含元数据的完整 JSON")
+    p_pack.set_defaults(func=cmd_pack)
 
     p_digest = sub.add_parser(
         "digest",

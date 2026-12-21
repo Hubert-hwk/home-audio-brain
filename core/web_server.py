@@ -34,6 +34,7 @@ from core.audio_source import (
     parse_recorded_timestamp,
     write_source_meta,
 )
+from core.context_pack import build_context_pack
 from core.digest import build_digest
 from core.emotions import analyze_mood_for_memories
 from core.hotwords import (
@@ -599,6 +600,35 @@ class MemoryWebApp:
         )
         return report.to_dict()
 
+    def get_context_pack(
+        self,
+        *,
+        query: str = "",
+        person: str | None = None,
+        scene: str | None = None,
+        date: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        days: int | None = None,
+        max_tokens: int = 2400,
+        output_format: str = "markdown",
+    ) -> dict[str, Any]:
+        """构建只读 AI 上下文包（Web 接口硬性锁定 include_private=False 防局域网私密外泄）."""
+        pack = build_context_pack(
+            self._store,
+            query=query,
+            person=person,
+            scene=scene,
+            date=date,
+            date_from=date_from,
+            date_to=date_to,
+            days=days,
+            max_tokens=max_tokens,
+            output_format=output_format,
+            include_private=False,
+        )
+        return pack.to_dict()
+
     def upload_audio(
         self,
         *,
@@ -932,6 +962,33 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
 
                 if path == "/api/hotwords":
                     self._send_json(app.list_hotwords())
+                    return
+
+                if path == "/api/pack":
+                    q = qs.get("q", [""])[0]
+                    person = qs.get("person", [None])[0]
+                    scene = qs.get("scene", [None])[0]
+                    date = qs.get("date", [None])[0]
+                    date_from = qs.get("date_from", [None])[0]
+                    date_to = qs.get("date_to", [None])[0]
+                    days_raw = qs.get("days", [None])[0]
+                    tok_raw = qs.get("max_tokens", ["2400"])[0]
+                    fmt = qs.get("format", ["markdown"])[0]
+                    days_val = int(days_raw) if (days_raw and days_raw.isdigit()) else None
+                    max_tok = int(tok_raw) if tok_raw.isdigit() else 2400
+                    self._send_json(
+                        app.get_context_pack(
+                            query=q,
+                            person=person,
+                            scene=scene,
+                            date=date,
+                            date_from=date_from,
+                            date_to=date_to,
+                            days=days_val,
+                            max_tokens=max_tok,
+                            output_format=fmt,
+                        )
+                    )
                     return
 
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)

@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-158%20passed-2ea44f.svg?style=flat-square)](#テスト)
+[![Tests](https://img.shields.io/badge/Tests-174%20passed-2ea44f.svg?style=flat-square)](#テスト)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#プライバシーとデータ所有権)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -52,7 +52,7 @@ Agent: → list_open_commitments(person="田中") / search_voice_memory を自�
 | :--- | :---: | :---: | :---: |
 | **月額課金** | **¥0（MIT オープンソース）** | 月額 \$19–\$29 | 無料 / 従量課金 |
 | **録音品質** | **32-bit float / 48kHz** + **WASAPI 会議デュアルトラック** | Bluetooth 低ビットレート | スマホマイクのみ |
-| **AI エージェント連携** | **MCP 6 ツール + CLI `--json` + `SKILL.md`** | 専用アプリ内に閉鎖 | 手動 Webhook |
+| **AI エージェント連携** | **MCP 7 ツール + CLI `--json` + `SKILL.md`** | 専用アプリ内に閉鎖 | 手動 Webhook |
 | **話者声紋学習** | **Web UI ワンクリック割り当て + `--merge`** | クラウド依存 | 端末ローカル限定 |
 | **データ所有権** | **Markdown + 単一 SQLite + ワンクリック完全消去** | クラウドロックイン | モバイルサンドボックス |
 
@@ -69,7 +69,7 @@ python -m venv .venv
 # 30秒ゼロハードウェア・デモ体験（マイク / FFmpeg / PyTorch / API Key 不要・完全隔離）
 pip install -e ".[dev]"
 python -m core.cli demo --open   # 隔離サンドボックスを http://127.0.0.1:8766 で起動
-pytest -q                        # 158 件の純粋 CPU テストを実行
+pytest -q                        # 174 件の純粋 CPU テストを実行
 
 # フル構成（ローカル ASR + デスクトップ WASAPI デュアルトラック録音）
 pip install -e ".[asr,desktop]"
@@ -98,6 +98,7 @@ python -m core.cli digest --week current --save   # 週次レビュー・音声�
 python -m core.cli backup -o ./brain.hab.enc --encrypt   # AES-256-GCM 暗号化スナップショット作成
 python -m core.cli restore ./brain.hab.enc --dry-run     # SHA-256 検証＆復元プレビュー
 python -m core.cli hotwords apply-history --apply   # ホットワード辞書を過去ログ・日記へ一括反映
+python -m core.cli pack "田中" --format xml --max-tokens 2400   # トークン予算厳守・非公開自動除外の AI コンテキストパック
 docker compose up -d   # Docker / HomeLab 一括起動（詳細は docs/docker-guide.md・CHANGELOG.md）
 ```
 
@@ -110,7 +111,7 @@ docker compose up -d   # Docker / HomeLab 一括起動（詳細は docs/docker-g
 ## 🧪 テスト
 
 ```bash
-pytest -q   # 158 件の純粋 CPU ユニットテストを実行
+pytest -q   # 174 件の純粋 CPU ユニットテストを実行
 ```
 
 ## 🌟 Star History

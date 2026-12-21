@@ -26,7 +26,11 @@ python -m core.cli commitments list --status open --json
 python -m core.cli commitments done 12 --json
 python -m core.cli person 老王 --json
 
-# 4. Check overall archive stats, hotwords, and registered speakers
+# 4. Assemble a single-call token-budgeted context briefing (auto-redacts private memories)
+python -m core.cli pack "关键词" --max-tokens 2400 --json
+python -m core.cli pack --person 老王 --format xml
+
+# 5. Check overall archive stats, hotwords, and registered speakers
 python -m core.cli status --json
 python -m core.cli hotwords list --json
 ```
@@ -40,6 +44,7 @@ If the `home-audio-brain` MCP server is connected, call these tools directly:
 - `get_memory_stats()`
 - `list_open_commitments(person?, status?, limit?)`
 - `get_person_history(name, limit?)`
+- `build_context_pack(query?, person?, scene?, date?, date_from?, date_to?, days?, max_tokens=2400, format="markdown")`
 
 ### Option 3: Local HTTP REST API (When `python -m core.cli web` is Running)
 
@@ -50,6 +55,7 @@ If the `home-audio-brain` MCP server is connected, call these tools directly:
 - `GET http://127.0.0.1:8765/api/search?q=<keyword>&speaker=<name>&scene=<scene>`
 - `GET http://127.0.0.1:8765/api/commitments?status=open&person=<name>`
 - `GET http://127.0.0.1:8765/api/people` / `GET http://127.0.0.1:8765/api/person/<name>`
+- `GET http://127.0.0.1:8765/api/pack?q=<keyword>&person=<name>&days=7&max_tokens=2400&format=markdown`
 
 ## Guidelines
 

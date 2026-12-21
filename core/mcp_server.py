@@ -3,13 +3,14 @@
 让本机任意支持 MCP 的 Agent（Antigravity、Codex、Claude Code、Hermes 等）
 都能直接检索与调用你的个人语音记忆库，而不必人工翻文件夹。
 
-暴露 6 个默认只读工具：
+暴露 7 个默认只读工具：
 - search_voice_memory   : 按关键词/场景/日期/人物全文搜索语音记忆
 - get_day_memories      : 获取某一天的全部语音记忆时间线（含原文）
 - list_recent_memories  : 列出最近的语音记忆片段
 - get_memory_stats      : 查看记忆库总量、总时长、待摘要数与场景分布
 - list_open_commitments : 查询口头承诺与待办闭环列表
 - get_person_history    : 查询指定人物的互动档案与未闭环承诺
+- build_context_pack    : 按主题/人物/时间窗口单次打包遵守 Token 预算且剔除私密项的高信噪比上下文包
 
 通过 `--allow-write` 或 `MCP_ALLOW_WRITE=true` 显式开启后，额外暴露 3 个受控写工具：
 - import_memory_analysis   : 回写外部 Agent 的结构化摘要、场景、说话人重映射与承诺
@@ -31,6 +32,7 @@ from typing import Any, Final, TextIO
 
 from core import __version__
 from core.analysis_import import apply_analysis_payload
+from core.context_pack import build_context_pack
 from core.memory import MemoryStore
 from core.settings import load_config
 
@@ -169,6 +171,58 @@ _TOOLS: Final[list[dict[str, Any]]] = [
                 },
             },
             "required": ["name"],
+        },
+    },
+    {
+        "name": "build_context_pack",
+        "description": (
+            "Assemble a token-budgeted, privacy-filtered context briefing (open commitments + "
+            "episode summaries + key timestamped quotes) in a single call by topic, person, or date window."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Optional topic or natural-language query (defaults to recent 7 days if omitted).",
+                },
+                "person": {
+                    "type": "string",
+                    "description": "Optional speaker/person filter.",
+                },
+                "scene": {
+                    "type": "string",
+                    "enum": ["monologue", "social", "meeting", "ambient"],
+                    "description": "Optional scene filter.",
+                },
+                "date": {
+                    "type": "string",
+                    "description": "Optional single date filter (YYYY-MM-DD).",
+                },
+                "date_from": {
+                    "type": "string",
+                    "description": "Optional start date (YYYY-MM-DD).",
+                },
+                "date_to": {
+                    "type": "string",
+                    "description": "Optional end date (YYYY-MM-DD).",
+                },
+                "days": {
+                    "type": "integer",
+                    "description": "Optional lookback window in days (e.g. 7 or 14).",
+                },
+                "max_tokens": {
+                    "type": "integer",
+                    "default": 2400,
+                    "description": "Token budget ceiling (250-32000, default 2400).",
+                },
+                "format": {
+                    "type": "string",
+                    "enum": ["markdown", "xml", "json"],
+                    "default": "markdown",
+                    "description": "Rendered context format ('markdown', 'xml', or 'json').",
+                },
+            },
         },
     },
 ]
@@ -371,6 +425,26 @@ class MemoryMcpServer:
             person_name = str(args.get("name", "")).strip()
             limit = max(1, min(30, int(args.get("limit", 15))))
             return self._store.get_person_profile(person_name, limit=limit)
+
+        if name == "build_context_pack":
+            days_raw = args.get("days")
+            days_val = int(days_raw) if days_raw is not None else None
+            max_tok = int(args.get("max_tokens", 2400))
+            fmt = str(args.get("format") or "markdown")
+            pack = build_context_pack(
+                self._store,
+                query=str(args.get("query") or ""),
+                person=args.get("person"),
+                scene=args.get("scene"),
+                date=args.get("date"),
+                date_from=args.get("date_from"),
+                date_to=args.get("date_to"),
+                days=days_val,
+                max_tokens=max_tok,
+                output_format=fmt,
+                include_private=False,
+            )
+            return pack.to_dict()
 
         if name in _WRITE_TOOL_NAMES:
             if not self._allow_write:
