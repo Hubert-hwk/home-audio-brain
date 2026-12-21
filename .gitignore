@@ -1,6 +1,10 @@
 # ===== 本地开发规划与日志（仅本地留存，绝不推送 GitHub）=====
 .local-dev/
 
+# ===== 前端构建依赖与中间产物（仅提交单文件 core/web_ui.html）=====
+frontend/node_modules/
+frontend/dist/
+
 # ===== 数据与模型（绝不入库）=====
 data/
 models/
