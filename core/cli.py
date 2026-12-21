@@ -1255,19 +1255,25 @@ def cmd_person(args: argparse.Namespace) -> int:
 
 
 def cmd_hotwords(args: argparse.Namespace) -> int:
-    """查看或追加个人热词表."""
+    """管理个人热词词典或回刷历史同音错词."""
     import json
 
-    from core.hotwords import HotwordGlossary, add_hotword
+    from core.hotwords import (
+        HotwordGlossary,
+        apply_hotwords_to_history,
+        parse_aliases_input,
+        remove_hotword,
+        upsert_hotword,
+    )
+    from core.memory import open_memory_store
 
     config = load_config()
     hw_path = config.paths.effective_hotwords_path
-    if args.hw_action == "list":
+    action = args.hw_action
+
+    if action == "list":
         glossary = HotwordGlossary.from_file(hw_path)
-        items = [
-            {"canonical": e.canonical, "aliases": list(e.aliases)}
-            for e in glossary.entries
-        ]
+        items = [e.to_dict() for e in glossary.entries]
         if getattr(args, "json_output", False):
             print(
                 json.dumps(
@@ -1285,22 +1291,86 @@ def cmd_hotwords(args: argparse.Namespace) -> int:
             print(f"- {item['canonical']}{al}")
         return _EXIT_OK
 
-    aliases = [a.strip() for a in (args.alias or "").split(",") if a.strip()]
-    entry = add_hotword(hw_path, args.canonical, aliases)
-    if getattr(args, "json_output", False):
-        print(
-            json.dumps(
-                {
-                    "path": str(hw_path),
-                    "canonical": entry.canonical,
-                    "aliases": list(entry.aliases),
-                },
-                ensure_ascii=False,
-                indent=2,
+    if action == "remove":
+        try:
+            removed = remove_hotword(hw_path, args.canonical)
+        except ValueError as exc:
+            print(f"参数错误：{exc}", file=sys.stderr)
+            return _EXIT_ERROR
+        if getattr(args, "json_output", False):
+            print(
+                json.dumps(
+                    {"path": str(hw_path), "canonical": args.canonical.strip(), "removed": removed},
+                    ensure_ascii=False,
+                    indent=2,
+                )
             )
+        elif removed:
+            print(f"[OK] 已删除热词：{args.canonical.strip()}")
+        else:
+            print(f"未找到热词：{args.canonical.strip()}", file=sys.stderr)
+            return _EXIT_ERROR
+        return _EXIT_OK
+
+    if action == "apply-history":
+        store = open_memory_store(config)
+        report = apply_hotwords_to_history(
+            store,
+            config,
+            dry_run=not bool(args.apply),
+            days=max(0, int(args.days or 0)),
         )
+        if getattr(args, "json_output", False):
+            print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+            return _EXIT_OK
+        tag = "[dry-run 预览，加 --apply 正式写入] " if report.dry_run else "[已正式回刷] "
+        print(
+            f"{tag}扫描 {report.scanned_memories} 段记忆，"
+            f"命中 {report.affected_memories} 段（共替换 {report.total_replacements} 处，"
+            f"承诺 {report.commitments_updated} 条，Episode MD {report.episode_files_updated} 篇，"
+            f"每日日记 {report.daily_files_updated} 篇）"
+        )
+        for p in report.previews[:10]:
+            print(f"  - #{p.memory_id} ({p.recorded_date} {p.source_name}, {p.replacements} 处)")
+            print(f"      前: {p.sample_before}")
+            print(f"      后: {p.sample_after}")
+        return _EXIT_OK
+
+    # action == "add"
+    try:
+        aliases = parse_aliases_input(args.alias)
+        entry = upsert_hotword(
+            hw_path,
+            args.canonical,
+            aliases,
+            replace_aliases=bool(getattr(args, "replace", False)),
+        )
+    except ValueError as exc:
+        print(f"热词校验失败：{exc}", file=sys.stderr)
+        return _EXIT_ERROR
+
+    backfill_dict: dict[str, object] | None = None
+    if getattr(args, "apply_history", False):
+        store = open_memory_store(config)
+        bf_report = apply_hotwords_to_history(store, config, dry_run=False)
+        backfill_dict = bf_report.to_dict()
+
+    if getattr(args, "json_output", False):
+        payload: dict[str, object] = {
+            "path": str(hw_path),
+            "canonical": entry.canonical,
+            "aliases": list(entry.aliases),
+        }
+        if backfill_dict is not None:
+            payload["backfill"] = backfill_dict
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
         print(f"[OK] 已写入热词：{entry.canonical}（路径：{hw_path}）")
+        if backfill_dict is not None:
+            print(
+                f"[OK] 已同步回刷历史记忆：替换 {backfill_dict['total_replacements']} 处"
+                f"（影响 {backfill_dict['affected_memories']} 段记忆）"
+            )
     return _EXIT_OK
 
 
@@ -1715,17 +1785,33 @@ def build_parser() -> argparse.ArgumentParser:
     p_person.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
     p_person.set_defaults(func=cmd_person)
 
-    p_hw = sub.add_parser("hotwords", help="查看或添加个人专有名词热词表")
+    p_hw = sub.add_parser("hotwords", help="管理个人专有名词热词词典与历史同音错词回刷")
     hw_sub = p_hw.add_subparsers(dest="hw_action", required=True)
     p_hw_list = hw_sub.add_parser("list", help="列出当前热词表")
     p_hw_list.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
     p_hw_list.set_defaults(func=cmd_hotwords)
 
     p_hw_add = hw_sub.add_parser("add", help="新增或更新一条热词")
-    p_hw_add.add_argument("canonical", help="规范词（如 Antigravity 或 王建国）")
-    p_hw_add.add_argument("--alias", default="", help="常见同音错词，逗号分隔（如 王建国<=王建国,网建国）")
+    p_hw_add.add_argument("canonical", help="规范词（如 Antigravity 或 任务TODO表）")
+    p_hw_add.add_argument("--alias", default="", help="常见同音错词，逗号分隔（如 TODO表,图度表）")
+    p_hw_add.add_argument("--replace", action="store_true", help="用新别名列表覆盖旧别名（默认合并）")
+    p_hw_add.add_argument("--apply-history", action="store_true", help="保存后立即回刷全部历史记忆与日记")
     p_hw_add.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
     p_hw_add.set_defaults(func=cmd_hotwords)
+
+    p_hw_rm = hw_sub.add_parser("remove", help="删除一条热词")
+    p_hw_rm.add_argument("canonical", help="要删除的规范词")
+    p_hw_rm.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_hw_rm.set_defaults(func=cmd_hotwords)
+
+    p_hw_apply = hw_sub.add_parser(
+        "apply-history",
+        help="将当前热词表回刷到历史记忆、待办承诺与 Markdown 日记（默认 dry-run 预览）",
+    )
+    p_hw_apply.add_argument("--days", type=int, default=0, help="仅回刷近 N 天（0 表示全部历史，默认 0）")
+    p_hw_apply.add_argument("--apply", action="store_true", help="正式落盘写入（不加则仅预览影响范围）")
+    p_hw_apply.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON")
+    p_hw_apply.set_defaults(func=cmd_hotwords)
 
     p_listen = sub.add_parser("listen", help="桌面实时伴随收音（solo 独白防外放 / meeting 会议双轨）")
     p_listen.add_argument(

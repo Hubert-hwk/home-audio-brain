@@ -1047,6 +1047,51 @@ class MemoryStore:
             ).fetchone()
         return MemoryItem.from_row(row) if row is not None else None
 
+    def apply_hotword_updates_batch(
+        self,
+        memory_updates: list[tuple[int, str, str, str]],
+        commitment_updates: list[tuple[int, str]],
+    ) -> None:
+        """在单个 SQLite 事务中批量回刷记忆正文/摘要/口头标记与承诺内容（自动触发 FTS5 同步）."""
+        now = time.time()
+        with self._lock, self._connect() as conn:
+            if memory_updates:
+                conn.executemany(
+                    """
+                    UPDATE memories
+                    SET summary = ?, transcript = ?, bookmarks_json = ?
+                    WHERE id = ?
+                    """,
+                    [(s, t, b, mid) for mid, s, t, b in memory_updates],
+                )
+            if commitment_updates:
+                conn.executemany(
+                    """
+                    UPDATE commitments
+                    SET content = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    [(content, now, cid) for cid, content in commitment_updates],
+                )
+        if memory_updates and self._embedder is not None and self._embedder.enabled:
+            for mid, _, _, _ in memory_updates:
+                refreshed = self.get_memory(mid)
+                if refreshed is None:
+                    continue
+                doc = self._build_embedding_text(
+                    source_name=refreshed.source_name,
+                    speakers=refreshed.speakers,
+                    bookmarks=refreshed.bookmarks,
+                    summary=refreshed.summary,
+                    transcript=refreshed.transcript,
+                )
+                if doc:
+                    try:
+                        vec = self._embedder.embed(doc)
+                        self.upsert_embedding(mid, vec, self._embedder.model_name)
+                    except Exception as exc:  # noqa: BLE001
+                        logger.warning("热词回刷后重建记忆 #%d 向量跳过：%s", mid, exc)
+
     def list_commitments_for_memory(self, memory_id: int) -> list[CommitmentItem]:
         """按 memory_id 精确查询该条记忆下的全部承诺（无全局条数上限）."""
         with self._lock, self._connect() as conn:

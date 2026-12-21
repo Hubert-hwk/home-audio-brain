@@ -1103,6 +1103,103 @@
     }
     .demo-banner.show { display: flex; }
 
+    /* Hotword Dictionary & Historical Backfill View */
+    .hw-form {
+      display: grid;
+      gap: 12px;
+    }
+    .hw-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .hw-field label {
+      font-size: 0.8rem;
+      font-weight: 550;
+      color: var(--ink);
+    }
+    .hw-field input {
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--hairline);
+      background: var(--canvas);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.88rem;
+    }
+    .hw-field input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .hw-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .hw-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .hw-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 15px;
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .hw-item-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .hw-canon {
+      font-weight: 650;
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+    .hw-alias-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: var(--sidebar);
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    .hw-diff-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .hw-diff-row {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px dashed var(--hairline);
+      background: var(--canvas);
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+    .hw-diff-before {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+    .hw-diff-after {
+      color: var(--sage);
+      font-weight: 550;
+    }
+
     @media (max-width: 640px) {
       .entry-title { font-size: 1.65rem; }
       .diary-prose { padding: 16px 16px; }
@@ -1254,7 +1351,7 @@
     </main>
   </div>
 
-  <div class="modal-backdrop" id="assignModal" aria-hidden="true">
+  <div class="modal-backdrop" id="assignModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="assignTitle">
       <h3 class="modal-title" id="assignTitle" data-i18n="assign.title">指定说话人</h3>
       <p class="modal-sub" id="assignSub"></p>
@@ -1271,7 +1368,7 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="healthModal" aria-hidden="true">
+  <div class="modal-backdrop" id="healthModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="healthTitle">
       <h3 class="modal-title" id="healthTitle" data-i18n="health.title">系统健康诊断</h3>
       <p class="modal-sub" id="healthSub" data-i18n="health.checking">正在检测…</p>
@@ -1282,7 +1379,7 @@
     </div>
   </div>
 
-  <div class="modal-backdrop" id="uploadModal" aria-hidden="true">
+  <div class="modal-backdrop" id="uploadModal">
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="uploadTitle">
       <h3 class="modal-title" id="uploadTitle" data-i18n="upload.title">手机 / 快捷上传录音</h3>
       <p class="modal-sub" data-i18n="upload.sub">支持 wav / m4a / mp3 / opus / flac，上传后原子写入 inbox 并自动进入转写队列。</p>
@@ -1292,6 +1389,31 @@
         <button type="button" class="btn-ghost" id="uploadCancel" data-i18n="health.close">关闭</button>
         <button type="button" class="btn-primary" id="uploadSubmit" data-i18n="upload.submit">上传到 Inbox</button>
       </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="hotwordModal">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="hwModalTitle">
+      <h3 class="modal-title" id="hwModalTitle" data-i18n="hw.modal_title">快捷加入热词纠错</h3>
+      <p class="modal-sub" data-i18n="hw.modal_sub">先划选台词里的同音错词再点 ✎ 可自动填入；保存后可顺便修正全部历史记录。</p>
+      <p class="modal-sub" id="hwModalContext" style="font-style:italic;"></p>
+      <form id="hwQuickForm" class="hw-form">
+        <div class="hw-field">
+          <label for="hwQuickAlias" data-i18n="hw.alias_label">常见同音误识别词（逗号分隔，可留空）</label>
+          <input type="text" id="hwQuickAlias" name="aliases" data-i18n-placeholder="hw.alias_placeholder" autocomplete="off" />
+        </div>
+        <div class="hw-field">
+          <label for="hwQuickCanon" data-i18n="hw.canon_label">规范词（正确写法）</label>
+          <input type="text" id="hwQuickCanon" name="canonical" required data-i18n-placeholder="hw.canon_placeholder" autocomplete="off" />
+        </div>
+        <label class="modal-check" style="margin-bottom:4px;">
+          <input type="checkbox" id="hwQuickApplyHistory" checked />
+          <span data-i18n="hw.modal_apply_check">保存后立即回刷全部历史记忆与 Markdown 日记</span>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" id="hwQuickCancel" data-i18n="assign.cancel">取消</button>
+          <button type="submit" class="btn-primary" id="hwQuickSubmit" data-i18n="hw.save_btn">保存热词</button>
+        </div>
+      </form>
     </div>
   </div>
   <div class="audio-dock" id="audioDock" role="region" data-i18n-aria-label="audio.region_aria" aria-label="原声试听播放器">
@@ -1480,7 +1602,41 @@
       "upload.uploading": "正在上传…",
       "upload.dedup": "已存在相同内容：{file}（已自动跳过重复）",
       "upload.ok": "上传成功：{file}（已入队 #{id}）",
-      "upload.err": "上传失败：{error}"
+      "upload.err": "上传失败：{error}",
+      "nav.hotwords": "个人热词",
+      "hw.loading": "正在加载个人热词词典…",
+      "hw.kicker": "Deterministic ASR Correction",
+      "hw.title": "个人热词与历史纠偏",
+      "hw.subtitle": "当前共 {count} 条专有名词规则，新录音自动纠偏，亦可一键回刷历史错字",
+      "hw.form_add_title": "新增或更新热词",
+      "hw.form_edit_title": "正在编辑：{canon}",
+      "hw.canon_label": "规范词（正确写法）",
+      "hw.canon_placeholder": "如：SenseVoice、任务TODO表、林溪",
+      "hw.alias_label": "常见同音误识别词（逗号分隔，可留空）",
+      "hw.alias_placeholder": "如：森思沃斯, 声思沃斯",
+      "hw.save_btn": "保存热词",
+      "hw.cancel_edit": "取消编辑",
+      "hw.saved_toast": "已保存热词：{canon}",
+      "hw.deleted_toast": "已删除热词：{canon}",
+      "hw.delete_confirm": "确认删除热词“{canon}”？",
+      "hw.edit_btn": "编辑",
+      "hw.delete_btn": "删除",
+      "hw.no_alias": "仅大小写规范化",
+      "hw.empty": "当前还没有配置任何热词，可在上方添加专有名词或人名。",
+      "hw.backfill_title": "历史记忆与日记一键纠偏",
+      "hw.backfill_desc": "仅替换台词正文、摘要、待办承诺与 Markdown 正文，严格保护时间戳、说话人标签与 YAML 头。",
+      "hw.preview_btn": "预览历史纠偏影响",
+      "hw.previewing": "正在扫描历史记忆…",
+      "hw.apply_btn": "确认回刷（共 {hits} 处）",
+      "hw.applying": "正在写入数据库与日记…",
+      "hw.preview_clean": "已扫描 {scanned} 段历史记忆，未发现需要纠偏的同音错词。",
+      "hw.preview_summary": "预览结果：扫描 {scanned} 段记忆，将在 {affected} 段记忆中替换 {hits} 处（含承诺 {commits} 条、日记 Markdown {files} 篇）：",
+      "hw.apply_ok_toast": "历史回刷完成：共替换 {hits} 处（更新 {affected} 段记忆）",
+      "hw.err_toast": "热词操作失败：{error}",
+      "hw.quick_btn_aria": "从本句提取错词加入热词表",
+      "hw.modal_title": "快捷加入热词纠错",
+      "hw.modal_sub": "先划选台词里的同音错词再点 ✎ 可自动填入；保存后可顺便修正全部历史记录。",
+      "hw.modal_apply_check": "保存后立即回刷全部历史记忆与 Markdown 日记"
     },
     "en": {
       "page.title": "Home Audio Brain · Voice Diary",
@@ -1659,7 +1815,41 @@
       "upload.uploading": "Uploading…",
       "upload.dedup": "Duplicate detected: {file} (skipped)",
       "upload.ok": "Uploaded: {file} (queued #{id})",
-      "upload.err": "Upload failed: {error}"
+      "upload.err": "Upload failed: {error}",
+      "nav.hotwords": "Hotwords",
+      "hw.loading": "Loading personal hotword dictionary…",
+      "hw.kicker": "Deterministic ASR Correction",
+      "hw.title": "Hotword Dictionary & Backfill",
+      "hw.subtitle": "{count} active terms — auto-corrects new transcripts and backfills historical typos",
+      "hw.form_add_title": "Add or Update Hotword",
+      "hw.form_edit_title": "Editing: {canon}",
+      "hw.canon_label": "Canonical term (correct)",
+      "hw.canon_placeholder": "e.g. SenseVoice, Antigravity, Maya",
+      "hw.alias_label": "Misrecognized homophones / aliases (comma-separated, optional)",
+      "hw.alias_placeholder": "e.g. sense voice, sensvoice",
+      "hw.save_btn": "Save Hotword",
+      "hw.cancel_edit": "Cancel Edit",
+      "hw.saved_toast": "Saved hotword: {canon}",
+      "hw.deleted_toast": "Removed hotword: {canon}",
+      "hw.delete_confirm": "Remove hotword \"{canon}\"?",
+      "hw.edit_btn": "Edit",
+      "hw.delete_btn": "Delete",
+      "hw.no_alias": "Case normalization only",
+      "hw.empty": "No hotwords configured yet. Add names or technical terms above.",
+      "hw.backfill_title": "Historical Memory & Journal Backfill",
+      "hw.backfill_desc": "Safely updates transcript text, summaries, commitments, and Markdown prose while preserving timestamps, speaker tags, and YAML frontmatter.",
+      "hw.preview_btn": "Preview Historical Impact",
+      "hw.previewing": "Scanning historical memories…",
+      "hw.apply_btn": "Apply Backfill ({hits} replacements)",
+      "hw.applying": "Updating database & journals…",
+      "hw.preview_clean": "Scanned {scanned} memories — no matching typos found.",
+      "hw.preview_summary": "Preview: scanned {scanned} memories — {hits} replacements across {affected} memories ({commits} commitments, {files} Markdown files):",
+      "hw.apply_ok_toast": "Backfill complete: {hits} replacements across {affected} memories",
+      "hw.err_toast": "Hotword action failed: {error}",
+      "hw.quick_btn_aria": "Add typo from this line to hotwords",
+      "hw.modal_title": "Quick Hotword Correction",
+      "hw.modal_sub": "Tip: highlight a typo before clicking ✎ to pre-fill it, then save and optionally backfill history.",
+      "hw.modal_apply_check": "Immediately backfill all historical memories & Markdown journals"
     },
     "ja": {
       "page.title": "Home Audio Brain · 音声日記",
@@ -1838,7 +2028,41 @@
       "upload.uploading": "アップロード中…",
       "upload.dedup": "同一内容が存在します：{file}（スキップ）",
       "upload.ok": "アップロード完了：{file}（キュー #{id}）",
-      "upload.err": "アップロード失敗：{error}"
+      "upload.err": "アップロード失敗：{error}",
+      "nav.hotwords": "ホットワード",
+      "hw.loading": "ホットワード辞書を読み込み中…",
+      "hw.kicker": "Deterministic ASR Correction",
+      "hw.title": "ホットワード辞書と履歴一括補正",
+      "hw.subtitle": "登録済み {count} 件 — 新規録音の自動補正と過去ログの一括修正に対応",
+      "hw.form_add_title": "ホットワードを追加・更新",
+      "hw.form_edit_title": "編集中：{canon}",
+      "hw.canon_label": "正規表記（正しい語句）",
+      "hw.canon_placeholder": "例：SenseVoice、Antigravity、佐藤",
+      "hw.alias_label": "よくある誤変換・同音異義語（カンマ区切り・任意）",
+      "hw.alias_placeholder": "例：センスボイス, せんすぼいす",
+      "hw.save_btn": "保存する",
+      "hw.cancel_edit": "編集をキャンセル",
+      "hw.saved_toast": "ホットワードを保存しました：{canon}",
+      "hw.deleted_toast": "ホットワードを削除しました：{canon}",
+      "hw.delete_confirm": "ホットワード「{canon}」を削除しますか？",
+      "hw.edit_btn": "編集",
+      "hw.delete_btn": "削除",
+      "hw.no_alias": "大文字・小文字の正規化のみ",
+      "hw.empty": "ホットワードがまだ登録されていません。上のフォームから追加できます。",
+      "hw.backfill_title": "過去の記憶・日記への一括反映",
+      "hw.backfill_desc": "タイムスタンプ・話者タグ・YAMLヘッダーを保護したまま、本文・要約・約束・Markdownを一括補正します。",
+      "hw.preview_btn": "履歴への影響をプレビュー",
+      "hw.previewing": "過去の記憶をスキャン中…",
+      "hw.apply_btn": "一括補正を実行（計 {hits} 箇所）",
+      "hw.applying": "データベースと日記を更新中…",
+      "hw.preview_clean": "{scanned} 件の記憶をスキャンしました。修正対象の誤字はありません。",
+      "hw.preview_summary": "プレビュー：{scanned} 件中 {affected} 件の記憶で計 {hits} 箇所を補正予定（約束 {commits} 件・Markdown {files} ファイル）：",
+      "hw.apply_ok_toast": "一括補正が完了しました：{affected} 件の記憶で計 {hits} 箇所を更新",
+      "hw.err_toast": "ホットワード操作に失敗：{error}",
+      "hw.quick_btn_aria": "この行の誤変換をホットワードに追加",
+      "hw.modal_title": "クイック・ホットワード登録",
+      "hw.modal_sub": "ヒント：誤字を選択してから ✎ を押すと自動入力されます。保存と同時に過去ログも修正可能です。",
+      "hw.modal_apply_check": "保存後に過去の記憶と Markdown 日記も一括補正する"
     }
   }
   </script>
@@ -2312,6 +2536,19 @@
               playAudioSnippet(memoryId, parseTsToSec(ts), `${ts} · ${spk}`, row);
             });
             textWrap.appendChild(playBtn);
+
+            const hwBtn = el('button', 'play-line-btn');
+            hwBtn.type = 'button';
+            hwBtn.setAttribute('aria-label', t('hw.quick_btn_aria'));
+            hwBtn.title = t('hw.quick_btn_aria');
+            const hwIcon = el('span', '', '✎');
+            hwIcon.setAttribute('aria-hidden', 'true');
+            hwBtn.appendChild(hwIcon);
+            hwBtn.addEventListener('click', () => {
+              const selected = (window.getSelection && window.getSelection().toString().trim()) || '';
+              openQuickHotwordModal(selected, txt);
+            });
+            textWrap.appendChild(hwBtn);
           }
           row.appendChild(textWrap);
         } else {
@@ -2407,13 +2644,29 @@
           loadDigestView(state.digestMode || 'week:current');
         });
         actionNav.appendChild(wBtn);
+
+        const isHw = state.activeView === 'hotwords';
+        const hBtn = el('button', isHw ? 'nav-item active' : 'nav-item');
+        hBtn.type = 'button';
+        hBtn.appendChild(el('span', 'nav-left', t('nav.hotwords')));
+        hBtn.appendChild(el('span', 'nav-count', state.hotwordsCount !== undefined ? String(state.hotwordsCount) : '·'));
+        hBtn.addEventListener('click', () => {
+          state.activeView = 'hotwords';
+          state.activeScene = '';
+          state.activeSpeaker = '';
+          state.query = '';
+          closeDrawer({ restoreFocus: false });
+          renderSidebarNav();
+          loadHotwordsView();
+        });
+        actionNav.appendChild(hBtn);
       }
 
       const sceneNav = document.getElementById('sceneNav');
       sceneNav.replaceChildren();
       const byScene = (state.stats && state.stats.by_scene) || {};
       for (const scId of SCENE_IDS) {
-        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'digest' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === scId;
+        const isActive = state.activeView !== 'commitments' && state.activeView !== 'discover' && state.activeView !== 'digest' && state.activeView !== 'hotwords' && state.activeView !== 'person' && !state.query && !state.activeSpeaker && state.activeScene === scId;
         const btn = el('button', isActive ? 'nav-item active' : 'nav-item');
         btn.type = 'button';
         btn.appendChild(el('span', 'nav-left', sceneLabel(scId)));
@@ -3183,10 +3436,290 @@
       root.appendChild(sec2);
     }
 
+    function openQuickHotwordModal(selectedTypo = '', lineContext = '') {
+      const modal = document.getElementById('hotwordModal');
+      const aliasInp = document.getElementById('hwQuickAlias');
+      const canonInp = document.getElementById('hwQuickCanon');
+      const ctxEl = document.getElementById('hwModalContext');
+      if (!modal || !aliasInp || !canonInp) return;
+      const cleanSel = (selectedTypo.length <= 40 ? selectedTypo : '').replace(/[\r\n=]/g, '').trim();
+      aliasInp.value = cleanSel;
+      canonInp.value = '';
+      if (ctxEl) ctxEl.textContent = lineContext ? `“${lineContext.slice(0, 90)}”` : '';
+      modal.classList.add('open');
+      if (cleanSel) canonInp.focus();
+      else aliasInp.focus();
+    }
+
+    document.getElementById('hwQuickCancel')?.addEventListener('click', () => {
+      document.getElementById('hotwordModal')?.classList.remove('open');
+    });
+    document.getElementById('hwQuickForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const aliasInp = document.getElementById('hwQuickAlias');
+      const canonInp = document.getElementById('hwQuickCanon');
+      const applyChk = document.getElementById('hwQuickApplyHistory');
+      const submitBtn = document.getElementById('hwQuickSubmit');
+      const canon = (canonInp?.value || '').trim();
+      if (!canon) return;
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const res = await postJson('/api/hotwords', {
+          canonical: canon,
+          aliases: (aliasInp?.value || '').trim(),
+          replace_aliases: false,
+          apply_history: Boolean(applyChk?.checked),
+        });
+        document.getElementById('hotwordModal')?.classList.remove('open');
+        if (res.backfill && res.backfill.total_replacements > 0) {
+          showToast(t('hw.apply_ok_toast', {
+            hits: res.backfill.total_replacements,
+            affected: res.backfill.affected_memories,
+          }));
+        } else {
+          showToast(t('hw.saved_toast', { canon: res.entry.canonical }));
+        }
+        await refreshActiveView();
+      } catch (err) {
+        showToast(t('hw.err_toast', { error: err.message }));
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+
+    async function loadHotwordsView() {
+      updateMobileContext(t('nav.hotwords'));
+      const root = document.getElementById('detailRoot');
+      root.replaceChildren(el('div', 'empty-canvas', t('hw.loading')));
+      try {
+        const data = await fetchJson('/api/hotwords');
+        const entries = data.entries || [];
+        state.hotwordsCount = entries.length;
+        renderSidebarNav();
+        root.replaceChildren();
+
+        const header = el('header', 'entry-header');
+        header.appendChild(el('div', 'entry-kicker', t('hw.kicker')));
+        header.appendChild(el('h1', 'entry-title', t('hw.title')));
+        header.appendChild(el('div', 'entry-meta', t('hw.subtitle', { count: entries.length })));
+        root.appendChild(header);
+
+        // 1. 新增 / 编辑热词卡片
+        const formCard = el('section', 'digest-card');
+        const formTitle = el('h3', '', t('hw.form_add_title'));
+        formTitle.id = 'hwFormHeading';
+        formCard.appendChild(formTitle);
+
+        const form = el('form', 'hw-form');
+        form.setAttribute('aria-labelledby', 'hwFormHeading');
+        let editingMode = false;
+
+        const fCanon = el('div', 'hw-field');
+        const lblCanon = el('label', '', t('hw.canon_label'));
+        lblCanon.setAttribute('for', 'hwCanonInput');
+        const inpCanon = el('input');
+        inpCanon.type = 'text';
+        inpCanon.id = 'hwCanonInput';
+        inpCanon.name = 'canonical';
+        inpCanon.required = true;
+        inpCanon.autocomplete = 'off';
+        inpCanon.placeholder = t('hw.canon_placeholder');
+        fCanon.append(lblCanon, inpCanon);
+
+        const fAlias = el('div', 'hw-field');
+        const lblAlias = el('label', '', t('hw.alias_label'));
+        lblAlias.setAttribute('for', 'hwAliasInput');
+        const inpAlias = el('input');
+        inpAlias.type = 'text';
+        inpAlias.id = 'hwAliasInput';
+        inpAlias.name = 'aliases';
+        inpAlias.autocomplete = 'off';
+        inpAlias.placeholder = t('hw.alias_placeholder');
+        fAlias.append(lblAlias, inpAlias);
+
+        const actRow = el('div', 'hw-actions');
+        const saveBtn = el('button', 'btn-primary', t('hw.save_btn'));
+        saveBtn.type = 'submit';
+        const cancelEditBtn = el('button', 'btn-ghost', t('hw.cancel_edit'));
+        cancelEditBtn.type = 'button';
+        cancelEditBtn.style.display = 'none';
+
+        cancelEditBtn.addEventListener('click', () => {
+          editingMode = false;
+          inpCanon.readOnly = false;
+          inpCanon.value = '';
+          inpAlias.value = '';
+          formTitle.textContent = t('hw.form_add_title');
+          cancelEditBtn.style.display = 'none';
+        });
+
+        form.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const canonVal = inpCanon.value.trim();
+          if (!canonVal) return;
+          saveBtn.disabled = true;
+          try {
+            await postJson('/api/hotwords', {
+              canonical: canonVal,
+              aliases: inpAlias.value.trim(),
+              replace_aliases: editingMode,
+            });
+            showToast(t('hw.saved_toast', { canon: canonVal }));
+            await loadHotwordsView();
+          } catch (err) {
+            showToast(t('hw.err_toast', { error: err.message }));
+            saveBtn.disabled = false;
+          }
+        });
+
+        actRow.append(saveBtn, cancelEditBtn);
+        form.append(fCanon, fAlias, actRow);
+        formCard.appendChild(form);
+        root.appendChild(formCard);
+
+        // 2. 历史记忆与日记一键纠偏（先 Dry-Run 预览，再确认执行）
+        const bfCard = el('section', 'digest-card');
+        bfCard.appendChild(el('h3', '', t('hw.backfill_title')));
+        bfCard.appendChild(el('p', 'modal-sub', t('hw.backfill_desc')));
+        const bfActions = el('div', 'hw-actions');
+        const previewBtn = el('button', 'btn-ghost', t('hw.preview_btn'));
+        previewBtn.type = 'button';
+        const applyBtn = el('button', 'btn-primary', '');
+        applyBtn.type = 'button';
+        applyBtn.style.display = 'none';
+        const previewOut = el('div', '');
+        previewOut.setAttribute('role', 'status');
+        previewOut.setAttribute('aria-live', 'polite');
+
+        previewBtn.addEventListener('click', async () => {
+          previewBtn.disabled = true;
+          previewBtn.textContent = t('hw.previewing');
+          previewOut.replaceChildren();
+          applyBtn.style.display = 'none';
+          try {
+            const rep = await postJson('/api/hotwords/apply-history', { dry_run: true });
+            if (!rep.total_replacements) {
+              const cleanMsg = el('div', 'discover-meta', t('hw.preview_clean', { scanned: rep.scanned_memories }));
+              cleanMsg.style.marginTop = '10px';
+              previewOut.appendChild(cleanMsg);
+            } else {
+              const sumMsg = el('div', 'discover-meta', t('hw.preview_summary', {
+                scanned: rep.scanned_memories,
+                affected: rep.affected_memories,
+                hits: rep.total_replacements,
+                commits: rep.commitments_updated,
+                files: (rep.episode_files_updated || 0) + (rep.daily_files_updated || 0),
+              }));
+              sumMsg.style.marginTop = '10px';
+              previewOut.appendChild(sumMsg);
+
+              const diffList = el('div', 'hw-diff-list');
+              for (const p of (rep.previews || [])) {
+                const dRow = el('div', 'hw-diff-row');
+                dRow.append(
+                  el('div', 'discover-meta', `${p.recorded_date} · ${p.source_name} (${p.replacements})`),
+                  el('div', 'hw-diff-before', `− ${p.sample_before}`),
+                  el('div', 'hw-diff-after', `+ ${p.sample_after}`)
+                );
+                diffList.appendChild(dRow);
+              }
+              previewOut.appendChild(diffList);
+              applyBtn.textContent = t('hw.apply_btn', { hits: rep.total_replacements });
+              applyBtn.style.display = 'inline-block';
+            }
+          } catch (err) {
+            showToast(t('hw.err_toast', { error: err.message }));
+          } finally {
+            previewBtn.disabled = false;
+            previewBtn.textContent = t('hw.preview_btn');
+          }
+        });
+
+        applyBtn.addEventListener('click', async () => {
+          applyBtn.disabled = true;
+          applyBtn.textContent = t('hw.applying');
+          try {
+            const rep = await postJson('/api/hotwords/apply-history', { dry_run: false });
+            showToast(t('hw.apply_ok_toast', {
+              hits: rep.total_replacements,
+              affected: rep.affected_memories,
+            }));
+            applyBtn.style.display = 'none';
+            previewOut.replaceChildren();
+            await loadStats();
+          } catch (err) {
+            showToast(t('hw.err_toast', { error: err.message }));
+          } finally {
+            applyBtn.disabled = false;
+          }
+        });
+
+        bfActions.append(previewBtn, applyBtn);
+        bfCard.append(bfActions, previewOut);
+        root.appendChild(bfCard);
+
+        // 3. 当前热词表列表
+        if (!entries.length) {
+          const empty = el('div', 'empty-canvas');
+          empty.appendChild(el('p', '', t('hw.empty')));
+          root.appendChild(empty);
+          return;
+        }
+
+        const list = el('div', 'hw-list');
+        for (const entry of entries) {
+          const row = el('article', 'hw-item');
+          const main = el('div', 'hw-item-main');
+          main.appendChild(el('span', 'hw-canon', entry.canonical));
+          if (entry.aliases && entry.aliases.length) {
+            for (const al of entry.aliases) {
+              main.appendChild(el('span', 'hw-alias-pill', `← ${al}`));
+            }
+          } else {
+            main.appendChild(el('span', 'discover-meta', t('hw.no_alias')));
+          }
+
+          const btns = el('div', 'hw-actions');
+          const eBtn = el('button', 'play-line-btn', t('hw.edit_btn'));
+          eBtn.type = 'button';
+          eBtn.addEventListener('click', () => {
+            editingMode = true;
+            inpCanon.value = entry.canonical;
+            inpCanon.readOnly = true;
+            inpAlias.value = (entry.aliases || []).join(', ');
+            formTitle.textContent = t('hw.form_edit_title', { canon: entry.canonical });
+            cancelEditBtn.style.display = 'inline-block';
+            inpAlias.focus();
+          });
+
+          const dBtn = el('button', 'play-line-btn', t('hw.delete_btn'));
+          dBtn.type = 'button';
+          dBtn.addEventListener('click', async () => {
+            if (!window.confirm(t('hw.delete_confirm', { canon: entry.canonical }))) return;
+            try {
+              await fetchJson(`/api/hotwords?canonical=${encodeURIComponent(entry.canonical)}`, { method: 'DELETE' });
+              showToast(t('hw.deleted_toast', { canon: entry.canonical }));
+              await loadHotwordsView();
+            } catch (err) {
+              showToast(t('hw.err_toast', { error: err.message }));
+            }
+          });
+
+          btns.append(eBtn, dBtn);
+          row.append(main, btns);
+          list.appendChild(row);
+        }
+        root.appendChild(list);
+      } catch (err) {
+        root.replaceChildren(el('div', 'empty-canvas', t('hw.err_toast', { error: err.message })));
+      }
+    }
+
     async function refreshActiveView() {
       if (state.activeView === 'commitments') return loadCommitmentsView();
       if (state.activeView === 'discover') return loadDiscoverView();
       if (state.activeView === 'digest') return loadDigestView(state.digestMode || 'week:current');
+      if (state.activeView === 'hotwords') return loadHotwordsView();
       if (state.activeView === 'person' && state.activeSpeaker) return loadPersonView(state.activeSpeaker);
       if (state.activeView === 'search') return runFilteredView();
       if (state.selectedDate) return selectDay(state.selectedDate);

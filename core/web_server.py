@@ -36,6 +36,13 @@ from core.audio_source import (
 )
 from core.digest import build_digest
 from core.emotions import analyze_mood_for_memories
+from core.hotwords import (
+    HotwordGlossary,
+    apply_hotwords_to_history,
+    parse_aliases_input,
+    remove_hotword,
+    upsert_hotword,
+)
 from core.memory import MemoryItem, MemoryStore
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config, load_config
@@ -535,6 +542,63 @@ class MemoryWebApp:
             "removed_files": removed_files,
         }
 
+    def list_hotwords(self) -> dict[str, Any]:
+        """列出当前生效的个人热词表."""
+        hw_path = self._config.paths.effective_hotwords_path
+        glossary = HotwordGlossary.from_file(hw_path)
+        entries = [e.to_dict() for e in glossary.entries]
+        return {
+            "count": len(entries),
+            "entries": entries,
+        }
+
+    def save_hotword(
+        self,
+        *,
+        canonical: str,
+        aliases: str | list[str] | tuple[str, ...] | None = None,
+        replace_aliases: bool = False,
+        apply_history: bool = False,
+    ) -> dict[str, Any]:
+        """新增或更新一条热词，并可选同步回刷历史记忆."""
+        hw_path = self._config.paths.effective_hotwords_path
+        parsed_aliases = parse_aliases_input(aliases)
+        entry = upsert_hotword(
+            hw_path,
+            canonical,
+            parsed_aliases,
+            replace_aliases=bool(replace_aliases),
+        )
+        result: dict[str, Any] = {"entry": entry.to_dict()}
+        if apply_history:
+            report = apply_hotwords_to_history(self._store, self._config, dry_run=False)
+            result["backfill"] = report.to_dict()
+        return result
+
+    def delete_hotword(self, canonical: str) -> dict[str, Any]:
+        """删除指定规范词的热词记录."""
+        hw_path = self._config.paths.effective_hotwords_path
+        removed = remove_hotword(hw_path, canonical)
+        if not removed:
+            raise KeyError(f"未找到热词：{canonical}")
+        return {"deleted": canonical.strip()}
+
+    def apply_hotwords_history(
+        self,
+        *,
+        dry_run: bool = True,
+        days: int = 0,
+    ) -> dict[str, Any]:
+        """预览或执行历史记忆热词纠偏回刷."""
+        safe_days = max(0, min(3650, int(days)))
+        report = apply_hotwords_to_history(
+            self._store,
+            self._config,
+            dry_run=bool(dry_run),
+            days=safe_days,
+        )
+        return report.to_dict()
+
     def upload_audio(
         self,
         *,
@@ -866,6 +930,10 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                     )
                     return
 
+                if path == "/api/hotwords":
+                    self._send_json(app.list_hotwords())
+                    return
+
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
             except KeyError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
@@ -973,6 +1041,30 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                     )
                     return
 
+                if path == "/api/hotwords":
+                    body = self._read_json_body()
+                    canonical = str(body.get("canonical", "")).strip()
+                    aliases = body.get("aliases")
+                    replace_aliases = bool(body.get("replace_aliases", False))
+                    apply_hist = bool(body.get("apply_history", False))
+                    self._send_json(
+                        app.save_hotword(
+                            canonical=canonical,
+                            aliases=aliases,
+                            replace_aliases=replace_aliases,
+                            apply_history=apply_hist,
+                        )
+                    )
+                    return
+
+                if path == "/api/hotwords/apply-history":
+                    body = self._read_json_body()
+                    dry_run = bool(body.get("dry_run", True))
+                    days_raw = body.get("days", 0)
+                    days = int(days_raw) if str(days_raw).isdigit() else 0
+                    self._send_json(app.apply_hotwords_history(dry_run=dry_run, days=days))
+                    return
+
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
             except KeyError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
@@ -993,6 +1085,13 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                 if m_mem:
                     delete_audio = qs.get("delete_audio", ["true"])[0].lower() not in {"0", "false", "no"}
                     self._send_json(app.delete_memory(int(m_mem.group(1)), delete_audio=delete_audio))
+                    return
+
+                if path == "/api/hotwords":
+                    canon = unquote(qs.get("canonical", [""])[0]).strip()
+                    if not canon:
+                        raise ValueError("缺少必填参数 canonical")
+                    self._send_json(app.delete_hotword(canon))
                     return
 
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)

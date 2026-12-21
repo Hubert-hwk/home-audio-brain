@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-152%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-158%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -84,7 +84,7 @@ No manual note-taking. No cloud vendor holding your private conversations hostag
    - Extracts verbal promises with resolved due dates (anchored to recording date, not today) and builds per-person timelines, directly queryable via MCP, CLI, and Web UI.
 3. **One-Click Speaker Enroll & Personal Hotwords**
    - Click any `[UNKNOWN]` label in the Web transcript to assign a real name and incrementally fuse their `CAM++` voiceprint (`--merge`), syncing SQLite, Markdown, and commitments.
-   - Maintain `hotwords.txt` for deterministic ASR typo correction + LLM context hints.
+   - Maintain `hotwords.txt` via Web UI or CLI (`hotwords apply-history`) for deterministic idempotent ASR typo correction, instant historical backfill across SQLite FTS5 & Markdown journals, and LLM context hints.
 4. **Deterministic Query Parser + Single-File Hybrid Search**
    - Deterministically parses relative dates (*"last Friday"*, *"past 3 days"*), speakers, and scenes in code before running **SQLite FTS5 trigram + local semantic vectors (`BGE` / `Ollama` / `OpenAI`) + RRF** — extensible via `MemorySource`.
 5. **Privacy-First Automation & Scheduled Digest**
@@ -143,7 +143,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # Isolated sandbox on http://127.0.0.1:8766 (auto-cleaned on exit)
-pytest -q                        # Verify all 152 pure-CPU tests pass
+pytest -q                        # Verify all 158 pure-CPU tests pass
 ```
 
 > The demo sandbox runs in an isolated temporary directory (never touching real `data/` or `models/`), seeded with bilingual memories, playable synthesized WAV clips (HTTP 206 Range streaming), 2 discoverable unknown speaker clusters for 1-click enrollment, mood spectrum, and overdue commitment radar. Use `--keep-dir ./my-demo` to persist it.
@@ -173,8 +173,9 @@ python -m core.cli pull-usb --once --raw-archive D:/VoiceArchive/raw --delete-so
 python -m core.cli listen --mode solo      # PC mic + speaker playback suppression
 python -m core.cli listen --mode meeting   # Windows WASAPI dual-track meeting capture
 
-# Hotwords, deterministic NL search, commitments & people
-python -m core.cli hotwords add Antigravity --alias anti-gravity
+# Hotwords dictionary, historical typo backfill, NL search, commitments & people
+python -m core.cli hotwords add Antigravity --alias anti-gravity --apply-history
+python -m core.cli hotwords apply-history --apply   # preview without --apply
 python -m core.cli search "last Friday Alex" --json
 python -m core.cli commitments list --status open --json
 python -m core.cli person Alex --json

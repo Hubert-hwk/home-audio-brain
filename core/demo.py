@@ -424,7 +424,7 @@ def _demo_episode_specs() -> list[_DemoEpisodeSpec]:
                 ),
                 _DemoUtteranceSpec(
                     7.5, 13.5, "我", "owner",
-                    "对，而且恢复时先做 SHA-256 校验，再自动把旧机器的绝对路径重定位到新 Vault。",
+                    "对，顺便实测了森思沃斯离线转写，恢复时先做 SHA-256 校验，再自动把旧路径重定位到新 Vault。",
                 ),
                 _DemoUtteranceSpec(
                     14.2, 20.0, "UNKNOWN", "cluster_a",

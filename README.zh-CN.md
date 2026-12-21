@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-152%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-158%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
@@ -83,7 +83,7 @@ Agent：「12 月 16 日 12:20（和老王吃重庆火锅），你答应下周�
    - 自动抽取「谁答应了谁什么事 + 按录音真实日期解析的截止日」，点击人物即见历次对话脉络与未完成约定，并直接开放给外部 AI Agent。
 3. **Web 看板一键认人 + 个人热词表**
    - 在剧本原文里点击任意 `[UNKNOWN]` 即可指定真实姓名并同步触发 `CAM++ --merge` 增量学习声纹（同步回填数据库、Markdown 与承诺关联）。
-   - 配置 `hotwords.txt` 个人专有名词表，自动纠偏同音错字并注入 LLM 精校上下文。
+   - 通过 Web 看板「个人热词」或 CLI 配置专有名词表，支持单遍幂等同音纠偏、对话原文行快捷 `+ 热词` 以及 `hotwords apply-history` 预览/一键回刷历史记忆、承诺与 Markdown 日记。
 4. **确定性查询解析 + 单文件混合语义检索**
    - 先用确定性代码解析「上周五」「最近 3 天」「和老王」等条件，再在单文件 `memory.db` 内融合 **FTS5 中文 trigram + 本地语义向量（BGE / Ollama / OpenAI）+ RRF 排序**；内置可插拔 `MemorySource` 契约。
 5. **隐私前置 + 多渠道定时简报**
@@ -142,7 +142,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # 启动隔离交互沙盒 http://127.0.0.1:8766（退出自动清理）
-pytest -q                        # 验证全部 152 个纯 CPU 单元测试
+pytest -q                        # 验证全部 158 个纯 CPU 单元测试
 ```
 
 > Demo 沙盒运行在独立临时目录中（严禁且绝不触碰真实 `data/` 或 `models/`），内置中英双语示例记忆、可拖动播放的合成 WAV 原声（HTTP 206 Range 流）、2 个可「一键认人」的未知声纹簇、语音情绪光谱与承诺拖延雷达；如需持久化体验可加 `--keep-dir ./my-demo`。
@@ -172,8 +172,9 @@ python -m core.cli pull-usb --once --raw-archive D:\VoiceArchive\raw --delete-so
 python -m core.cli listen --mode solo
 python -m core.cli listen --mode meeting
 
-# 热词表、自然语言混合检索、承诺闭环与人物档案
-python -m core.cli hotwords add 王建国 --alias 网建国,王见国
+# 热词词典、历史同音错字回刷、自然语言混合检索、承诺闭环与人物档案
+python -m core.cli hotwords add 任务TODO表 --alias TODO表,图度表 --apply-history
+python -m core.cli hotwords apply-history --apply   # 不加 --apply 为只读预览
 python -m core.cli search "上周五和老王聊的方案" --json
 python -m core.cli commitments list --status open --json
 python -m core.cli commitments done 12
