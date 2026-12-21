@@ -14,10 +14,11 @@ from __future__ import annotations
 import logging
 import re
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
+from typing import Any
 
 from core.asr_diarize import DiarizeResult, transcribe_and_diarize
 from core.audio_source import read_source_meta

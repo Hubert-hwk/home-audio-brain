@@ -16,10 +16,9 @@ import logging
 import shutil
 import sys
 import threading
-import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from core.audio_source import SourceKind, SourceMeta, parse_recorded_timestamp, write_source_meta
 from core.settings import Config, UsbConfig

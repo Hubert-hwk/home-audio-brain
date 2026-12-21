@@ -14,7 +14,8 @@ from __future__ import annotations
 import json
 import wave
 from dataclasses import dataclass
-from datetime import date, datetime, time as dt_time, timedelta
+from datetime import date, datetime, timedelta
+from datetime import time as dt_time
 from pathlib import Path
 from typing import Any, Final
 

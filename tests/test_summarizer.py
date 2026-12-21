@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from core.settings import LlmConfig, PathsConfig
 from core.summarizer import (
     SummaryResult,
@@ -18,16 +16,16 @@ from core.summarizer import (
 
 
 def _llm_config(**overrides) -> LlmConfig:
-    defaults = dict(
-        provider="cloud",
-        cloud_base_url="https://api.example.com/v1",
-        cloud_api_key="sk-test",
-        cloud_model="deepseek-chat",
-        ollama_base_url="http://127.0.0.1:11434",
-        ollama_model="qwen2.5:7b",
-        private_keywords=["私密", "confidential"],
-        map_chunk_chars=8000,
-    )
+    defaults = {
+        "provider": "cloud",
+        "cloud_base_url": "https://api.example.com/v1",
+        "cloud_api_key": "sk-test",
+        "cloud_model": "deepseek-chat",
+        "ollama_base_url": "http://127.0.0.1:11434",
+        "ollama_model": "qwen2.5:7b",
+        "private_keywords": ["私密", "confidential"],
+        "map_chunk_chars": 8000,
+    }
     defaults.update(overrides)
     return LlmConfig(**defaults)
 

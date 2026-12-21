@@ -16,11 +16,12 @@ import re
 import sqlite3
 import threading
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Iterator
+from typing import TYPE_CHECKING, Any, Final
 
 import numpy as np
 
@@ -187,7 +188,7 @@ class CommitmentItem:
     source_name: str | None = None
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "CommitmentItem":
+    def from_row(cls, row: sqlite3.Row) -> CommitmentItem:
         keys = set(row.keys())
         return cls(
             id=int(row["id"]),
@@ -241,7 +242,7 @@ class MemoryItem:
     source_kind: str = SourceKind.FILE_IMPORT.value
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "MemoryItem":
+    def from_row(cls, row: sqlite3.Row) -> MemoryItem:
         keys = set(row.keys())
         return cls(
             id=row["id"],
@@ -308,7 +309,7 @@ class MemoryStore:
         self._init_schema()
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
+    def _connect(self) -> Generator[sqlite3.Connection, None, None]:
         conn = sqlite3.connect(self._db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
@@ -1300,7 +1301,9 @@ class MemoryStore:
                     ts_updated,
                 ),
             )
-            return int(cursor.lastrowid)
+            last_id = cursor.lastrowid
+            assert last_id is not None
+            return int(last_id)
 
     def replace_commitments_for_memory(
         self,
@@ -1352,7 +1355,9 @@ class MemoryStore:
                         now,
                     ),
                 )
-                inserted_ids.append(int(cursor.lastrowid))
+                last_id = cursor.lastrowid
+                if last_id is not None:
+                    inserted_ids.append(int(last_id))
         return inserted_ids
 
     def save_utterance_voiceprints(

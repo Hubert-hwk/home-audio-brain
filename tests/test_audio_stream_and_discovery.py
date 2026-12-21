@@ -8,7 +8,6 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from core.asr_diarize import save_owner_voiceprint
 from core.memory import MemoryStore

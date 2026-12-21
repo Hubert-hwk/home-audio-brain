@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 from urllib.request import ProxyHandler, Request, build_opener
 
 import numpy as np
@@ -105,7 +106,10 @@ class LocalEmbedder:
             self._model = AutoModel.from_pretrained(self._config.model)
             self._model.eval()
 
-        inputs = self._tokenizer(
+        tokenizer = self._tokenizer
+        model = self._model
+        assert tokenizer is not None and model is not None
+        inputs = tokenizer(
             text[:1024],
             padding=True,
             truncation=True,
@@ -113,7 +117,7 @@ class LocalEmbedder:
             return_tensors="pt",
         )
         with torch.no_grad():
-            outputs = self._model(**inputs)
+            outputs = model(**inputs)
             # BGE / BERT 标准：取 CLS 池化向量并做 L2 归一化
             cls_vec = outputs.last_hidden_state[:, 0].squeeze(0).cpu().numpy()
         return _l2_normalize(cls_vec)

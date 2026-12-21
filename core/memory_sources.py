@@ -29,7 +29,7 @@ class MemoryHit:
     score: float = 0.0
     speakers: tuple[str, ...] = ()
     metadata: dict[str, Any] = field(default_factory=dict)
-    memory_item: "MemoryItem | None" = None
+    memory_item: MemoryItem | None = None
 
     def to_dict(self, *, include_transcript: bool = False) -> dict[str, Any]:
         if self.memory_item is not None:
@@ -65,7 +65,7 @@ class VoiceMemorySource:
 
     source_type: str = "voice"
 
-    def __init__(self, store: "MemoryStore") -> None:
+    def __init__(self, store: MemoryStore) -> None:
         self._store = store
 
     def search(self, parsed: ParsedQuery, *, limit: int = 10) -> list[MemoryHit]:

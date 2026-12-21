@@ -4,6 +4,21 @@ All notable changes to **Home Audio Brain** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-21
+
+### Added
+- **Zero-Hardware Interactive Demo Sandbox (`audio-brain demo --open`)**: Launches a 100% isolated temporary sandbox seeded with bilingual voice memories, playable synthesized WAV clips (HTTP 206 Range streaming), 2 discoverable unknown speaker clusters, voice mood spectrum, and overdue commitment radar — zero mic, FFmpeg, PyTorch, or API keys required.
+- **Trilingual Web UI (`zh` / `en` / `ja`) & Responsive Mobile Off-Canvas Drawer**: Instant zero-reload language switching with strict 3-language dictionary & placeholder parity, localized scene/source/mood enums, mobile sticky topbar, accessible off-canvas sidebar drawer (`inert`, `Escape`, WCAG 44px touch targets, `safe-area-inset-*`), and responsive floating audio player.
+- **Web Hotword Dictionary & Single-Pass Idempotent Historical Backfill (`hotwords apply-history`)**: Longest-first single-pass regex engine immune to nested expansion and backslash escapes, inline transcript `✎` quick-correction modal, dry-run preview + atomic historical backfill across SQLite FTS5, commitments, and Markdown journals (preserving timestamps, speaker tags, and YAML frontmatter).
+- **Agent Context Packager (`audio-brain pack` + MCP `build_context_pack` + Web `GET /api/pack`)**: Tiered token-budgeted context assembly (open commitments → episode summaries/bookmarks → key timestamped quotes) with hard token ceiling enforcement across `markdown`, Claude `xml` (strictly escaped), and `json`, automatic private memory & linked-commitment isolation, and a Web UI one-click copy modal with non-HTTPS LAN clipboard fallback.
+- **Privacy-Redacted Exporter (`audio-brain export --redact` + Web `GET /api/export`)**: Deterministic session-consistent PII redaction (`SECRET`, `EMAIL`, `ID`, Luhn-verified `CARD`, `PHONE`, `IP`, custom `--redact-terms`), full-field speaker aliasing (`[ME]` / `[PERSON_A]`…) protecting Chinese prose, host path stripping, private memory isolation, `markdown` / `jsonl` / `txt` formats, and a native `<dialog>` trilingual export modal in the Web UI.
+
+### Changed
+- Upgraded GitHub Actions CI toolchain to **`uv` + `Ruff` + `ty`** static analysis across `core/`, `tests/`, and `scripts/` (with 179 passing pure-CPU tests).
+
+### Fixed
+- Fixed a missing `open_memory_store` import in `core/cli.py` (`cmd_relabel`) and tightened static type safety across `core/memory.py`, `core/state.py`, `core/relabeler.py`, `core/embeddings.py`, and `core/mcp_server.py`.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

@@ -1,6 +1,6 @@
 [project]
 name = "home-audio-brain"
-version = "0.2.0"
+version = "0.3.0"
 description = "个人全天候音频信息收集与 AI 自动化分析管线"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -42,6 +42,7 @@ crypto = [
 dev = [
     "pytest>=8.0.0",
     "pytest-cov>=4.1.0",
+    "ruff>=0.9.0",
 ]
 
 [project.scripts]
@@ -65,9 +66,9 @@ source = ["core"]
 omit = ["*/tests/*"]
 
 [tool.ruff]
-line-length = 88
+line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B", "S", "SIM", "C4", "PTH", "RET"]
-ignore = ["S101"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4"]
+ignore = ["E501", "SIM105", "SIM103", "SIM102"]

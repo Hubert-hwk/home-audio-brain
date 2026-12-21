@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import time
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from core.digest import build_digest, resolve_digest_range, save_digest_markdown
-from core.emotions import analyze_mood_for_memories, classify_line_emotion
+from core.emotions import classify_line_emotion
 from core.memory import MemoryStore
 from core.settings import load_config
 from core.web_server import MemoryWebApp

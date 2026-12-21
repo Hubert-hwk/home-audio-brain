@@ -204,7 +204,7 @@ class HotwordGlossary:
         return self._terms
 
     @classmethod
-    def from_text(cls, raw: str) -> "HotwordGlossary":
+    def from_text(cls, raw: str) -> HotwordGlossary:
         entries: list[HotwordEntry] = []
         for raw_line in raw.splitlines():
             line = raw_line.strip()
@@ -223,7 +223,7 @@ class HotwordGlossary:
         return cls(entries)
 
     @classmethod
-    def from_file(cls, path: Path) -> "HotwordGlossary":
+    def from_file(cls, path: Path) -> HotwordGlossary:
         if not path.is_file():
             return cls(())
         return cls.from_text(path.read_text(encoding="utf-8"))
@@ -403,8 +403,8 @@ def _extract_changed_line_pair(before: str, after: str) -> tuple[str, str]:
 
 
 def apply_hotwords_to_history(
-    store: "MemoryStore",
-    config: "Config",
+    store: MemoryStore,
+    config: Config,
     *,
     dry_run: bool = True,
     days: int = 0,

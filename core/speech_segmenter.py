@@ -13,9 +13,10 @@ from __future__ import annotations
 import logging
 import time
 import wave
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 import numpy as np
 
@@ -304,7 +305,7 @@ class WavSegmentSink:
         base = f"{self._prefix}_{ts}_{start_sample}"
         self._target_path = self._dir / f"{base}.wav"
         self._part_path = self._dir / f".{base}.part"
-        w = wave.open(str(self._part_path), "wb")
+        w = wave.open(str(self._part_path), "wb")  # noqa: SIM115
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(self._sample_rate)

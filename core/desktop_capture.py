@@ -16,9 +16,10 @@ import queue
 import sys
 import threading
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterator, Literal
+from typing import Literal
 
 import numpy as np
 
@@ -140,7 +141,7 @@ class SoundDeviceMicSource:
 
     def events(self) -> Iterator[AudioEvent]:
         try:
-            import sounddevice as sd  # type: ignore[import-not-found]
+            import sounddevice as sd  # ty: ignore[import-not-found]
         except ImportError as exc:
             raise DesktopCaptureUnavailable(
                 '未安装 sounddevice，请执行：pip install -e ".[desktop]"'
@@ -209,7 +210,7 @@ class WasapiLoopbackSource:
         if sys.platform != "win32":
             raise DesktopCaptureUnavailable("WASAPI 回采仅支持 Windows 平台")
         try:
-            import pyaudiowpatch as pyaudio  # type: ignore[import-not-found]
+            import pyaudiowpatch as pyaudio  # ty: ignore[import-not-found]
         except ImportError as exc:
             raise DesktopCaptureUnavailable(
                 '未安装 pyaudiowpatch，请执行：pip install -e ".[desktop]"'

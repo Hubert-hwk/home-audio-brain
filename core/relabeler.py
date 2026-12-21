@@ -164,10 +164,11 @@ def relabel_memories(
                         if raw_emb is not None and raw_emb.size > 0:
                             emb = normalize_embedding(raw_emb)
                     elif audio is not None and manager is not None:
-                        next_t = duration_sec
+                        next_t: float = duration_sec
                         for j in range(i + 1, len(parsed)):
-                            if parsed[j][1] is not None:
-                                next_t = parsed[j][1]  # type: ignore[assignment]
+                            cand_t = parsed[j][1]
+                            if cand_t is not None:
+                                next_t = float(cand_t)
                                 break
                         seg_start = max(0.0, t_sec)
                         seg_end = min(duration_sec, max(seg_start + 1.5, min(next_t, seg_start + 8.0)))

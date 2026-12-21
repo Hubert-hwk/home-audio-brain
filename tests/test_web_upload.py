@@ -73,7 +73,7 @@ def test_web_upload_raw_multipart_and_dedup(tmp_path: Path) -> None:
             f"--{boundary}\r\n"
             'Content-Disposition: form-data; name="file"; filename="ios_clip.m4a"\r\n'
             "Content-Type: audio/mp4\r\n\r\n"
-        ).encode("utf-8") + b"M4A-FAKE-DATA" + f"\r\n--{boundary}--\r\n".encode("utf-8")
+        ).encode() + b"M4A-FAKE-DATA" + f"\r\n--{boundary}--\r\n".encode()
         req_mp = Request(
             f"http://127.0.0.1:{port}/api/upload",
             data=mp_body,

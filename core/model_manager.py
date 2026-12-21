@@ -13,9 +13,10 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Final, Literal
+from typing import Any, Final, Literal
 
 from core.settings import AsrConfig, resolve_device
 
@@ -270,7 +271,7 @@ class ModelManager:
             logger.info("闲置超时，已释放模型：%s", ", ".join(expired))
         return expired
 
-    def __enter__(self) -> "ModelManager":
+    def __enter__(self) -> ModelManager:
         return self
 
     def __exit__(self, *_exc: object) -> None:

@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import calendar
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Final, Iterable
+from typing import Final
 
 _CN_NUMERALS: Final[dict[str, int]] = {
     "一": 1,

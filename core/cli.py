@@ -719,10 +719,11 @@ def cmd_relabel(args: argparse.Namespace) -> int:
     """增量声纹重标注（优先复用缓存向量，跳过 ASR 重跑）."""
     from datetime import date as _date
 
+    from core.memory import open_memory_store
     from core.relabeler import relabel_memories
 
     config = load_config()
-    mem_store = MemoryStore(config.paths.vault.parent / "memory.db")
+    mem_store = open_memory_store(config)
     target_date: str | None = None
     if not getattr(args, "all", False):
         raw_date = (getattr(args, "date", None) or "today").strip()

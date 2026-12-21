@@ -305,26 +305,24 @@ def _safe_extract_tar_bytes(tar_bytes: bytes, staging_dir: Path) -> None:
     """防 Tar Slip 安全解包：仅允许普通文件，拒绝软链/硬链/绝对路径/路径穿越."""
     staging_resolved = staging_dir.resolve()
     try:
-        tf = tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz")
+        with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:gz") as tf:
+            for member in tf.getmembers():
+                if not member.isfile():
+                    raise BackupError(f"备份包包含非法非普通文件成员（已拦截）：{member.name!r}")
+                raw_name = member.name.replace("\\", "/")
+                if raw_name.startswith("/") or ".." in Path(raw_name).parts:
+                    raise BackupError(f"备份包包含危险路径（防 Tar Slip 已拦截）：{member.name!r}")
+                target = (staging_resolved / raw_name).resolve()
+                if not target.is_relative_to(staging_resolved):
+                    raise BackupError(f"备份包成员越界（防 Tar Slip 已拦截）：{member.name!r}")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                src_fh = tf.extractfile(member)
+                if src_fh is None:
+                    continue
+                with src_fh, target.open("wb") as out_fh:
+                    shutil.copyfileobj(src_fh, out_fh)
     except tarfile.TarError as exc:
         raise BackupError(f"归档格式损坏或无法解压：{exc}") from exc
-
-    with tf:
-        for member in tf.getmembers():
-            if not member.isfile():
-                raise BackupError(f"备份包包含非法非普通文件成员（已拦截）：{member.name!r}")
-            raw_name = member.name.replace("\\", "/")
-            if raw_name.startswith("/") or ".." in Path(raw_name).parts:
-                raise BackupError(f"备份包包含危险路径（防 Tar Slip 已拦截）：{member.name!r}")
-            target = (staging_resolved / raw_name).resolve()
-            if not target.is_relative_to(staging_resolved):
-                raise BackupError(f"备份包成员越界（防 Tar Slip 已拦截）：{member.name!r}")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            src_fh = tf.extractfile(member)
-            if src_fh is None:
-                continue
-            with src_fh, target.open("wb") as out_fh:
-                shutil.copyfileobj(src_fh, out_fh)
 
 
 def _relocate_markdown_paths(memory_db: Path, vault_dir: Path) -> int:

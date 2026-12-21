@@ -17,11 +17,12 @@ import hashlib
 import sqlite3
 import threading
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Final, Iterator
+from typing import Final
 
 # MD5 分块读取大小，避免大文件一次性载入内存
 _HASH_CHUNK_SIZE: Final[int] = 1024 * 1024
@@ -70,7 +71,7 @@ class TaskRecord:
     summary_path: Path | None
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "TaskRecord":
+    def from_row(cls, row: sqlite3.Row) -> TaskRecord:
         summary_raw = row["summary_path"]
         return cls(
             id=row["id"],
@@ -103,7 +104,7 @@ class TaskStore:
         self._init_schema()
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
+    def _connect(self) -> Generator[sqlite3.Connection, None, None]:
         """连接上下文，自动提交/回滚，返回 Row 工厂."""
         conn = sqlite3.connect(self._db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
@@ -268,7 +269,7 @@ class TaskStore:
             rows = conn.execute(
                 "SELECT state, COUNT(*) AS n FROM tasks GROUP BY state"
             ).fetchall()
-        counts = {state: 0 for state in TaskState}
+        counts = dict.fromkeys(TaskState, 0)
         for row in rows:
             counts[TaskState(row["state"])] = row["n"]
         return counts

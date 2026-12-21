@@ -8,12 +8,12 @@ from datetime import date
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
+from core.asr_diarize import DiarizeResult, Utterance
 from core.cli import main as cli_main
 from core.mcp_server import MemoryMcpServer
 from core.memory import MemoryStore
 from core.pipeline import process_audio_file
 from core.preprocessor import PreprocessResult
-from core.asr_diarize import DiarizeResult, Utterance
 from core.settings import load_config
 from core.summarizer import SummaryResult, extract_commitments
 from core.web_server import create_web_server
@@ -167,7 +167,6 @@ def test_pipeline_populates_commitments_and_person_graph(tmp_path: Path) -> None
 
 
 def test_commitments_and_person_web_and_cli(tmp_path: Path, monkeypatch, capsys) -> None:
-    from dataclasses import replace
 
     monkeypatch.setenv("INBOX_DIR", str(tmp_path / "inbox"))
     monkeypatch.setenv("ARCHIVE_DIR", str(tmp_path / "archive"))

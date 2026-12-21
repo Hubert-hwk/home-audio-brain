@@ -63,7 +63,7 @@ def test_seed_demo_sandbox_creates_complete_playable_dataset(tmp_path: Path) -> 
             assert actual_sec >= mem.duration_sec - 0.2
         # 每段记忆都预缓存了逐句 192 维向量
         uvps = store.get_utterance_voiceprints(mem.id)
-        assert len(uvps) == len([l for l in mem.transcript.splitlines() if l.strip()])
+        assert len(uvps) == len([line for line in mem.transcript.splitlines() if line.strip()])
 
 
 def test_seed_demo_sandbox_is_idempotent_on_same_keep_dir(tmp_path: Path) -> None:

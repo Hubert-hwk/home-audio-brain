@@ -20,12 +20,14 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date as date_cls, datetime, timedelta
+from datetime import date as date_cls
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Final, Sequence
+from typing import Any, Final
 
-from core.memory import CommitmentItem, DEFAULT_OWNER_ALIASES, MemoryItem, MemoryStore
+from core.memory import DEFAULT_OWNER_ALIASES, CommitmentItem, MemoryStore
 from core.scenes import SCENE_LABELS_ZH, SceneType
 
 VALID_EXPORT_FORMATS: Final[frozenset[str]] = frozenset({"markdown", "jsonl", "txt"})

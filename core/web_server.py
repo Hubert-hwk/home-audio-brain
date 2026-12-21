@@ -46,7 +46,6 @@ from core.hotwords import (
     upsert_hotword,
 )
 from core.memory import MemoryItem, MemoryStore
-from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config, load_config
 from core.state import TaskState, TaskStore
 from core.voiceprint_discovery import discover_unknown_speakers, enroll_discovered_cluster

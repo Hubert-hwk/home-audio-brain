@@ -18,7 +18,8 @@ import json
 import math
 import re
 from dataclasses import dataclass, field
-from datetime import date as date_cls, datetime, timedelta
+from datetime import date as date_cls
+from datetime import datetime, timedelta
 from typing import Any, Final
 from xml.sax.saxutils import escape as xml_escape
 

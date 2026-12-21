@@ -501,10 +501,14 @@ def serve_stdio(
     stdout: TextIO = sys.stdout,
 ) -> None:
     """运行基于换行分隔 JSON-RPC 的 stdio MCP 服务."""
-    if stdin is sys.stdin and hasattr(sys.stdin, "reconfigure"):
-        sys.stdin.reconfigure(encoding="utf-8-sig")
-    if stdout is sys.stdout and hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+    if stdin is sys.stdin:
+        reconf_in = getattr(sys.stdin, "reconfigure", None)
+        if callable(reconf_in):
+            reconf_in(encoding="utf-8-sig")
+    if stdout is sys.stdout:
+        reconf_out = getattr(sys.stdout, "reconfigure", None)
+        if callable(reconf_out):
+            reconf_out(encoding="utf-8")
 
     server = MemoryMcpServer(store, vault_dir=vault_dir, allow_write=allow_write)
     for raw_line in stdin:

@@ -88,7 +88,7 @@ class DiscoveredSpeakerCluster:
 
 
 def _extract_line_speaker_and_text(transcript: str, line_index: int) -> tuple[str, str]:
-    lines = [l for l in transcript.splitlines() if l.strip()]
+    lines = [line for line in transcript.splitlines() if line.strip()]
     if 0 <= line_index < len(lines):
         m = _LINE_RE.match(lines[line_index].strip())
         if m:
