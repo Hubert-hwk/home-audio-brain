@@ -2,7 +2,7 @@ import { fetchJson, postJson } from '../api';
 import { getHandlers } from '../router';
 import { formatWeekdayShort, moodLabel, state, t, updateMobileContext } from '../state';
 import type { DigestResponse } from '../types';
-import { el, errMessage, fmtDuration, getDetailRoot, personDotClass } from '../utils/dom';
+import { displaySpeaker, el, errMessage, fmtDuration, getDetailRoot, personDotClass } from '../utils/dom';
 import { playAudioSnippet } from './audio';
 import { makeHeaderActions } from './modals';
 
@@ -144,7 +144,7 @@ export async function loadDigestView(mode = 'week:current'): Promise<void> {
         const mText = moodLabel(h.mood);
         left.append(
           el('span', `mood-pill ${h.mood}`, mText),
-          document.createTextNode(` ${h.recorded_date} ${h.timestamp} [${h.speaker}] “${h.text}”`)
+          document.createTextNode(` ${h.recorded_date} ${h.timestamp} [${displaySpeaker(h.speaker)}] “${h.text}”`)
         );
         const pBtn = el('button', 'play-line-btn');
         pBtn.type = 'button';
@@ -207,7 +207,7 @@ export async function loadDigestView(mode = 'week:current'): Promise<void> {
           overdueDays > 0
             ? el('span', 'radar-badge overdue', t('digest.badge_overdue', { days: overdueDays }))
             : el('span', 'radar-badge aging', t('digest.badge_aging', { days: c.age_days ?? 0 }));
-        left.append(badge, document.createTextNode(` [${c.owner}] ${c.content}`));
+        left.append(badge, document.createTextNode(` [${displaySpeaker(c.owner)}] ${c.content}`));
         const actions = el('div', '');
         actions.style.display = 'flex';
         actions.style.gap = '6px';
@@ -274,7 +274,7 @@ export async function loadDigestView(mode = 'week:current'): Promise<void> {
           el('span', personDotClass(p.name)),
           document.createTextNode(
             t('digest.person_chip', {
-              name: p.name,
+              name: displaySpeaker(p.name),
               episodes: p.episodes,
               days: p.active_days,
             })

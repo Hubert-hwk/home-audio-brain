@@ -1,5 +1,5 @@
 import { getAuthToken } from '../api';
-import { t } from '../state';
+import { state, t } from '../state';
 import { errMessage, showToast } from '../utils/dom';
 
 let currentAudioMemoryId: number | null = null;
@@ -26,7 +26,10 @@ export function playAudioSnippet(
   document.body.classList.add('audio-dock-open');
 
   const token = getAuthToken();
-  const targetUrl = `/api/audio/${memoryId}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  const qs = new URLSearchParams();
+  qs.set('lang', state.lang);
+  if (token) qs.set('token', token);
+  const targetUrl = `/api/audio/${memoryId}?${qs.toString()}`;
 
   const startPlayback = (): void => {
     try {

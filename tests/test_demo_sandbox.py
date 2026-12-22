@@ -238,3 +238,51 @@ def test_demo_read_only_blocks_writes_but_allows_audio(tmp_path: Path) -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_trilingual_demo_sandbox_routes_zh_en_ja_content(tmp_path: Path) -> None:
+    from core.demo import seed_trilingual_demo_sandbox
+
+    ref = date(2026, 12, 22)
+    sandbox = tmp_path / "demo_tri"
+    _, locales = seed_trilingual_demo_sandbox(sandbox, reference_date=ref)
+    cfg_zh, store_zh = locales["zh"]
+    server = create_web_server(
+        store_zh,
+        cfg_zh,
+        host="127.0.0.1",
+        port=0,
+        demo_mode=True,
+        read_only=True,
+        demo_locales=locales,
+    )
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    opener = _direct_opener()
+    try:
+        # EN 数据完全英文，不含中文日记标题
+        req_en = urllib.request.Request(
+            f"{base}/api/day/{ref.isoformat()}",
+            headers={"X-Lang": "en"},
+        )
+        with opener.open(req_en) as resp:
+            day_en = json.loads(resp.read().decode("utf-8"))
+        assert "Today's Overview" in day_en["daily_journal"]
+        assert "今日概览" not in day_en["daily_journal"]
+        assert "Maya" in day_en["speakers"]
+
+        # JA 数据完全日文
+        req_ja = urllib.request.Request(
+            f"{base}/api/day/{ref.isoformat()}",
+            headers={"X-Lang": "ja"},
+        )
+        with opener.open(req_ja) as resp:
+            day_ja = json.loads(resp.read().decode("utf-8"))
+        assert "今日の概要" in day_ja["daily_journal"]
+        assert "今日概览" not in day_ja["daily_journal"]
+        assert "佐藤" in day_ja["speakers"]
+    finally:
+        server.shutdown()
+        server.server_close()

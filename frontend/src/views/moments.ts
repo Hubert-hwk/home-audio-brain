@@ -2,7 +2,7 @@ import { fetchJson, postJson } from '../api';
 import { getHandlers } from '../router';
 import { sceneLabel, sourceKindLabel, state, t } from '../state';
 import type { CommitmentDto, MemoryItemDto } from '../types';
-import { el, errMessage, fmtDuration, parseTsToSec, showToast } from '../utils/dom';
+import { displaySpeaker, el, errMessage, fmtDuration, parseTsToSec, showToast } from '../utils/dom';
 import { playAudioSnippet } from './audio';
 import { openAssignModal, openQuickHotwordModal } from './modals';
 
@@ -16,10 +16,11 @@ export function renderDialogueLines(transcript: string, memoryId?: number): HTML
       const ts = m[1] ?? '';
       const spk = m[2] ?? '';
       const txt = m[3] ?? '';
-      const isOwner = spk === '我' || spk === '我本人';
+      const isOwner = spk === '我' || spk === '我本人' || spk === 'Me' || spk === '自分';
       const isPartner =
         !isOwner && !spk.includes('公交') && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
-      const who = el('div', isOwner ? 'd-who owner' : isPartner ? 'd-who partner' : 'd-who', spk);
+      const shownSpk = displaySpeaker(spk);
+      const who = el('div', isOwner ? 'd-who owner' : isPartner ? 'd-who partner' : 'd-who', shownSpk);
       if (memoryId) {
         who.title = t('moment.assign_speaker_hint');
         who.addEventListener('click', () => openAssignModal(memoryId, spk));
@@ -94,7 +95,7 @@ export function renderMomentRow(item: MemoryItemDto, showDate = false): HTMLElem
     );
   }
   head.appendChild(el('span', 'moment-dur', fmtDuration(item.duration_sec)));
-  const humanSpks = (item.speakers || []).filter((s) => !s.includes('公交'));
+  const humanSpks = (item.speakers || []).filter((s) => !s.includes('公交')).map(displaySpeaker);
   if (humanSpks.length) {
     const sep = state.lang === 'en' ? ', ' : '、';
     head.appendChild(el('span', 'moment-dur', `· ${humanSpks.join(sep)}`));
@@ -152,8 +153,8 @@ export function renderCommitmentCard(
   const main = el('div', 'commit-main');
   main.appendChild(el('div', 'commit-text', c.content));
   const meta = el('div', 'commit-meta');
-  meta.appendChild(el('span', '', t('commit.owner', { name: c.owner })));
-  if (c.counterparty) meta.appendChild(el('span', '', t('commit.counterparty', { name: c.counterparty })));
+  meta.appendChild(el('span', '', t('commit.owner', { name: displaySpeaker(c.owner) })));
+  if (c.counterparty) meta.appendChild(el('span', '', t('commit.counterparty', { name: displaySpeaker(c.counterparty) })));
   if (c.due_date || c.due_hint) {
     meta.appendChild(el('span', '', t('commit.due', { due: c.due_date || c.due_hint || '' })));
   }

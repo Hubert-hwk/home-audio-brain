@@ -275,6 +275,7 @@ async function fetchJson(url, options = {}) {
   const token = getAuthToken();
   const headers = new Headers(options.headers || {});
   if (token && !headers.has("X-Token")) headers.set("X-Token", token);
+  if (!headers.has("X-Lang")) headers.set("X-Lang", state.lang);
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
@@ -331,11 +332,18 @@ function parseDateTitle(dateStr) {
   return { year: y, md, weekday };
 }
 function personDotClass(name) {
-  if (name === "我" || name === "我本人") return "person-dot";
+  if (name === "我" || name === "我本人" || name === "Me" || name === "自分") return "person-dot";
   if (name.includes("公交") || name.startsWith("Speaker_") || name === "Misc_Other") {
     return "person-dot muted";
   }
   return "person-dot sage";
+}
+function displaySpeaker(name) {
+  if (name === "我" || name === "我本人") {
+    if (state.lang === "en") return "Me";
+    if (state.lang === "ja") return "自分";
+  }
+  return name;
 }
 function parseTsToSec(ts) {
   const parts = String(ts || "").split(":").map(Number);
@@ -367,7 +375,10 @@ function playAudioSnippet(memoryId, startSec, labelText, rowEl = null) {
   dock.classList.add("show");
   document.body.classList.add("audio-dock-open");
   const token = getAuthToken();
-  const targetUrl = `/api/audio/${memoryId}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+  const qs = new URLSearchParams();
+  qs.set("lang", state.lang);
+  if (token) qs.set("token", token);
+  const targetUrl = `/api/audio/${memoryId}?${qs.toString()}`;
   const startPlayback = () => {
     try {
       player.currentTime = seekTo;
@@ -562,6 +573,7 @@ function buildExportParams(download = false) {
   params.set("summary_only", summaryOnly ? "1" : "0");
   if (terms) params.set("redact_terms", terms);
   if (download) params.set("download", "1");
+  params.set("lang", state.lang);
   appendScopeParams(params, currentExportScope);
   return params;
 }
@@ -823,9 +835,10 @@ function renderDialogueLines(transcript, memoryId) {
       const ts = m[1] ?? "";
       const spk = m[2] ?? "";
       const txt = m[3] ?? "";
-      const isOwner = spk === "我" || spk === "我本人";
+      const isOwner = spk === "我" || spk === "我本人" || spk === "Me" || spk === "自分";
       const isPartner = !isOwner && !spk.includes("公交") && !spk.startsWith("Speaker_") && spk !== "Misc_Other";
-      const who = el("div", isOwner ? "d-who owner" : isPartner ? "d-who partner" : "d-who", spk);
+      const shownSpk = displaySpeaker(spk);
+      const who = el("div", isOwner ? "d-who owner" : isPartner ? "d-who partner" : "d-who", shownSpk);
       if (memoryId) {
         who.title = t("moment.assign_speaker_hint");
         who.addEventListener("click", () => openAssignModal(memoryId, spk));
@@ -898,7 +911,7 @@ function renderMomentRow(item, showDate = false) {
     );
   }
   head.appendChild(el("span", "moment-dur", fmtDuration(item.duration_sec)));
-  const humanSpks = (item.speakers || []).filter((s) => !s.includes("公交"));
+  const humanSpks = (item.speakers || []).filter((s) => !s.includes("公交")).map(displaySpeaker);
   if (humanSpks.length) {
     const sep = state.lang === "en" ? ", " : "、";
     head.appendChild(el("span", "moment-dur", `· ${humanSpks.join(sep)}`));
@@ -948,8 +961,8 @@ function renderCommitmentCard(c, onChanged) {
   const main = el("div", "commit-main");
   main.appendChild(el("div", "commit-text", c.content));
   const meta = el("div", "commit-meta");
-  meta.appendChild(el("span", "", t("commit.owner", { name: c.owner })));
-  if (c.counterparty) meta.appendChild(el("span", "", t("commit.counterparty", { name: c.counterparty })));
+  meta.appendChild(el("span", "", t("commit.owner", { name: displaySpeaker(c.owner) })));
+  if (c.counterparty) meta.appendChild(el("span", "", t("commit.counterparty", { name: displaySpeaker(c.counterparty) })));
   if (c.due_date || c.due_hint) {
     meta.appendChild(el("span", "", t("commit.due", { due: c.due_date || c.due_hint || "" })));
   }
@@ -1180,9 +1193,9 @@ async function selectDay(dateStr) {
     for (const spk of people) {
       const tag = el("button", "person-tag clickable");
       tag.type = "button";
-      tag.title = t("day.person_title", { name: spk });
+      tag.title = t("day.person_title", { name: displaySpeaker(spk) });
       tag.appendChild(el("span", personDotClass(spk)));
-      tag.appendChild(document.createTextNode(spk));
+      tag.appendChild(document.createTextNode(displaySpeaker(spk)));
       tag.addEventListener("click", () => {
         state.activeSpeaker = spk;
         state.activeScene = "";
@@ -1342,7 +1355,7 @@ async function loadDigestView(mode = "week:current") {
         const mText = moodLabel(h.mood);
         left.append(
           el("span", `mood-pill ${h.mood}`, mText),
-          document.createTextNode(` ${h.recorded_date} ${h.timestamp} [${h.speaker}] “${h.text}”`)
+          document.createTextNode(` ${h.recorded_date} ${h.timestamp} [${displaySpeaker(h.speaker)}] “${h.text}”`)
         );
         const pBtn = el("button", "play-line-btn");
         pBtn.type = "button";
@@ -1400,7 +1413,7 @@ async function loadDigestView(mode = "week:current") {
         left.style.minWidth = "0";
         const overdueDays = c.overdue_days ?? 0;
         const badge = overdueDays > 0 ? el("span", "radar-badge overdue", t("digest.badge_overdue", { days: overdueDays })) : el("span", "radar-badge aging", t("digest.badge_aging", { days: c.age_days ?? 0 }));
-        left.append(badge, document.createTextNode(` [${c.owner}] ${c.content}`));
+        left.append(badge, document.createTextNode(` [${displaySpeaker(c.owner)}] ${c.content}`));
         const actions = el("div", "");
         actions.style.display = "flex";
         actions.style.gap = "6px";
@@ -1461,7 +1474,7 @@ async function loadDigestView(mode = "week:current") {
           el("span", personDotClass(p.name)),
           document.createTextNode(
             t("digest.person_chip", {
-              name: p.name,
+              name: displaySpeaker(p.name),
               episodes: p.episodes,
               days: p.active_days
             })
@@ -1819,9 +1832,10 @@ async function loadHotwordsView() {
   }
 }
 async function loadPersonView(name) {
-  updateMobileContext(name);
+  const shownName = displaySpeaker(name);
+  updateMobileContext(shownName);
   const root = getDetailRoot();
-  root.replaceChildren(el("div", "empty-canvas", t("person.loading", { name })));
+  root.replaceChildren(el("div", "empty-canvas", t("person.loading", { name: shownName })));
   const profile = await fetchJson(
     `/api/person/${encodeURIComponent(name)}`
   );
@@ -1829,7 +1843,7 @@ async function loadPersonView(name) {
   const header = el("header", "entry-header");
   header.appendChild(el("div", "entry-kicker", t("person.kicker")));
   const titleRow = el("div", "entry-title-row");
-  titleRow.append(el("h1", "entry-title", profile.name), makeHeaderActions({ person: profile.name }));
+  titleRow.append(el("h1", "entry-title", displaySpeaker(profile.name)), makeHeaderActions({ person: profile.name }));
   header.appendChild(titleRow);
   header.appendChild(
     el(
@@ -2090,7 +2104,7 @@ function renderSidebarNav() {
       btn.type = "button";
       const left = el("span", "nav-left");
       left.appendChild(el("span", personDotClass(spk)));
-      left.appendChild(document.createTextNode(spk));
+      left.appendChild(document.createTextNode(displaySpeaker(spk)));
       btn.appendChild(left);
       btn.addEventListener("click", () => {
         closeDrawer({ restoreFocus: false });
@@ -2207,11 +2221,15 @@ async function setLanguage(nextLang) {
   }
   state.lang = nextLang;
   localStorage.setItem("hab_lang", nextLang);
+  state.activeSpeaker = "";
   applyStaticI18n();
-  renderSidebarFooter();
-  renderSidebarNav();
+  await loadStats();
   const parts = state.currentMonth.split("-").map(Number);
   renderCalendar(parts[0] ?? 2026, parts[1] ?? 1);
+  if (state.activeView === "person") {
+    state.activeView = "day";
+    renderSidebarNav();
+  }
   await refreshActiveView();
 }
 const THEMES = ["auto", "light", "dark"];

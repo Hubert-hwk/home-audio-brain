@@ -45,11 +45,19 @@ export function parseDateTitle(dateStr: string): { year: number; md: string; wee
 }
 
 export function personDotClass(name: string): string {
-  if (name === '我' || name === '我本人') return 'person-dot';
+  if (name === '我' || name === '我本人' || name === 'Me' || name === '自分') return 'person-dot';
   if (name.includes('公交') || name.startsWith('Speaker_') || name === 'Misc_Other') {
     return 'person-dot muted';
   }
   return 'person-dot sage';
+}
+
+export function displaySpeaker(name: string): string {
+  if (name === '我' || name === '我本人') {
+    if (state.lang === 'en') return 'Me';
+    if (state.lang === 'ja') return '自分';
+  }
+  return name;
 }
 
 export function parseTsToSec(ts: string): number {

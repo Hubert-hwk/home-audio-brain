@@ -773,10 +773,21 @@ def _parse_multipart_file(content_type: str, body: bytes) -> tuple[str, bytes]:
     raise ValueError("multipart 表单中未找到文件字段")
 
 
-def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    app: MemoryWebApp,
+    *,
+    read_only: bool = False,
+    demo_apps: dict[str, MemoryWebApp] | None = None,
+) -> type[BaseHTTPRequestHandler]:
     """构造绑定 MemoryWebApp 的 HTTP 请求处理器类."""
 
     class Handler(BaseHTTPRequestHandler):
+        def _active_app(self, qs: dict[str, list[str]]) -> MemoryWebApp:
+            if demo_apps:
+                lang = (qs.get("lang", [""])[0] or self.headers.get("X-Lang", "")).strip().lower()
+                if lang in demo_apps:
+                    return demo_apps[lang]
+            return app
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             logger.debug("HTTP %s - " + format, self.address_string(), *args)
 
@@ -872,12 +883,13 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
             parsed = urlparse(self.path)
             path = parsed.path.rstrip("/") or "/"
             qs = parse_qs(parsed.query)
+            target_app = self._active_app(qs)
             m_audio = re.fullmatch(r"/api/audio/(\d+)", path)
             if m_audio:
                 if not self._require_write_auth(qs, is_write=False):
                     return
                 try:
-                    audio_path, mime = app.resolve_audio_file(int(m_audio.group(1)))
+                    audio_path, mime = target_app.resolve_audio_file(int(m_audio.group(1)))
                     self._send_audio_stream(audio_path, mime, head_only=True)
                 except KeyError:
                     self.send_response(HTTPStatus.NOT_FOUND)
@@ -907,6 +919,7 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
             parsed = urlparse(self.path)
             path = parsed.path.rstrip("/") or "/"
             qs = parse_qs(parsed.query)
+            cur_app = self._active_app(qs)
 
             try:
                 if path == "/":
@@ -917,17 +930,17 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     return
 
                 if path == "/api/stats":
-                    self._send_json(app.get_stats())
+                    self._send_json(cur_app.get_stats())
                     return
 
                 if path == "/api/calendar":
                     month = qs.get("month", [None])[0]
-                    self._send_json(app.get_calendar(month))
+                    self._send_json(cur_app.get_calendar(month))
                     return
 
                 if path.startswith("/api/day/"):
                     date_str = path[len("/api/day/") :]
-                    self._send_json(app.get_day(date_str))
+                    self._send_json(cur_app.get_day(date_str))
                     return
 
                 if path == "/api/search":
@@ -938,7 +951,7 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     limit_raw = qs.get("limit", ["20"])[0]
                     limit = int(limit_raw) if limit_raw.isdigit() else 20
                     self._send_json(
-                        app.search(query=q, scene=scene, speaker=speaker, date=date, limit=limit)
+                        cur_app.search(query=q, scene=scene, speaker=speaker, date=date, limit=limit)
                     )
                     return
 
@@ -947,31 +960,31 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     person = qs.get("person", [None])[0]
                     limit_raw = qs.get("limit", ["50"])[0]
                     limit = int(limit_raw) if limit_raw.isdigit() else 50
-                    self._send_json(app.list_commitments(status=status, person=person, limit=limit))
+                    self._send_json(cur_app.list_commitments(status=status, person=person, limit=limit))
                     return
 
                 if path == "/api/people":
                     limit_raw = qs.get("limit", ["30"])[0]
                     limit = int(limit_raw) if limit_raw.isdigit() else 30
-                    self._send_json(app.list_people(limit=limit))
+                    self._send_json(cur_app.list_people(limit=limit))
                     return
 
                 if path.startswith("/api/person/"):
                     person_name = unquote(path[len("/api/person/") :]).strip()
                     limit_raw = qs.get("limit", ["20"])[0]
                     limit = int(limit_raw) if limit_raw.isdigit() else 20
-                    self._send_json(app.get_person(person_name, limit=limit))
+                    self._send_json(cur_app.get_person(person_name, limit=limit))
                     return
 
                 if path == "/api/health":
-                    self._send_json(app.get_health())
+                    self._send_json(cur_app.get_health())
                     return
 
                 m_audio = re.fullmatch(r"/api/audio/(\d+)", path)
                 if m_audio:
                     if not self._require_write_auth(qs, is_write=False):
                         return
-                    audio_path, mime = app.resolve_audio_file(int(m_audio.group(1)))
+                    audio_path, mime = cur_app.resolve_audio_file(int(m_audio.group(1)))
                     self._send_audio_stream(audio_path, mime)
                     return
 
@@ -980,7 +993,7 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     min_raw = qs.get("min_samples", ["3"])[0]
                     days = int(days_raw) if days_raw.isdigit() else 14
                     min_samples = int(min_raw) if min_raw.isdigit() else 3
-                    self._send_json(app.discover_speakers(days=days, min_samples=min_samples))
+                    self._send_json(cur_app.discover_speakers(days=days, min_samples=min_samples))
                     return
 
                 if path == "/api/digest":
@@ -990,12 +1003,12 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     days_val = int(days_raw) if (days_raw and days_raw.isdigit()) else None
                     stale_val = int(stale_raw) if stale_raw.isdigit() else 7
                     self._send_json(
-                        app.get_digest(week=week, days=days_val, stale_days=stale_val)
+                        cur_app.get_digest(week=week, days=days_val, stale_days=stale_val)
                     )
                     return
 
                 if path == "/api/hotwords":
-                    self._send_json(app.list_hotwords())
+                    self._send_json(cur_app.list_hotwords())
                     return
 
                 if path == "/api/pack":
@@ -1011,7 +1024,7 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     days_val = int(days_raw) if (days_raw and days_raw.isdigit()) else None
                     max_tok = int(tok_raw) if tok_raw.isdigit() else 2400
                     self._send_json(
-                        app.get_context_pack(
+                        cur_app.get_context_pack(
                             query=q,
                             person=person,
                             scene=scene,
@@ -1052,7 +1065,7 @@ def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTP
                     download_flag = _qbool("download", False)
                     redact_terms = qs.get("redact_terms", [""])[0]
 
-                    res = app.get_export(
+                    res = cur_app.get_export(
                         query=q,
                         person=person,
                         scene=scene,
@@ -1271,10 +1284,20 @@ def create_web_server(
     port: int = 8765,
     demo_mode: bool = False,
     read_only: bool = False,
+    demo_locales: dict[str, tuple[Config, MemoryStore]] | None = None,
 ) -> ThreadingHTTPServer:
     """创建本地 Web 看板服务器实例."""
     app = MemoryWebApp(store, config, demo_mode=demo_mode)
-    return ThreadingHTTPServer((host, port), make_handler(app, read_only=read_only))
+    demo_apps: dict[str, MemoryWebApp] | None = None
+    if demo_locales:
+        demo_apps = {
+            code: MemoryWebApp(loc_store, loc_cfg, demo_mode=True)
+            for code, (loc_cfg, loc_store) in demo_locales.items()
+        }
+    return ThreadingHTTPServer(
+        (host, port),
+        make_handler(app, read_only=read_only, demo_apps=demo_apps),
+    )
 
 
 def serve_web(

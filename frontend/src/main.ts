@@ -18,7 +18,6 @@ import {
   loadCalendar,
   loadStats,
   renderCalendar,
-  renderSidebarFooter,
   renderSidebarNav,
   shiftMonth,
 } from './views/sidebar';
@@ -57,11 +56,15 @@ async function setLanguage(nextLang: string): Promise<void> {
   }
   state.lang = nextLang as Lang;
   localStorage.setItem('hab_lang', nextLang);
+  state.activeSpeaker = '';
   applyStaticI18n();
-  renderSidebarFooter();
-  renderSidebarNav();
+  await loadStats();
   const parts = state.currentMonth.split('-').map(Number);
   renderCalendar(parts[0] ?? 2026, parts[1] ?? 1);
+  if (state.activeView === 'person') {
+    state.activeView = 'day';
+    renderSidebarNav();
+  }
   await refreshActiveView();
 }
 

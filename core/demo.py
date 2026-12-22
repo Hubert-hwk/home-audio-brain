@@ -24,6 +24,14 @@ import numpy as np
 from core import __version__
 from core.asr_diarize import normalize_embedding, save_owner_voiceprint
 from core.audio_source import SourceKind
+from core.demo_locales import (
+    get_en_commitments,
+    get_en_daily_journals,
+    get_en_episode_specs,
+    get_ja_commitments,
+    get_ja_daily_journals,
+    get_ja_episode_specs,
+)
 from core.memory import MemoryStore
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import (
@@ -560,41 +568,69 @@ def _write_episode_markdown(
     return md_path
 
 
-def _write_daily_journals(vault_dir: Path, ref_date: date) -> int:
+def _specs_for_lang(lang: str) -> list[_DemoEpisodeSpec]:
+    if lang == "zh":
+        return _demo_episode_specs()
+    raw_list = get_en_episode_specs() if lang == "en" else get_ja_episode_specs()
+    out: list[_DemoEpisodeSpec] = []
+    for raw in raw_list:
+        utts = tuple(_DemoUtteranceSpec(*u) for u in raw["utterances"])
+        out.append(
+            _DemoEpisodeSpec(
+                day_offset=raw["day_offset"],
+                hour=raw["hour"],
+                minute=raw["minute"],
+                source_stem=raw["source_stem"],
+                scene=raw["scene"],
+                source_kind=raw["source_kind"],
+                bookmarks=tuple(raw["bookmarks"]),
+                summary=raw["summary"],
+                utterances=utts,
+            )
+        )
+    return out
+
+
+def _write_daily_journals(vault_dir: Path, ref_date: date, *, lang: str = "zh") -> int:
     daily_dir = vault_dir / "daily"
     daily_dir.mkdir(parents=True, exist_ok=True)
 
     today_str = ref_date.isoformat()
     yest_str = (ref_date - timedelta(days=1)).isoformat()
 
-    journals: dict[str, str] = {
-        today_str: (
-            f"---\ndate: {today_str}\ndemo: true\n---\n\n"
-            "## 今日概览\n"
-            "从清爽的河边晨走开启今天，中午高效完成了双语产品同步，晚上和林溪与徒步好友一起吃晚饭约好周末进山，张弛有度。\n\n"
-            "## 思考与闪念沉淀\n"
-            "- 本地优先工具的核心是“零负担沉淀”，把快捷键与上下文导出做成一键交互。\n"
-            "- Keep all audio indexing strictly local-first with zero mandatory cloud lock-in.\n\n"
-            "## 人际与生活片段\n"
-            "- 和未命名技术搭档确认 HTTP Range 音频拖动流在双浏览器下均秒播，准备发布零硬件 Demo 沙盒。\n"
-            "- 晚上吃番茄牛腩锅，约定周末去 8 公里森林步道轻徒步并自带手冲咖啡。\n\n"
-            "## 推进事项与待办承诺\n"
-            "- [ ] 周四前补齐移动端抽屉导航走查与重试修复\n"
-            "- [ ] 周五晚上在群里确认周末徒步集合时间\n\n"
-            "## 今日一句话\n"
-            "把技术打磨得安静可靠，把生活留给阳光、朋友与徒步。\n"
-        ),
-        yest_str: (
-            f"---\ndate: {yest_str}\ndemo: true\n---\n\n"
-            "## 今日概览\n"
-            "上午完成了本地备份与加密架构评审，晚间觉察到睡眠偏少导致下午疲惫，决定回归早睡节奏。\n\n"
-            "## 思考与闪念沉淀\n"
-            "- SQLite FTS5 + 标准 `tar.gz` / AES-256-GCM 加密快照兼顾了可靠性与零厂商锁定。\n"
-            "- 保持稳定作息比熬夜突击更可持续。\n\n"
-            "## 今日一句话\n"
-            "慢慢来比较快，把地基打牢比赶进度更重要。\n"
-        ),
-    }
+    if lang == "en":
+        journals = get_en_daily_journals(ref_date)
+    elif lang == "ja":
+        journals = get_ja_daily_journals(ref_date)
+    else:
+        journals = {
+            today_str: (
+                f"---\ndate: {today_str}\ndemo: true\n---\n\n"
+                "## 今日概览\n"
+                "从清爽的河边晨走开启今天，中午高效完成了双语产品同步，晚上和林溪与徒步好友一起吃晚饭约好周末进山，张弛有度。\n\n"
+                "## 思考与闪念沉淀\n"
+                "- 本地优先工具的核心是“零负担沉淀”，把快捷键与上下文导出做成一键交互。\n"
+                "- 坚持全部音频索引纯本地运行，绝不强制绑定任何云厂商。\n\n"
+                "## 人际与生活片段\n"
+                "- 和未命名技术搭档确认 HTTP Range 音频拖动流在双浏览器下均秒播，准备发布零硬件 Demo 沙盒。\n"
+                "- 晚上吃番茄牛腩锅，约定周末去 8 公里森林步道轻徒步并自带手冲咖啡。\n\n"
+                "## 推进事项与待办承诺\n"
+                "- [ ] 周四前补齐移动端抽屉导航走查与重试修复\n"
+                "- [ ] 周五晚上在群里确认周末徒步集合时间\n\n"
+                "## 今日一句话\n"
+                "把技术打磨得安静可靠，把生活留给阳光、朋友与徒步。\n"
+            ),
+            yest_str: (
+                f"---\ndate: {yest_str}\ndemo: true\n---\n\n"
+                "## 今日概览\n"
+                "上午完成了本地备份与加密架构评审，晚间觉察到睡眠偏少导致下午疲惫，决定回归早睡节奏。\n\n"
+                "## 思考与闪念沉淀\n"
+                "- SQLite FTS5 + 标准 `tar.gz` / AES-256-GCM 加密快照兼顾了可靠性与零厂商锁定。\n"
+                "- 保持稳定作息比熬夜突击更可持续。\n\n"
+                "## 今日一句话\n"
+                "慢慢来比较快，把地基打牢比赶进度更重要。\n"
+            ),
+        }
 
     for ds, content in journals.items():
         (daily_dir / f"{ds}.md").write_text(content, encoding="utf-8")
@@ -605,8 +641,10 @@ def seed_demo_sandbox(
     sandbox_dir: Path,
     *,
     reference_date: date | None = None,
+    lang: str = "zh",
 ) -> DemoSeedReport:
     """在指定隔离目录中确定性地生成完整的 Demo 沙盒数据与可播放 WAV 音频."""
+    eff_lang = lang if lang in ("zh", "en", "ja") else "zh"
     root = validate_sandbox_dir(sandbox_dir, allow_existing_demo=True)
     ref_date = reference_date or date.today()
 
@@ -621,6 +659,7 @@ def seed_demo_sandbox(
                 "created_at": datetime.now().isoformat(timespec="seconds"),
                 "version": __version__,
                 "reference_date": ref_date.isoformat(),
+                "lang": eff_lang,
             },
             ensure_ascii=False,
             indent=2,
@@ -628,27 +667,45 @@ def seed_demo_sandbox(
         encoding="utf-8",
     )
 
-    # 1. 构造 4 个正交 192 维声纹原型，并预先注册「我」与「林溪」
+    owner_name = {"zh": "我", "en": "Me", "ja": "自分"}[eff_lang]
+    friend_name = {"zh": "林溪", "en": "Maya", "ja": "佐藤"}[eff_lang]
+
+    # 1. 构造 4 个正交 192 维声纹原型，并预先注册本人与常遇好友
     rng = np.random.default_rng(_RNG_SEED)
     prototypes = _build_orthogonal_prototypes(rng)
     save_owner_voiceprint(config.asr.voiceprint_path, prototypes["owner"])
-    save_owner_voiceprint(config.paths.voiceprints_dir / "林溪.npy", prototypes["linxi"])
+    save_owner_voiceprint(config.paths.voiceprints_dir / f"{friend_name}.npy", prototypes["linxi"])
 
     # 2. 写入示例热词表
-    config.paths.effective_hotwords_path.write_text(
-        "# Home Audio Brain Demo 热词表（规范词=常见同音误识别别名）\n"
-        "SenseVoice=森思沃斯,声思沃斯\n"
-        "Home Audio Brain=音频大脑,家庭音频大脑\n"
-        "林溪=林西,临溪\n",
-        encoding="utf-8",
-    )
+    if eff_lang == "en":
+        hw_text = (
+            "# Home Audio Brain Demo Hotwords\n"
+            "SenseVoice=sense voice,sensvoice\n"
+            "Home Audio Brain=audio brain,home audio\n"
+            "Maya=miah,maia\n"
+        )
+    elif eff_lang == "ja":
+        hw_text = (
+            "# Home Audio Brain デモ用ホットワード\n"
+            "SenseVoice=センスボイス,せんすぼいす\n"
+            "Home Audio Brain=オーディオ脳\n"
+            "佐藤=さとう\n"
+        )
+    else:
+        hw_text = (
+            "# Home Audio Brain Demo 热词表（规范词=常见同音误识别别名）\n"
+            "SenseVoice=森思沃斯,声思沃斯\n"
+            "Home Audio Brain=音频大脑,家庭音频大脑\n"
+            "林溪=林西,临溪\n"
+        )
+    config.paths.effective_hotwords_path.write_text(hw_text, encoding="utf-8")
 
     # 3. 写入记忆、合成 WAV 音频与逐句 192 维缓存向量
     store = MemoryStore(config.paths.memory_db)
     episode_id_by_stem: dict[str, int] = {}
     audio_count = 0
 
-    for spec in _demo_episode_specs():
+    for spec in _specs_for_lang(eff_lang):
         ep_date = ref_date + timedelta(days=spec.day_offset)
         date_str = ep_date.isoformat()
         created_ts = datetime.combine(ep_date, dt_time(spec.hour, spec.minute, 0)).timestamp()
@@ -698,63 +755,68 @@ def seed_demo_sandbox(
             uvp_rows.append((line_idx, u.start_sec, u.end_sec, vec.astype(np.float32).tobytes()))
         store.save_utterance_voiceprints(mem_id, uvp_rows)
 
-    # 4. 写入覆盖全部状态的承诺（逾期 + 挂起超 7 天 + 近期未闭环 + 今日已完成）
-    today_ts = datetime.combine(ref_date, dt_time(14, 20, 0)).timestamp()
-    nine_days_ago_ts = datetime.combine(ref_date - timedelta(days=9), dt_time(15, 5, 0)).timestamp()
-
-    commitments_payload: list[dict[str, Any]] = [
-        {
-            "memory_id": episode_id_by_stem["DEMO_07_sprint_retro"],
-            "owner": "我",
-            "counterparty": "林溪",
-            "content": "预约今年年度体检并选好周末号源",
-            "due_hint": "上周中前",
-            "due_date": (ref_date - timedelta(days=2)).isoformat(),  # 触发 overdue 逾期预警
-            "status": "open",
-            "created_at": nine_days_ago_ts,
-        },
-        {
-            "memory_id": episode_id_by_stem["DEMO_07_sprint_retro"],
-            "owner": "我",
-            "counterparty": "",
-            "content": "补全上一季度项目归档清单并清理临时文件",
-            "due_hint": "尽快",
-            "due_date": None,  # 触发 aging (> 7 天) 拖延预警
-            "status": "open",
-            "created_at": nine_days_ago_ts,
-        },
-        {
-            "memory_id": episode_id_by_stem["DEMO_02_product_sync"],
-            "owner": "我",
-            "counterparty": "",
-            "content": "补齐移动端抽屉导航走查并修复构建重试超时",
-            "due_hint": "本周四前",
-            "due_date": (ref_date + timedelta(days=3)).isoformat(),
-            "status": "open",
-            "created_at": today_ts,
-        },
-        {
-            "memory_id": episode_id_by_stem["DEMO_03_dinner_chat"],
-            "owner": "我",
-            "counterparty": "林溪",
-            "content": "周五晚上在群里发周末 8 公里徒步路线图与集合时间",
-            "due_hint": "周五晚",
-            "due_date": (ref_date + timedelta(days=4)).isoformat(),
-            "status": "open",
-            "created_at": today_ts,
-        },
-        {
-            "memory_id": episode_id_by_stem["DEMO_01_morning_walk"],
-            "owner": "我",
-            "counterparty": "",
-            "content": "验证 HTTP 206 Range 音频拖动流在本地看板的表现",
-            "due_hint": "今天",
-            "due_date": ref_date.isoformat(),
-            "status": "done",
-            "created_at": today_ts - 3600,
-            "updated_at": today_ts,
-        },
-    ]
+    # 4. 写入覆盖全部状态的承诺
+    commitments_payload: list[dict[str, Any]]
+    if eff_lang == "en":
+        commitments_payload = get_en_commitments(ref_date, episode_id_by_stem)
+    elif eff_lang == "ja":
+        commitments_payload = get_ja_commitments(ref_date, episode_id_by_stem)
+    else:
+        today_ts = datetime.combine(ref_date, dt_time(14, 20, 0)).timestamp()
+        nine_days_ago_ts = datetime.combine(ref_date - timedelta(days=9), dt_time(15, 5, 0)).timestamp()
+        commitments_payload = [
+            {
+                "memory_id": episode_id_by_stem["DEMO_07_sprint_retro"],
+                "owner": "我",
+                "counterparty": "林溪",
+                "content": "预约今年年度体检并选好周末号源",
+                "due_hint": "上周中前",
+                "due_date": (ref_date - timedelta(days=2)).isoformat(),
+                "status": "open",
+                "created_at": nine_days_ago_ts,
+            },
+            {
+                "memory_id": episode_id_by_stem["DEMO_07_sprint_retro"],
+                "owner": "我",
+                "counterparty": "",
+                "content": "补全上一季度项目归档清单并清理临时文件",
+                "due_hint": "尽快",
+                "due_date": None,
+                "status": "open",
+                "created_at": nine_days_ago_ts,
+            },
+            {
+                "memory_id": episode_id_by_stem["DEMO_02_product_sync"],
+                "owner": "我",
+                "counterparty": "",
+                "content": "补齐移动端抽屉导航走查并修复构建重试超时",
+                "due_hint": "本周四前",
+                "due_date": (ref_date + timedelta(days=3)).isoformat(),
+                "status": "open",
+                "created_at": today_ts,
+            },
+            {
+                "memory_id": episode_id_by_stem["DEMO_03_dinner_chat"],
+                "owner": "我",
+                "counterparty": "林溪",
+                "content": "周五晚上在群里发周末 8 公里徒步路线图与集合时间",
+                "due_hint": "周五晚",
+                "due_date": (ref_date + timedelta(days=4)).isoformat(),
+                "status": "open",
+                "created_at": today_ts,
+            },
+            {
+                "memory_id": episode_id_by_stem["DEMO_01_morning_walk"],
+                "owner": "我",
+                "counterparty": "",
+                "content": "验证 HTTP 206 Range 音频拖动流在本地看板的表现",
+                "due_hint": "今天",
+                "due_date": ref_date.isoformat(),
+                "status": "done",
+                "created_at": today_ts - 3600,
+                "updated_at": today_ts,
+            },
+        ]
 
     existing_keys: set[tuple[int | None, str]] = set()
     for mid in episode_id_by_stem.values():
@@ -769,7 +831,7 @@ def seed_demo_sandbox(
         existing_keys.add(key)
 
     # 5. 生成每日语音日记
-    journals_count = _write_daily_journals(config.paths.vault, ref_date)
+    journals_count = _write_daily_journals(config.paths.vault, ref_date, lang=eff_lang)
 
     return DemoSeedReport(
         sandbox_dir=root,
@@ -777,7 +839,26 @@ def seed_demo_sandbox(
         memories_count=len(episode_id_by_stem),
         audio_files_count=audio_count,
         commitments_count=len(commitments_payload),
-        registered_voiceprints=["我", "林溪"],
+        registered_voiceprints=[owner_name, friend_name],
         unknown_clusters_expected=2,
         daily_journals_count=journals_count,
     )
+
+
+def seed_trilingual_demo_sandbox(
+    sandbox_dir: Path,
+    *,
+    reference_date: date | None = None,
+) -> tuple[DemoSeedReport, dict[str, tuple[Config, MemoryStore]]]:
+    """生成 zh / en / ja 三语隔离 Demo 沙盒（供 Web 看板切换语言时同步切换示例记忆内容）."""
+    ref = reference_date or date.today()
+    zh_report = seed_demo_sandbox(sandbox_dir, reference_date=ref, lang="zh")
+    locales: dict[str, tuple[Config, MemoryStore]] = {
+        "zh": (build_demo_config(sandbox_dir), MemoryStore(build_demo_config(sandbox_dir).paths.memory_db))
+    }
+    for code in ("en", "ja"):
+        sub_dir = sandbox_dir / "locales" / code
+        seed_demo_sandbox(sub_dir, reference_date=ref, lang=code)
+        sub_cfg = build_demo_config(sub_dir)
+        locales[code] = (sub_cfg, MemoryStore(sub_cfg.paths.memory_db))
+    return zh_report, locales

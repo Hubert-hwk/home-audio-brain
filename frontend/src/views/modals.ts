@@ -191,6 +191,7 @@ function buildExportParams(download = false): URLSearchParams {
   params.set('summary_only', summaryOnly ? '1' : '0');
   if (terms) params.set('redact_terms', terms);
   if (download) params.set('download', '1');
+  params.set('lang', state.lang);
   appendScopeParams(params, currentExportScope);
   return params;
 }

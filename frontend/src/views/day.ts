@@ -2,7 +2,7 @@ import { fetchJson } from '../api';
 import { getHandlers } from '../router';
 import { moodLabel, state, t, updateMobileContext } from '../state';
 import type { DayResponse } from '../types';
-import { el, fmtDuration, getDetailRoot, parseDateTitle, personDotClass } from '../utils/dom';
+import { displaySpeaker, el, fmtDuration, getDetailRoot, parseDateTitle, personDotClass } from '../utils/dom';
 import { renderSafeMarkdown } from '../utils/markdown';
 import { makeHeaderActions } from './modals';
 import { renderMomentRow } from './moments';
@@ -60,9 +60,9 @@ export async function selectDay(dateStr: string): Promise<void> {
     for (const spk of people) {
       const tag = el('button', 'person-tag clickable');
       tag.type = 'button';
-      tag.title = t('day.person_title', { name: spk });
+      tag.title = t('day.person_title', { name: displaySpeaker(spk) });
       tag.appendChild(el('span', personDotClass(spk)));
-      tag.appendChild(document.createTextNode(spk));
+      tag.appendChild(document.createTextNode(displaySpeaker(spk)));
       tag.addEventListener('click', () => {
         state.activeSpeaker = spk;
         state.activeScene = '';

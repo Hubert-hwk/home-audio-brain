@@ -2,7 +2,7 @@ import { fetchJson } from '../api';
 import { getHandlers } from '../router';
 import { SCENE_IDS, formatMonthHeader, sceneLabel, state, t } from '../state';
 import type { CalendarResponse, StatsResponse } from '../types';
-import { el, fmtDuration, personDotClass } from '../utils/dom';
+import { displaySpeaker, el, fmtDuration, personDotClass } from '../utils/dom';
 
 const mobileMedia = window.matchMedia('(max-width: 860px)');
 
@@ -198,7 +198,7 @@ export function renderSidebarNav(): void {
       btn.type = 'button';
       const left = el('span', 'nav-left');
       left.appendChild(el('span', personDotClass(spk)));
-      left.appendChild(document.createTextNode(spk));
+      left.appendChild(document.createTextNode(displaySpeaker(spk)));
       btn.appendChild(left);
       btn.addEventListener('click', () => {
         closeDrawer({ restoreFocus: false });

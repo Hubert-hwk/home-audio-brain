@@ -1045,7 +1045,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
     import os
     import webbrowser
 
-    from core.demo import DemoSandboxError, build_demo_config, seed_demo_sandbox
+    from core.demo import DemoSandboxError, build_demo_config, seed_trilingual_demo_sandbox
     from core.memory import MemoryStore
     from core.web_server import create_web_server
 
@@ -1056,7 +1056,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
         sandbox_dir = Path(tempfile.mkdtemp(prefix="hab-demo-"))
 
     try:
-        report = seed_demo_sandbox(sandbox_dir)
+        report, demo_locales = seed_trilingual_demo_sandbox(sandbox_dir)
     except DemoSandboxError as exc:
         if auto_cleanup:
             shutil.rmtree(sandbox_dir, ignore_errors=True)
@@ -1090,6 +1090,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
                 port=requested_port,
                 demo_mode=True,
                 read_only=read_only,
+                demo_locales=demo_locales,
             )
         else:
             try:
@@ -1100,6 +1101,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
                     port=default_demo_port,
                     demo_mode=True,
                     read_only=read_only,
+                    demo_locales=demo_locales,
                 )
             except OSError:
                 server = create_web_server(
@@ -1109,6 +1111,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
                     port=0,
                     demo_mode=True,
                     read_only=read_only,
+                    demo_locales=demo_locales,
                 )
     except OSError as exc:
         if auto_cleanup:

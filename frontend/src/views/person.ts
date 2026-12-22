@@ -1,14 +1,15 @@
 import { fetchJson } from '../api';
 import { t, updateMobileContext } from '../state';
 import type { PersonProfileResponse } from '../types';
-import { el, fmtDuration, getDetailRoot } from '../utils/dom';
+import { displaySpeaker, el, fmtDuration, getDetailRoot } from '../utils/dom';
 import { makeHeaderActions } from './modals';
 import { renderCommitmentCard, renderMomentRow } from './moments';
 
 export async function loadPersonView(name: string): Promise<void> {
-  updateMobileContext(name);
+  const shownName = displaySpeaker(name);
+  updateMobileContext(shownName);
   const root = getDetailRoot();
-  root.replaceChildren(el('div', 'empty-canvas', t('person.loading', { name })));
+  root.replaceChildren(el('div', 'empty-canvas', t('person.loading', { name: shownName })));
   const profile = await fetchJson<PersonProfileResponse>(
     `/api/person/${encodeURIComponent(name)}`
   );
@@ -17,7 +18,7 @@ export async function loadPersonView(name: string): Promise<void> {
   const header = el('header', 'entry-header');
   header.appendChild(el('div', 'entry-kicker', t('person.kicker')));
   const titleRow = el('div', 'entry-title-row');
-  titleRow.append(el('h1', 'entry-title', profile.name), makeHeaderActions({ person: profile.name }));
+  titleRow.append(el('h1', 'entry-title', displaySpeaker(profile.name)), makeHeaderActions({ person: profile.name }));
   header.appendChild(titleRow);
   header.appendChild(
     el(

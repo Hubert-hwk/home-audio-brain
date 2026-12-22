@@ -1,3 +1,5 @@
+import { state } from './state';
+
 export function getAuthToken(): string {
   const urlTok = new URLSearchParams(window.location.search).get('token');
   if (urlTok) {
@@ -11,6 +13,7 @@ export async function fetchJson<T = unknown>(url: string, options: RequestInit =
   const token = getAuthToken();
   const headers = new Headers(options.headers || {});
   if (token && !headers.has('X-Token')) headers.set('X-Token', token);
+  if (!headers.has('X-Lang')) headers.set('X-Lang', state.lang);
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
