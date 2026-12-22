@@ -11,6 +11,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#テスト)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#プライバシーとデータ所有権)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloud%20Run-b85d43.svg?style=flat-square)](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
 
@@ -20,7 +21,8 @@
 
 ## 🎬 画面イメージ
 
-> 落ち着いた電子日記カレンダー UI（ライトモード）と、人物グラフ＆口頭の約束トラッカー（ダークモード）。外部フロントエンド依存ゼロでローカル起動でき、**日本語 / 英語 / 中国語の即座切替**と**スマホ向けスライドドロワー UI** に標準対応しています。
+> **[オンライン・デモを体験 →](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)** *（ログイン不要・合成サンプルデータ・音声試聴対応）*  
+> 落ち着いた電子日記カレンダー UI（ライトモード）と、週次レビュー・音声感情スペクトル＆約束遅延レーダー（ダークモード）。外部フロントエンド依存ゼロでローカル起動でき、**日本語 / 英語 / 中国語の即座切替**と**スマホ向けスライドドロワー UI** に標準対応しています。
 
 <p align="center">
   <img src="assets/demo-light.png" alt="Home Audio Brain — Light Mode Daily Voice Journal" width="100%" />

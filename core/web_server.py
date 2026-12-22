@@ -773,7 +773,7 @@ def _parse_multipart_file(content_type: str, body: bytes) -> tuple[str, bytes]:
     raise ValueError("multipart 表单中未找到文件字段")
 
 
-def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
+def make_handler(app: MemoryWebApp, *, read_only: bool = False) -> type[BaseHTTPRequestHandler]:
     """构造绑定 MemoryWebApp 的 HTTP 请求处理器类."""
 
     class Handler(BaseHTTPRequestHandler):
@@ -874,7 +874,7 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
             qs = parse_qs(parsed.query)
             m_audio = re.fullmatch(r"/api/audio/(\d+)", path)
             if m_audio:
-                if not self._require_write_auth(qs):
+                if not self._require_write_auth(qs, is_write=False):
                     return
                 try:
                     audio_path, mime = app.resolve_audio_file(int(m_audio.group(1)))
@@ -969,7 +969,7 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
 
                 m_audio = re.fullmatch(r"/api/audio/(\d+)", path)
                 if m_audio:
-                    if not self._require_write_auth(qs):
+                    if not self._require_write_auth(qs, is_write=False):
                         return
                     audio_path, mime = app.resolve_audio_file(int(m_audio.group(1)))
                     self._send_audio_stream(audio_path, mime)
@@ -1094,7 +1094,13 @@ def make_handler(app: MemoryWebApp) -> type[BaseHTTPRequestHandler]:
                 logger.exception("Web API 异常")
                 self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
-        def _require_write_auth(self, qs: dict[str, list[str]]) -> bool:
+        def _require_write_auth(self, qs: dict[str, list[str]], *, is_write: bool = True) -> bool:
+            if is_write and read_only:
+                self._send_json(
+                    {"error": "Public demo is read-only. Run `python -m core.cli demo --open` locally to edit."},
+                    HTTPStatus.FORBIDDEN,
+                )
+                return False
             expected = app._config.web_auth_token
             if not expected:
                 return True
@@ -1264,10 +1270,11 @@ def create_web_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     demo_mode: bool = False,
+    read_only: bool = False,
 ) -> ThreadingHTTPServer:
     """创建本地 Web 看板服务器实例."""
     app = MemoryWebApp(store, config, demo_mode=demo_mode)
-    return ThreadingHTTPServer((host, port), make_handler(app))
+    return ThreadingHTTPServer((host, port), make_handler(app, read_only=read_only))
 
 
 def serve_web(

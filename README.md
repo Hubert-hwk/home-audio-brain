@@ -11,6 +11,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloud%20Run-b85d43.svg?style=flat-square)](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
 
@@ -28,7 +29,8 @@
 
 ## 🎬 See It in Action
 
-> A calm, Craft/Day One–inspired **Editorial Voice Diary** (Light Mode) paired with an actionable **People Graph & Commitments Tracker** (Dark Mode) — served locally with zero frontend build tools, native **trilingual UI (`English` / `简体中文` / `日本語`)**, and a **touch-friendly mobile navigation drawer**.
+> **[Try the Live Read-Only Demo →](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)** *(zero login, synthetic bilingual data, real playable audio)*  
+> A calm, Craft/Day One–inspired **Editorial Voice Diary** (Light Mode) paired with a **Weekly Digest, Voice Mood Spectrum & Commitment Radar** (Dark Mode) — served locally with zero frontend build tools, native **trilingual UI (`English` / `简体中文` / `日本語`)**, and a **touch-friendly mobile navigation drawer**.
 
 <p align="center">
   <img src="assets/demo-light.png" alt="Home Audio Brain — Light Mode Editorial Daily Voice Journal & Calendar" width="100%" />

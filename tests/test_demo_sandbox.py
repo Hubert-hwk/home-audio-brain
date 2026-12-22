@@ -208,3 +208,33 @@ def test_cli_demo_seed_only_json(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert payload["memories_count"] == 7
     assert payload["audio_files_count"] == 7
     assert payload["unknown_clusters_expected"] == 2
+
+
+def test_demo_read_only_blocks_writes_but_allows_audio(tmp_path: Path) -> None:
+    import urllib.error
+
+    sandbox = tmp_path / "demo_ro"
+    seed_demo_sandbox(sandbox, reference_date=date(2026, 12, 21))
+    cfg = build_demo_config(sandbox)
+    store = MemoryStore(cfg.paths.memory_db)
+    server = create_web_server(store, cfg, host="127.0.0.1", port=0, demo_mode=True, read_only=True)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    opener = _direct_opener()
+    try:
+        # 音频试听与只读 API 正常开放
+        mem_id = store.list_recent(limit=1)[0].id
+        with opener.open(f"{base}/api/audio/{mem_id}") as resp:
+            assert resp.status == 200
+            assert resp.read(4) == b"RIFF"
+
+        # 写操作与删除接口返回 403
+        del_req = urllib.request.Request(f"{base}/api/memory/{mem_id}", method="DELETE")
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            opener.open(del_req)
+        assert exc_info.value.code == 403
+    finally:
+        server.shutdown()
+        server.server_close()

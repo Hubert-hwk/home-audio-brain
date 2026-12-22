@@ -11,6 +11,7 @@
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
+[![Live Demo](https://img.shields.io/badge/在线体验-Cloud%20Run%20Demo-b85d43.svg?style=flat-square)](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)
 
 **[English](README.md)** · **[简体中文](README.zh-CN.md)** · **[日本語](README.ja.md)**
 
@@ -28,7 +29,8 @@
 
 ## 🎬 实机效果一览
 
-> 借鉴 Craft / Day One 的**极简暖纸风《每日语音日记》**（浅色模式），叠加可闭环的**人物关系档案与口头承诺追踪**（深色模式）——纯标准库本地运行，零前端构建依赖，原生支持**中 / 英 / 日三语无刷新切换**与**手机端侧滑抽屉导航**。
+> **[立即在线体验只读 Demo 沙盒 →](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)** *（免登录、纯合成示例数据、支持点句听原声与三语切换）*  
+> 借鉴 Craft / Day One 的**极简暖纸风《每日语音日记》**（浅色模式），叠加**周度复盘、语音情绪光谱与承诺拖延雷达**（深色模式）——纯标准库本地运行，零前端构建依赖，原生支持**中 / 英 / 日三语无刷新切换**与**手机端侧滑抽屉导航**。
 
 <p align="center">
   <img src="assets/demo-light.png" alt="Home Audio Brain — 浅色模式电子日记与月度日历看板" width="100%" />

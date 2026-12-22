@@ -1042,6 +1042,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
     """启动零硬件交互式 Demo 沙盒（100% 隔离临时目录，绝不触碰真实 data/）."""
     import gc
     import json
+    import os
     import webbrowser
 
     from core.demo import DemoSandboxError, build_demo_config, seed_demo_sandbox
@@ -1078,20 +1079,36 @@ def cmd_demo(args: argparse.Namespace) -> int:
     store = MemoryStore(config.paths.memory_db)
 
     requested_port = args.port
-    default_demo_port = 8766
+    default_demo_port = int(os.getenv("PORT", "8766")) if os.getenv("PORT", "").isdigit() else 8766
+    read_only = bool(getattr(args, "read_only", False))
     try:
         if requested_port is not None:
             server = create_web_server(
-                store, config, host=args.host, port=requested_port, demo_mode=True
+                store,
+                config,
+                host=args.host,
+                port=requested_port,
+                demo_mode=True,
+                read_only=read_only,
             )
         else:
             try:
                 server = create_web_server(
-                    store, config, host=args.host, port=default_demo_port, demo_mode=True
+                    store,
+                    config,
+                    host=args.host,
+                    port=default_demo_port,
+                    demo_mode=True,
+                    read_only=read_only,
                 )
             except OSError:
                 server = create_web_server(
-                    store, config, host=args.host, port=0, demo_mode=True
+                    store,
+                    config,
+                    host=args.host,
+                    port=0,
+                    demo_mode=True,
+                    read_only=read_only,
                 )
     except OSError as exc:
         if auto_cleanup:
@@ -1852,6 +1869,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--seed-only",
         action="store_true",
         help="仅生成沙盒数据并退出，不启动 Web Server",
+    )
+    p_demo.add_argument(
+        "--read-only",
+        action="store_true",
+        help="公网只读演示模式（允许试听原声、AI 打包与脱敏导出，拦截全部写入/删除接口）",
     )
     p_demo.add_argument("--json", dest="json_output", action="store_true", help="输出 JSON（配合 --seed-only）")
     p_demo.set_defaults(func=cmd_demo)
