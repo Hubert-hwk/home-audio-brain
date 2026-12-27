@@ -99,10 +99,12 @@ def _select_key_quotes(
     *,
     keywords: list[str],
     max_quotes: int = 3,
+    ignored_speakers: set[str] | None = None,
 ) -> list[str]:
     if not item.transcript or max_quotes <= 0:
         return []
 
+    ignore_set = ignored_speakers or set()
     kw_lower = [k.casefold() for k in keywords if len(k) >= 2]
     bm_snippets = [b.strip().casefold() for b in item.bookmarks if b.strip()]
     candidates: list[tuple[int, int, str]] = []
@@ -115,7 +117,7 @@ def _select_key_quotes(
         if not m:
             continue
         ts, spk, txt = m.group(1), m.group(2).strip(), m.group(3).strip()
-        if not txt:
+        if not txt or spk in ignore_set:
             continue
         low = txt.casefold()
         score = 0
@@ -311,11 +313,13 @@ def build_context_pack(
     include_private: bool = False,
     include_quotes: bool = True,
     reference_date: date_cls | None = None,
+    ignored_speakers: list[str] | tuple[str, ...] | set[str] = (),
 ) -> ContextPackResult:
-    """构建遵守 Token 预算且默认隔离私密条目的 Agent 上下文包."""
+    """构建遵守 Token 预算且默认隔离私密条目与环境广播的 Agent 上下文包."""
     fmt = (output_format or "markdown").strip().lower()
     if fmt not in VALID_PACK_FORMATS:
         raise ValueError(f"不支持的上下文格式：{output_format!r}（可选：{sorted(VALID_PACK_FORMATS)}）")
+    ignore_set = {s.strip() for s in (ignored_speakers or ()) if s and s.strip()}
 
     safe_budget = max(MIN_PACK_TOKENS, min(MAX_PACK_TOKENS, int(max_tokens)))
     clean_q = (query or "").strip()
@@ -456,14 +460,25 @@ def build_context_pack(
             sc_label = SCENE_LABELS_ZH.get(SceneType(it.scene), it.scene)
         except ValueError:
             sc_label = it.scene
+        fallback_text = it.summary
+        if not fallback_text and it.transcript:
+            kept_lines = []
+            for rl in it.transcript.splitlines():
+                m_l = _LINE_RE.match(rl.strip())
+                if m_l and m_l.group(2).strip() in ignore_set:
+                    continue
+                kept_lines.append(rl)
+            fallback_text = "\n".join(kept_lines)
         ep = PackedEpisode(
             memory_id=it.id,
             recorded_date=it.recorded_date,
             recorded_time=rec_time,
             scene=it.scene,
             scene_label=sc_label,
-            speakers=[s for s in it.speakers if not s.startswith("Speaker_")],
-            summary=_collapse_summary(it.summary or it.transcript, max_chars=360),
+            speakers=[
+                s for s in it.speakers if not s.startswith("Speaker_") and s not in ignore_set
+            ],
+            summary=_collapse_summary(fallback_text, max_chars=360),
             bookmarks=[b.strip()[:120] for b in it.bookmarks[:3] if b.strip()],
             quotes=[],
         )
@@ -523,7 +538,9 @@ def build_context_pack(
     # 3. 预算富余且未被截断时，按需补充高信噪比原声原句
     if include_quotes and chosen_episodes and omitted_episodes == 0:
         for i, (it, ep) in enumerate(zip(chosen_items, chosen_episodes, strict=True)):
-            quotes = _select_key_quotes(it, keywords=kw_tokens, max_quotes=3)
+            quotes = _select_key_quotes(
+                it, keywords=kw_tokens, max_quotes=3, ignored_speakers=ignore_set
+            )
             if not quotes:
                 continue
             accepted_quotes: list[str] = []

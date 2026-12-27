@@ -32,7 +32,6 @@ export async function loadDiscoverView(): Promise<void> {
       const empty = el('div', 'empty-canvas');
       empty.appendChild(el('p', '', t('discover.empty')));
       root.appendChild(empty);
-      return;
     }
 
     for (const cl of clusters) {
@@ -80,6 +79,8 @@ export async function loadDiscoverView(): Promise<void> {
       inp.placeholder = t('discover.name_placeholder');
       const submitBtn = el('button', '', t('discover.enroll_btn'));
       submitBtn.type = 'submit';
+      const ignoreBtn = el('button', 'secondary', t('discover.ignore_btn'));
+      ignoreBtn.type = 'button';
       const skipBtn = el('button', 'secondary', t('discover.skip_btn'));
       skipBtn.type = 'button';
       skipBtn.addEventListener('click', () => {
@@ -87,11 +88,43 @@ export async function loadDiscoverView(): Promise<void> {
         sessionStorage.setItem('hab_dismissed_clusters', JSON.stringify([...hiddenIds]));
         void loadDiscoverView();
       });
+      ignoreBtn.addEventListener('click', async () => {
+        ignoreBtn.disabled = true;
+        submitBtn.disabled = true;
+        ignoreBtn.textContent = t('discover.ignoring');
+        try {
+          const customLabel = inp.value.trim();
+          const res = await postJson<{
+            speaker: string;
+            used_samples: number;
+            relabeled_memories: number;
+          }>('/api/speakers/discover/ignore', {
+            name: customLabel || undefined,
+            cluster_id: cl.cluster_id,
+            sample_ids: cl.sample_ids,
+            relabel: true,
+          });
+          showToast(
+            t('discover.ignore_ok', {
+              speaker: res.speaker,
+              relabeled: res.relabeled_memories,
+            })
+          );
+          await handlers.loadStats();
+          await loadDiscoverView();
+        } catch (err) {
+          showToast(t('discover.ignore_err', { error: errMessage(err) }));
+          ignoreBtn.disabled = false;
+          submitBtn.disabled = false;
+          ignoreBtn.textContent = t('discover.ignore_btn');
+        }
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const nameVal = inp.value.trim();
         if (!nameVal) return;
         submitBtn.disabled = true;
+        ignoreBtn.disabled = true;
         submitBtn.textContent = t('discover.enrolling');
         try {
           const res = await postJson<{
@@ -115,12 +148,64 @@ export async function loadDiscoverView(): Promise<void> {
         } catch (err) {
           showToast(t('discover.enroll_err', { error: errMessage(err) }));
           submitBtn.disabled = false;
+          ignoreBtn.disabled = false;
           submitBtn.textContent = t('discover.enroll_btn');
         }
       });
-      form.append(lbl, inp, submitBtn, skipBtn);
+      form.append(lbl, inp, submitBtn, ignoreBtn, skipBtn);
       card.appendChild(form);
       root.appendChild(card);
+    }
+
+    const ignoredProfiles = data.ignored_profiles || [];
+    if (ignoredProfiles.length > 0) {
+      const sec = el('section', 'discover-ignored-section');
+      sec.appendChild(
+        el('h2', 'discover-ignored-title', t('discover.ignored_title', { count: ignoredProfiles.length }))
+      );
+      sec.appendChild(el('p', 'discover-ignored-sub', t('discover.ignored_sub')));
+      for (const prof of ignoredProfiles) {
+        const row = el('div', 'discover-ignored-item');
+        const info = el('div', 'discover-ignored-info');
+        info.appendChild(el('strong', '', prof.name));
+        info.appendChild(
+          el(
+            'span',
+            'discover-meta',
+            t('discover.ignored_meta', {
+              samples: prof.sample_count,
+              protos: prof.prototype_count,
+            })
+          )
+        );
+        const unbtn = el('button', 'secondary', t('discover.unignore_btn'));
+        unbtn.type = 'button';
+        unbtn.addEventListener('click', async () => {
+          unbtn.disabled = true;
+          unbtn.textContent = t('discover.unignoring');
+          try {
+            const res = await fetchJson<{ removed: string; relabeled_memories: number }>(
+              `/api/speakers/ignored?name=${encodeURIComponent(prof.name)}&relabel=true`,
+              { method: 'DELETE' }
+            );
+            showToast(
+              t('discover.unignore_ok', {
+                speaker: res.removed,
+                relabeled: res.relabeled_memories,
+              })
+            );
+            await handlers.loadStats();
+            await loadDiscoverView();
+          } catch (err) {
+            showToast(t('discover.unignore_err', { error: errMessage(err) }));
+            unbtn.disabled = false;
+            unbtn.textContent = t('discover.unignore_btn');
+          }
+        });
+        row.append(info, unbtn);
+        sec.appendChild(row);
+      }
+      root.appendChild(sec);
     }
   } catch (err) {
     root.replaceChildren(el('div', 'empty-canvas', t('discover.load_err', { error: errMessage(err) })));

@@ -31,6 +31,12 @@ export interface MemoryItemDto {
   transcript?: string;
 }
 
+export interface IgnoredProfileDto {
+  name: string;
+  sample_count: number;
+  prototype_count: number;
+}
+
 export interface StatsResponse {
   total_memories: number;
   total_duration_sec: number;
@@ -38,6 +44,8 @@ export interface StatsResponse {
   open_commitments?: number;
   by_scene?: Record<string, number>;
   known_speakers?: string[];
+  ignored_speakers?: string[];
+  ignored_profiles?: IgnoredProfileDto[];
   demo_mode?: boolean;
 }
 
@@ -170,6 +178,8 @@ export interface DiscoverCluster {
 export interface DiscoverResponse {
   days: number;
   clusters?: DiscoverCluster[];
+  ignored_speakers?: string[];
+  ignored_profiles?: IgnoredProfileDto[];
 }
 
 export interface HotwordEntryDto {

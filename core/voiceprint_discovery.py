@@ -24,8 +24,11 @@ from core.asr_diarize import (
     _save_merged_voiceprint,
     average_embeddings,
     cosine_similarity,
+    load_effective_ignored_speakers,
     load_voiceprint_gallery,
+    load_voiceprint_prototypes,
     normalize_embedding,
+    remove_ignored_voiceprint_profile,
 )
 from core.memory import MemoryStore, normalize_owner_alias
 from core.relabeler import relabel_memories
@@ -164,9 +167,11 @@ def discover_unknown_speakers(
 
     gallery = load_voiceprint_gallery(config.asr.voiceprint_path)
     gallery_vecs = (
-        np.stack(list(gallery.values()), axis=0) if gallery else None
+        np.vstack([v if v.ndim == 2 else v[None, :] for v in gallery.values()])
+        if gallery
+        else None
     )
-    ignored = {s.strip() for s in config.asr.ignored_speakers if s.strip()}
+    ignored = load_effective_ignored_speakers(config.asr)
 
     candidates: list[dict[str, Any]] = []
     vec_list: list[np.ndarray] = []
@@ -265,23 +270,16 @@ def discover_unknown_speakers(
     return discovered[:max_clusters]
 
 
-def enroll_discovered_cluster(
+def _extract_core_vectors(
     store: MemoryStore,
-    config: Config,
-    *,
-    name: str,
     sample_ids: list[int],
-    relabel_after: bool = True,
+    *,
     core_sim_floor: float = 0.68,
     max_core_samples: int = 25,
-) -> dict[str, Any]:
-    """用缓存向量一键注册未知簇为真实说话人，并可选秒级重标历史."""
-    canon_name = normalize_owner_alias(name, extra_aliases=config.asr.owner_aliases)
-    if not canon_name or canon_name in _UNIDENTIFIED_LABELS:
-        raise ValueError("请提供有效的说话人姓名")
+) -> list[np.ndarray]:
+    """从缓存样本 ID 列表中提取高纯度核心归一化向量."""
     if not sample_ids:
         raise ValueError("sample_ids 不能为空")
-
     rows = store.get_utterance_voiceprints_by_ids(sample_ids)
     vectors: list[np.ndarray] = []
     for r in rows:
@@ -296,7 +294,6 @@ def enroll_discovered_cluster(
     if not vectors:
         raise ValueError("未找到对应的缓存声纹向量")
 
-    # 核心样本提纯：按与簇质心的相似度过滤离群点，提升声纹纯度
     prelim_centroid, _ = average_embeddings(vectors)
     scored = sorted(
         ((cosine_similarity(v, prelim_centroid), v) for v in vectors),
@@ -306,15 +303,40 @@ def enroll_discovered_cluster(
     core_vecs = [v for s, v in scored if s >= core_sim_floor][:max_core_samples]
     if not core_vecs:
         core_vecs = [v for _, v in scored[: min(len(scored), max_core_samples)]]
+    return core_vecs
 
+
+def enroll_discovered_cluster(
+    store: MemoryStore,
+    config: Config,
+    *,
+    name: str,
+    sample_ids: list[int],
+    relabel_after: bool = True,
+    core_sim_floor: float = 0.68,
+    max_core_samples: int = 25,
+) -> dict[str, Any]:
+    """用缓存向量一键注册未知簇为真实说话人（支持多姿态子原型分裂），并可选秒级重标历史."""
+    canon_name = normalize_owner_alias(name, extra_aliases=config.asr.owner_aliases)
+    if not canon_name or canon_name in _UNIDENTIFIED_LABELS:
+        raise ValueError("请提供有效的说话人姓名")
+
+    core_vecs = _extract_core_vectors(
+        store,
+        sample_ids,
+        core_sim_floor=core_sim_floor,
+        max_core_samples=max_core_samples,
+    )
     target_path = _resolve_voiceprint_target(
         None if canon_name == SpeakerLabel.OWNER.value else canon_name,
         config.asr,
     )
+    # 若同名档案此前被标为环境音，现被用户明确认领为真实姓名，则自动解除 ignored
     saved_path, total_samples, consistency = _save_merged_voiceprint(
         target_path,
         core_vecs,
         merge_existing=True,
+        ignored=False,
     )
 
     relabeled_count = 0
@@ -328,5 +350,101 @@ def enroll_discovered_cluster(
         "used_samples": len(core_vecs),
         "total_samples": total_samples,
         "consistency": round(consistency, 3),
+        "relabeled_memories": relabeled_count,
+    }
+
+
+def ignore_discovered_cluster(
+    store: MemoryStore,
+    config: Config,
+    *,
+    sample_ids: list[int],
+    name: str | None = None,
+    cluster_id: str | None = None,
+    relabel_after: bool = True,
+    core_sim_floor: float = 0.68,
+    max_core_samples: int = 25,
+) -> dict[str, Any]:
+    """将发现的未知簇标记为环境音/广播屏蔽档案（自动折叠且不污染人物图谱）."""
+    raw_name = (name or "").strip()
+    if raw_name:
+        canon = normalize_owner_alias(raw_name, extra_aliases=config.asr.owner_aliases)
+        if canon == SpeakerLabel.OWNER.value or canon in _UNIDENTIFIED_LABELS:
+            raise ValueError("不能将本人或保留占位标签设为环境音黑名单")
+        profile_name = raw_name
+    else:
+        clean_cid = re.sub(r"[^a-zA-Z0-9]", "", (cluster_id or ""))
+        suffix = (
+            clean_cid[-4:]
+            if len(clean_cid) >= 4
+            else hashlib.sha1(",".join(map(str, sorted(sample_ids))).encode("utf-8")).hexdigest()[:4]
+        )
+        profile_name = f"Ambient_{suffix}"
+
+    target_path = _resolve_voiceprint_target(profile_name, config.asr)
+    if target_path.is_file():
+        _, _, existing_ignored = load_voiceprint_prototypes(target_path)
+        if not existing_ignored:
+            raise ValueError(
+                f"名称 {profile_name!r} 已被注册为真实联系人声纹，请换用其他环境音标签名"
+            )
+
+    core_vecs = _extract_core_vectors(
+        store,
+        sample_ids,
+        core_sim_floor=core_sim_floor,
+        max_core_samples=max_core_samples,
+    )
+    saved_path, total_samples, consistency = _save_merged_voiceprint(
+        target_path,
+        core_vecs,
+        merge_existing=True,
+        ignored=True,
+    )
+
+    relabeled_count = 0
+    if relabel_after:
+        relabel_results = relabel_memories(config, store, all_dates=True)
+        relabeled_count = len(relabel_results)
+
+    return {
+        "speaker": target_path.stem,
+        "ignored": True,
+        "voiceprint_path": str(saved_path),
+        "used_samples": len(core_vecs),
+        "total_samples": total_samples,
+        "consistency": round(consistency, 3),
+        "relabeled_memories": relabeled_count,
+    }
+
+
+def unignore_voiceprint_profile(
+    store: MemoryStore,
+    config: Config,
+    *,
+    name: str,
+    relabel_after: bool = True,
+) -> dict[str, Any]:
+    """解除一条环境音/广播屏蔽档案，并按需秒级重标历史恢复台词标签."""
+    removed = remove_ignored_voiceprint_profile(name, config.asr)
+    if not removed:
+        raise FileNotFoundError(f"未找到环境音屏蔽档案：{name}")
+
+    relabeled_count = 0
+    if relabel_after:
+        gallery = load_voiceprint_gallery(config.asr.voiceprint_path)
+        if gallery:
+            relabel_results = relabel_memories(config, store, all_dates=True)
+            relabeled_count = len(relabel_results)
+        else:
+            # 当声纹库移除最后一条档案变为空时，将历史中该环境标签安全退回 UNKNOWN
+            tag = f"[{name.strip()}]"
+            for item in store.list_recent(limit=5000):
+                if tag in item.transcript:
+                    store.rename_speaker_in_memory(item.id, name.strip(), SpeakerLabel.UNKNOWN.value)
+                    relabeled_count += 1
+
+    return {
+        "removed": name.strip(),
         "relabeled_memories": relabeled_count,
     }

@@ -171,6 +171,14 @@ function updateMobileContext(labelText) {
   const ctx = document.getElementById("mobileContextLabel");
   if (ctx) ctx.textContent = labelText ? `· ${labelText}` : "";
 }
+function isIgnoredSpeaker(speaker) {
+  var _a;
+  const clean = (speaker || "").trim();
+  if (!clean) return false;
+  if (clean.startsWith("Ambient_")) return true;
+  const list = ((_a = state.stats) == null ? void 0 : _a.ignored_speakers) || [];
+  return list.includes(clean);
+}
 const copyTimers = /* @__PURE__ */ new WeakMap();
 let lastCopyLiveMsg = "";
 function legacyCopyText(text) {
@@ -333,7 +341,7 @@ function parseDateTitle(dateStr) {
 }
 function personDotClass(name) {
   if (name === "我" || name === "我本人" || name === "Me" || name === "自分") return "person-dot";
-  if (name.includes("公交") || name.startsWith("Speaker_") || name === "Misc_Other") {
+  if (isIgnoredSpeaker(name) || name.startsWith("Speaker_") || name === "Misc_Other") {
     return "person-dot muted";
   }
   return "person-dot sage";
@@ -828,15 +836,34 @@ function bindModals() {
 function renderDialogueLines(transcript, memoryId) {
   const box = el("div", "dialogue-lines");
   const lines = String(transcript || "").split(/\r?\n/).filter((l) => l.trim());
+  let ambientBuffer = [];
+  const flushAmbient = () => {
+    if (!ambientBuffer.length) return;
+    const fold = el("details", "d-ambient-fold");
+    const sum = el(
+      "summary",
+      "d-ambient-summary",
+      t("moment.ambient_folded", { count: ambientBuffer.length })
+    );
+    const list = el("div", "d-ambient-list");
+    for (const r of ambientBuffer) {
+      list.appendChild(r);
+    }
+    fold.append(sum, list);
+    box.appendChild(fold);
+    ambientBuffer = [];
+  };
   for (const raw of lines) {
     const m = raw.match(/^\[([^\]]+)\]\s+\[([^\]]+)\]\s*(.*)$/);
     const row = el("div", "d-line");
+    let lineIgnored = false;
     if (m) {
       const ts = m[1] ?? "";
       const spk = m[2] ?? "";
       const txt = m[3] ?? "";
+      lineIgnored = isIgnoredSpeaker(spk);
       const isOwner = spk === "我" || spk === "我本人" || spk === "Me" || spk === "自分";
-      const isPartner = !isOwner && !spk.includes("公交") && !spk.startsWith("Speaker_") && spk !== "Misc_Other";
+      const isPartner = !isOwner && !lineIgnored && !spk.startsWith("Speaker_") && spk !== "Misc_Other";
       const shownSpk = displaySpeaker(spk);
       const who = el("div", isOwner ? "d-who owner" : isPartner ? "d-who partner" : "d-who", shownSpk);
       if (memoryId) {
@@ -877,8 +904,14 @@ function renderDialogueLines(transcript, memoryId) {
       row.appendChild(el("div", "d-who", ""));
       row.appendChild(el("div", "d-text", raw));
     }
-    box.appendChild(row);
+    if (lineIgnored) {
+      ambientBuffer.push(row);
+    } else {
+      flushAmbient();
+      box.appendChild(row);
+    }
   }
+  flushAmbient();
   return box;
 }
 function renderMomentRow(item, showDate = false) {
@@ -911,7 +944,7 @@ function renderMomentRow(item, showDate = false) {
     );
   }
   head.appendChild(el("span", "moment-dur", fmtDuration(item.duration_sec)));
-  const humanSpks = (item.speakers || []).filter((s) => !s.includes("公交")).map(displaySpeaker);
+  const humanSpks = (item.speakers || []).filter((s) => !isIgnoredSpeaker(s)).map(displaySpeaker);
   if (humanSpks.length) {
     const sep = state.lang === "en" ? ", " : "、";
     head.appendChild(el("span", "moment-dur", `· ${humanSpks.join(sep)}`));
@@ -1186,7 +1219,7 @@ async function selectDay(dateStr) {
   }
   header.appendChild(meta);
   const people = (day.speakers || []).filter(
-    (s) => !s.includes("公交") && !s.startsWith("Speaker_")
+    (s) => !isIgnoredSpeaker(s) && !s.startsWith("Speaker_")
   );
   if (people.length) {
     const strip = el("div", "people-strip");
@@ -1522,7 +1555,6 @@ async function loadDiscoverView() {
       const empty = el("div", "empty-canvas");
       empty.appendChild(el("p", "", t("discover.empty")));
       root.appendChild(empty);
-      return;
     }
     for (const cl of clusters) {
       const card = el("article", "discover-card");
@@ -1567,6 +1599,8 @@ async function loadDiscoverView() {
       inp.placeholder = t("discover.name_placeholder");
       const submitBtn = el("button", "", t("discover.enroll_btn"));
       submitBtn.type = "submit";
+      const ignoreBtn = el("button", "secondary", t("discover.ignore_btn"));
+      ignoreBtn.type = "button";
       const skipBtn = el("button", "secondary", t("discover.skip_btn"));
       skipBtn.type = "button";
       skipBtn.addEventListener("click", () => {
@@ -1574,11 +1608,39 @@ async function loadDiscoverView() {
         sessionStorage.setItem("hab_dismissed_clusters", JSON.stringify([...hiddenIds]));
         void loadDiscoverView();
       });
+      ignoreBtn.addEventListener("click", async () => {
+        ignoreBtn.disabled = true;
+        submitBtn.disabled = true;
+        ignoreBtn.textContent = t("discover.ignoring");
+        try {
+          const customLabel = inp.value.trim();
+          const res = await postJson("/api/speakers/discover/ignore", {
+            name: customLabel || void 0,
+            cluster_id: cl.cluster_id,
+            sample_ids: cl.sample_ids,
+            relabel: true
+          });
+          showToast(
+            t("discover.ignore_ok", {
+              speaker: res.speaker,
+              relabeled: res.relabeled_memories
+            })
+          );
+          await handlers.loadStats();
+          await loadDiscoverView();
+        } catch (err) {
+          showToast(t("discover.ignore_err", { error: errMessage(err) }));
+          ignoreBtn.disabled = false;
+          submitBtn.disabled = false;
+          ignoreBtn.textContent = t("discover.ignore_btn");
+        }
+      });
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const nameVal = inp.value.trim();
         if (!nameVal) return;
         submitBtn.disabled = true;
+        ignoreBtn.disabled = true;
         submitBtn.textContent = t("discover.enrolling");
         try {
           const res = await postJson("/api/speakers/discover/enroll", {
@@ -1598,12 +1660,63 @@ async function loadDiscoverView() {
         } catch (err) {
           showToast(t("discover.enroll_err", { error: errMessage(err) }));
           submitBtn.disabled = false;
+          ignoreBtn.disabled = false;
           submitBtn.textContent = t("discover.enroll_btn");
         }
       });
-      form.append(lbl, inp, submitBtn, skipBtn);
+      form.append(lbl, inp, submitBtn, ignoreBtn, skipBtn);
       card.appendChild(form);
       root.appendChild(card);
+    }
+    const ignoredProfiles = data.ignored_profiles || [];
+    if (ignoredProfiles.length > 0) {
+      const sec = el("section", "discover-ignored-section");
+      sec.appendChild(
+        el("h2", "discover-ignored-title", t("discover.ignored_title", { count: ignoredProfiles.length }))
+      );
+      sec.appendChild(el("p", "discover-ignored-sub", t("discover.ignored_sub")));
+      for (const prof of ignoredProfiles) {
+        const row = el("div", "discover-ignored-item");
+        const info = el("div", "discover-ignored-info");
+        info.appendChild(el("strong", "", prof.name));
+        info.appendChild(
+          el(
+            "span",
+            "discover-meta",
+            t("discover.ignored_meta", {
+              samples: prof.sample_count,
+              protos: prof.prototype_count
+            })
+          )
+        );
+        const unbtn = el("button", "secondary", t("discover.unignore_btn"));
+        unbtn.type = "button";
+        unbtn.addEventListener("click", async () => {
+          unbtn.disabled = true;
+          unbtn.textContent = t("discover.unignoring");
+          try {
+            const res = await fetchJson(
+              `/api/speakers/ignored?name=${encodeURIComponent(prof.name)}&relabel=true`,
+              { method: "DELETE" }
+            );
+            showToast(
+              t("discover.unignore_ok", {
+                speaker: res.removed,
+                relabeled: res.relabeled_memories
+              })
+            );
+            await handlers.loadStats();
+            await loadDiscoverView();
+          } catch (err) {
+            showToast(t("discover.unignore_err", { error: errMessage(err) }));
+            unbtn.disabled = false;
+            unbtn.textContent = t("discover.unignore_btn");
+          }
+        });
+        row.append(info, unbtn);
+        sec.appendChild(row);
+      }
+      root.appendChild(sec);
     }
   } catch (err) {
     root.replaceChildren(el("div", "empty-canvas", t("discover.load_err", { error: errMessage(err) })));
@@ -2097,7 +2210,7 @@ function renderSidebarNav() {
   const spkNav = document.getElementById("speakerNav");
   if (spkNav) {
     spkNav.replaceChildren();
-    const speakers = (state.stats && state.stats.known_speakers || []).filter((s) => !s.includes("公交") && !s.startsWith("Speaker_")).slice(0, 8);
+    const speakers = (state.stats && state.stats.known_speakers || []).filter((s) => !isIgnoredSpeaker(s) && !s.startsWith("Speaker_")).slice(0, 8);
     for (const spk of speakers) {
       const isActive = state.activeSpeaker === spk && (state.activeView === "person" || state.activeView === "search");
       const btn = el("button", isActive ? "nav-item active" : "nav-item");
@@ -3380,6 +3493,75 @@ details.dialogue[open] summary { color: var(--accent); }
 .discover-form button { min-block-size: 32px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--hairline); background: var(--accent); color: #fff; font-size: 12.5px; cursor: pointer; }
 .discover-form button.secondary { background: transparent; color: var(--muted); }
 .discover-form button:focus-visible, .discover-form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+details.d-ambient-fold {
+  border: 1px dashed var(--hairline);
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: var(--canvas);
+}
+summary.d-ambient-summary {
+  list-style: none;
+  font-size: 0.76rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+summary.d-ambient-summary::-webkit-details-marker { display: none; }
+summary.d-ambient-summary:hover { color: var(--ink); }
+.d-ambient-list {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0.82;
+}
+.discover-ignored-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+.discover-ignored-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.discover-ignored-sub {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.discover-ignored-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.discover-ignored-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.discover-ignored-item button.secondary {
+  min-block-size: 32px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.discover-ignored-item button.secondary:hover { color: var(--ink); }
+.discover-ignored-item button.secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mood-pill {
   display: inline-flex;
   align-items: center;
@@ -4076,6 +4258,18 @@ dialog.hab-dialog::backdrop {
     "discover.enroll_btn": "一键认人并重标历史",
     "discover.enrolling": "注册并重标中…",
     "discover.skip_btn": "暂不提示",
+    "discover.ignore_btn": "屏蔽为环境音/广播",
+    "discover.ignoring": "正在屏蔽并折叠…",
+    "discover.ignore_ok": "已屏蔽环境声纹 [{speaker}]，自动重标并折叠 {relabeled} 条记忆",
+    "discover.ignore_err": "环境音屏蔽失败：{error}",
+    "discover.ignored_title": "已屏蔽的环境音 / 广播声纹（{count}）",
+    "discover.ignored_sub": "命中的片段在转写流中自动折叠，不计入人物图谱、情绪统计与 AI 上下文预算；随时可解除恢复。",
+    "discover.ignored_meta": "样本 {samples} 条 · {protos} 个声学原型",
+    "discover.unignore_btn": "解除屏蔽",
+    "discover.unignoring": "正在解除…",
+    "discover.unignore_ok": "已解除 [{speaker}] 屏蔽，重标恢复 {relabeled} 条记忆",
+    "discover.unignore_err": "解除屏蔽失败：{error}",
+    "moment.ambient_folded": "🔇 已自动折叠 {count} 条环境音 / 广播（点击展开）",
     "discover.enroll_ok": "已注册 [{speaker}]（{samples} 条核心样本），重标 {relabeled} 条记忆",
     "discover.enroll_err": "认人失败：{error}",
     "discover.load_err": "加载常客发现失败：{error}",
@@ -4325,6 +4519,18 @@ dialog.hab-dialog::backdrop {
     "discover.enroll_btn": "Enroll & Relabel History",
     "discover.enrolling": "Enrolling & relabeling…",
     "discover.skip_btn": "Hide for now",
+    "discover.ignore_btn": "Mute as Ambient / PA",
+    "discover.ignoring": "Muting & folding…",
+    "discover.ignore_ok": "Muted ambient profile [{speaker}], relabeled & folded {relabeled} memories",
+    "discover.ignore_err": "Failed to mute ambient profile: {error}",
+    "discover.ignored_title": "Muted Ambient / Broadcast Profiles ({count})",
+    "discover.ignored_sub": "Matched lines are auto-folded in transcripts and excluded from People Graph, mood stats, and AI context packs. Unmute anytime.",
+    "discover.ignored_meta": "{samples} samples · {protos} acoustic prototypes",
+    "discover.unignore_btn": "Unmute",
+    "discover.unignoring": "Unmuting…",
+    "discover.unignore_ok": "Unmuted [{speaker}], restored {relabeled} memories",
+    "discover.unignore_err": "Failed to unmute: {error}",
+    "moment.ambient_folded": "🔇 Auto-folded {count} ambient / broadcast lines (click to expand)",
     "discover.enroll_ok": "Enrolled [{speaker}] ({samples} core samples), relabeled {relabeled} memories",
     "discover.enroll_err": "Enrollment failed: {error}",
     "discover.load_err": "Failed to load voice discovery: {error}",
@@ -4574,6 +4780,18 @@ dialog.hab-dialog::backdrop {
     "discover.enroll_btn": "登録して履歴を一括更新",
     "discover.enrolling": "登録・再ラベル中…",
     "discover.skip_btn": "今はスキップ",
+    "discover.ignore_btn": "環境音・放送としてミュート",
+    "discover.ignoring": "ミュート設定中…",
+    "discover.ignore_ok": "環境声紋 [{speaker}] をミュートし、{relabeled} 件の記憶を折りたたみました",
+    "discover.ignore_err": "ミュート設定失敗：{error}",
+    "discover.ignored_title": "ミュート済みの環境音・アナウンス声紋（{count}）",
+    "discover.ignored_sub": "一致した発言は自動で折りたたまれ、人物グラフ・感情統計・AIコンテキストから除外されます。いつでも解除可能です。",
+    "discover.ignored_meta": "サンプル {samples} 件 · {protos} 音響プロトタイプ",
+    "discover.unignore_btn": "ミュート解除",
+    "discover.unignoring": "解除中…",
+    "discover.unignore_ok": "[{speaker}] のミュートを解除し、{relabeled} 件の記憶を復元しました",
+    "discover.unignore_err": "ミュート解除失敗：{error}",
+    "moment.ambient_folded": "🔇 環境音・アナウンス {count} 件を自動折りたたみ（クリックで展開）",
     "discover.enroll_ok": "[{speaker}] を登録（コアサンプル {samples} 件）、{relabeled} 件の記憶を更新しました",
     "discover.enroll_err": "登録失敗：{error}",
     "discover.load_err": "声紋発見の読み込みに失敗：{error}",

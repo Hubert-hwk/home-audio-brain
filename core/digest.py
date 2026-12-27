@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
+from core.asr_diarize import load_effective_ignored_speakers
 from core.emotions import analyze_mood_for_memories
 from core.memory import MemoryItem, MemoryStore, _format_duration_human
 from core.scenes import SCENE_LABELS_ZH, SceneType
@@ -94,7 +95,7 @@ def build_digest(
     hourly_minutes = [0.0] * 24
     people_mentions: Counter[str] = Counter()
     people_days: dict[str, set[str]] = {}
-    ignored = {s.strip() for s in config.asr.ignored_speakers if s.strip()}
+    ignored = load_effective_ignored_speakers(config.asr)
 
     for m in items:
         by_day.setdefault(m.recorded_date, []).append(m)
@@ -103,7 +104,7 @@ def build_digest(
         hourly_counts[hr] += 1
         hourly_minutes[hr] += m.duration_sec / 60.0
         for spk in m.speakers:
-            if not spk or spk in ignored or "公交" in spk or spk.startswith(("Speaker_", "Misc_")):
+            if not spk or spk in ignored or spk.startswith(("Speaker_", "Misc_", "Ambient_")):
                 continue
             people_mentions[spk] += 1
             people_days.setdefault(spk, set()).add(m.recorded_date)

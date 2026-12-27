@@ -1,6 +1,6 @@
 import { fetchJson } from '../api';
 import { getHandlers } from '../router';
-import { moodLabel, state, t, updateMobileContext } from '../state';
+import { isIgnoredSpeaker, moodLabel, state, t, updateMobileContext } from '../state';
 import type { DayResponse } from '../types';
 import { displaySpeaker, el, fmtDuration, getDetailRoot, parseDateTitle, personDotClass } from '../utils/dom';
 import { renderSafeMarkdown } from '../utils/markdown';
@@ -53,7 +53,7 @@ export async function selectDay(dateStr: string): Promise<void> {
   header.appendChild(meta);
 
   const people = (day.speakers || []).filter(
-    (s) => !s.includes('公交') && !s.startsWith('Speaker_')
+    (s) => !isIgnoredSpeaker(s) && !s.startsWith('Speaker_')
   );
   if (people.length) {
     const strip = el('div', 'people-strip');

@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-185%20passed-2ea44f.svg?style=flat-square)](#testing)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#privacy--data-sovereignty)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloud%20Run-b85d43.svg?style=flat-square)](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)
 
@@ -84,8 +84,8 @@ No manual note-taking. No cloud vendor holding your private conversations hostag
    - **Mobile Lightweight**: Built-in `POST /api/upload` for **iOS Shortcuts / LAN browser** + Syncthing folder sync — no heavy mobile app required.
 2. **Actionable Commitments & People Graph**
    - Extracts verbal promises with resolved due dates (anchored to recording date, not today) and builds per-person timelines, directly queryable via MCP, CLI, and Web UI.
-3. **One-Click Speaker Enroll & Personal Hotwords**
-   - Click any `[UNKNOWN]` label in the Web transcript to assign a real name and incrementally fuse their `CAM++` voiceprint (`--merge`), syncing SQLite, Markdown, and commitments.
+3. **Multi-Prototype Speaker Learning, Ambient Muting & Personal Hotwords**
+   - Click any `[UNKNOWN]` label or discovered voice cluster to enroll a person with **Multi-Prototype Voiceprints** (`K <= 3` acoustic sub-centroids across quiet desk, noisy dining, and distant mic regimes — no single-centroid dilution), or mute recurring transit PA / background broadcasts so consecutive ambient lines auto-fold in transcripts and stay out of People Graph, mood stats, and AI context budgets (100% reversible).
    - Maintain `hotwords.txt` via Web UI or CLI (`hotwords apply-history`) for deterministic idempotent ASR typo correction, instant historical backfill across SQLite FTS5 & Markdown journals, and LLM context hints.
 4. **Deterministic Query Parser + Single-File Hybrid Search**
    - Deterministically parses relative dates (*"last Friday"*, *"past 3 days"*), speakers, and scenes in code before running **SQLite FTS5 trigram + local semantic vectors (`BGE` / `Ollama` / `OpenAI`) + RRF** — extensible via `MemorySource`.
@@ -145,7 +145,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # Isolated sandbox on http://127.0.0.1:8766 (auto-cleaned on exit)
-pytest -q                        # Verify all 179 pure-CPU tests pass
+pytest -q                        # Verify all 185 pure-CPU tests pass
 ```
 
 > The demo sandbox runs in an isolated temporary directory (never touching real `data/` or `models/`), seeded with bilingual memories, playable synthesized WAV clips (HTTP 206 Range streaming), 2 discoverable unknown speaker clusters for 1-click enrollment, mood spectrum, and overdue commitment radar. Use `--keep-dir ./my-demo` to persist it.
@@ -243,7 +243,7 @@ home-audio-brain/
 │   └── notifier.py          # Privacy-safe daily digest push (Feishu/WeCom/Telegram/Bark/Webhook)
 ├── docs/                    # Architecture decisions, roadmap, mobile sync guide
 ├── skills/                  # Portable SKILL.md for CLI/Bash-first Agents
-└── tests/                   # 179 fast pure-CPU unit & integration tests
+└── tests/                   # 185 fast pure-CPU unit & integration tests
 ```
 
 ---
@@ -257,7 +257,7 @@ home-audio-brain/
 ## 🧪 Testing
 
 ```bash
-pytest -q             # 179 pure-CPU tests (~20s, zero GPU required)
+pytest -q             # 185 pure-CPU tests (~22s, zero GPU required)
 pytest --cov=core -q
 ```
 

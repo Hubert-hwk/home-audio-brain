@@ -20,7 +20,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from core.asr_diarize import DiarizeResult, transcribe_and_diarize
+from core.asr_diarize import (
+    DiarizeResult,
+    load_effective_ignored_speakers,
+    transcribe_and_diarize,
+)
 from core.audio_source import read_source_meta
 from core.hotwords import HotwordGlossary
 from core.memory import MemoryStore, open_memory_store
@@ -35,6 +39,7 @@ from core.summarizer import (
     build_markdown_file,
     detect_private,
     extract_commitments,
+    filter_ignored_transcript_lines,
     summarize,
 )
 
@@ -217,10 +222,15 @@ def process_audio_file(
         transcript, hw_hits = glossary.apply(raw_transcript)
         if hw_hits:
             logger.info("热词确定性纠偏：%d 处", hw_hits)
+        effective_ignored = load_effective_ignored_speakers(config.asr)
+        clean_transcript = filter_ignored_transcript_lines(transcript, effective_ignored)
         classification = classify_scene(
-            transcript,
+            clean_transcript if clean_transcript.strip() else transcript,
             duration_sec=prep.duration_sec,
             override=scene_override,
+        )
+        human_speakers = tuple(
+            s for s in classification.speakers if s not in effective_ignored
         )
         logger.info(
             "场景分流：%s（%s），口头标记 %d 条",
@@ -232,14 +242,18 @@ def process_audio_file(
         source_meta = read_source_meta(source)
         recorded_ts = source_meta.recorded_at
 
-        if skip_summary or not transcript.strip():
+        if skip_summary or not clean_transcript.strip():
             reason = (
                 "已通过 --no-summary 跳过 LLM 提炼"
                 if skip_summary
-                else "未检测到人声，跳过 LLM 提炼"
+                else (
+                    "仅检测到已屏蔽的环境音/广播，跳过 LLM 提炼"
+                    if transcript.strip()
+                    else "未检测到人声，跳过 LLM 提炼"
+                )
             )
             private_hit = (
-                detect_private(transcript, config.llm.private_keywords) is not None
+                detect_private(clean_transcript, config.llm.private_keywords) is not None
             )
             summary_path = _build_transcript_only_markdown(
                 transcript=transcript,
@@ -256,7 +270,7 @@ def process_audio_file(
                 source_name=source.name,
                 scene=classification.scene.value,
                 duration_sec=prep.duration_sec,
-                speakers=classification.speakers,
+                speakers=human_speakers,
                 bookmarks=classification.bookmarks,
                 summary="",
                 transcript=transcript,
@@ -269,9 +283,10 @@ def process_audio_file(
             _save_cached_voiceprints(mem_store, mem_id, diarized, config.asr.ignored_speakers)
             drafts = extract_commitments(
                 "",
-                transcript,
-                speakers=classification.speakers,
+                clean_transcript,
+                speakers=human_speakers,
                 reference_date=datetime.strptime(date_str, "%Y-%m-%d").date(),
+                ignored_speakers=effective_ignored,
             )
             mem_store.replace_commitments_for_memory(
                 mem_id, [d.to_dict() for d in drafts]
@@ -295,7 +310,7 @@ def process_audio_file(
         hotwords_hint = glossary.prompt_hint()
         try:
             summary_res = summarize_fn(
-                transcript,
+                clean_transcript,
                 config=config.llm,
                 title_hint=source.stem,
                 scene=classification.scene,
@@ -304,7 +319,7 @@ def process_audio_file(
         except TypeError:
             try:
                 summary_res = summarize_fn(
-                    transcript,
+                    clean_transcript,
                     config=config.llm,
                     title_hint=source.stem,
                     scene=classification.scene,
@@ -312,7 +327,7 @@ def process_audio_file(
             except TypeError:
                 # 兼容不接收 scene 参数的自定义/测试 summarize_fn
                 summary_res = summarize_fn(
-                    transcript, config=config.llm, title_hint=source.stem
+                    clean_transcript, config=config.llm, title_hint=source.stem
                 )
 
         summary_path = build_markdown_file(
@@ -330,7 +345,7 @@ def process_audio_file(
             source_name=source.name,
             scene=classification.scene.value,
             duration_sec=prep.duration_sec,
-            speakers=classification.speakers,
+            speakers=human_speakers,
             bookmarks=classification.bookmarks,
             summary=summary_res.markdown,
             transcript=transcript,
@@ -346,9 +361,10 @@ def process_audio_file(
             if summary_res.commitments
             else extract_commitments(
                 summary_res.markdown,
-                transcript,
-                speakers=classification.speakers,
+                clean_transcript,
+                speakers=human_speakers,
                 reference_date=datetime.strptime(date_str, "%Y-%m-%d").date(),
+                ignored_speakers=effective_ignored,
             )
         )
         mem_store.replace_commitments_for_memory(

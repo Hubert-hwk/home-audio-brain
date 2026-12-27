@@ -15,6 +15,7 @@ import numpy as np
 from core.asr_diarize import (
     SpeakerLabel,
     extract_embedding,
+    load_effective_ignored_speakers,
     load_voiceprint_gallery,
     match_speaker,
     normalize_embedding,
@@ -80,6 +81,7 @@ def relabel_memories(
     gallery = load_voiceprint_gallery(config.asr.voiceprint_path)
     if not gallery:
         raise RuntimeError("声纹库为空，请先使用 register-voice 注册声纹。")
+    ignored_speakers = load_effective_ignored_speakers(config.asr)
 
     db_path = config.paths.memory_db
     conn = sqlite3.connect(str(db_path))
@@ -95,12 +97,14 @@ def relabel_memories(
                 "SELECT id, source_name, transcript, bookmarks_json, markdown_path FROM memories WHERE recorded_date = ? ORDER BY created_at ASC",
                 (target,),
             ).fetchall()
+    finally:
+        conn.close()
 
-        manager: ModelManager | None = None
-        results: list[RelabelItemResult] = []
-        sr = 16000
+    manager: ModelManager | None = None
+    results: list[RelabelItemResult] = []
+    sr = 16000
 
-        try:
+    try:
             for row in rows:
                 mem_id = int(row["id"])
                 source_name = str(row["source_name"])
@@ -190,7 +194,10 @@ def relabel_memories(
                         new_spk = label.value if isinstance(label, SpeakerLabel) else str(label)
 
                     speaker_counts[new_spk] = speaker_counts.get(new_spk, 0) + 1
-                    if new_spk not in (SpeakerLabel.UNKNOWN.value, SpeakerLabel.OTHER.value):
+                    if (
+                        new_spk not in (SpeakerLabel.UNKNOWN.value, SpeakerLabel.OTHER.value)
+                        and new_spk not in ignored_speakers
+                    ):
                         found_speakers.add(new_spk)
 
                     mm = int(t_sec // 60)
@@ -213,15 +220,20 @@ def relabel_memories(
                     else:
                         new_bookmarks.append(bm)
 
-                conn.execute(
-                    "UPDATE memories SET transcript = ?, speakers_json = ?, bookmarks_json = ? WHERE id = ?",
-                    (
-                        new_transcript,
-                        json.dumps(sorted(found_speakers), ensure_ascii=False),
-                        json.dumps(new_bookmarks, ensure_ascii=False),
-                        mem_id,
-                    ),
-                )
+                uconn = sqlite3.connect(str(db_path))
+                try:
+                    uconn.execute(
+                        "UPDATE memories SET transcript = ?, speakers_json = ?, bookmarks_json = ? WHERE id = ?",
+                        (
+                            new_transcript,
+                            json.dumps(sorted(found_speakers), ensure_ascii=False),
+                            json.dumps(new_bookmarks, ensure_ascii=False),
+                            mem_id,
+                        ),
+                    )
+                    uconn.commit()
+                finally:
+                    uconn.close()
 
                 md_path = Path(str(row["markdown_path"]))
                 if md_path.is_file():
@@ -237,10 +249,7 @@ def relabel_memories(
                         speaker_counts=speaker_counts,
                     )
                 )
-            conn.commit()
-        finally:
-            if manager is not None:
-                manager.unload()
-        return results
     finally:
-        conn.close()
+        if manager is not None:
+            manager.unload()
+    return results

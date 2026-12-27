@@ -394,11 +394,37 @@ def _resolve_due_date(hint: str, ref: date) -> str | None:
     return None
 
 
-def _infer_counterparty(owner: str, speakers: tuple[str, ...]) -> str:
+def filter_ignored_transcript_lines(
+    transcript: str,
+    ignored_speakers: list[str] | tuple[str, ...] | set[str] | None,
+) -> str:
+    """剔除说话人属于环境音/广播屏蔽列表的转写行，供摘要与待办提取净室使用."""
+    if not transcript:
+        return ""
+    ignore_set = {s.strip() for s in (ignored_speakers or ()) if s and s.strip()}
+    if not ignore_set:
+        return transcript
+    kept: list[str] = []
+    for raw_line in transcript.splitlines():
+        m = _SPEAKER_TEXT_RE.match(raw_line.strip())
+        if m and m.group(1).strip() in ignore_set:
+            continue
+        kept.append(raw_line)
+    return "\n".join(kept)
+
+
+def _infer_counterparty(
+    owner: str,
+    speakers: tuple[str, ...],
+    ignored_set: set[str] | None = None,
+) -> str:
+    excl = {"我", "我本人", "UNKNOWN", "他人", owner}
+    if ignored_set:
+        excl |= ignored_set
     others = [
         s.strip()
         for s in speakers
-        if s.strip() and s.strip() not in {"我", "我本人", "UNKNOWN", "他人", owner}
+        if s.strip() and s.strip() not in excl
     ]
     return others[0] if len(others) == 1 else ("、".join(others[:2]) if others else "")
 
@@ -409,10 +435,12 @@ def extract_commitments(
     *,
     speakers: tuple[str, ...] | list[str] = (),
     reference_date: date | None = None,
+    ignored_speakers: list[str] | tuple[str, ...] | set[str] = (),
 ) -> list[CommitmentDraft]:
     """从结构化 Markdown 与原始转写中提取口头承诺与待办."""
     ref = reference_date or date.today()
-    spk_tuple = tuple(speakers)
+    ignore_set = {s.strip() for s in (ignored_speakers or ()) if s and s.strip()}
+    spk_tuple = tuple(s for s in speakers if s not in ignore_set)
     drafts: list[CommitmentDraft] = []
     seen_contents: set[str] = set()
 
@@ -437,7 +465,7 @@ def extract_commitments(
             if m_time:
                 due_hint = m_time.group(1)
         due_date = _resolve_due_date(due_hint or content, ref)
-        counterparty = _infer_counterparty(owner, spk_tuple)
+        counterparty = _infer_counterparty(owner, spk_tuple, ignore_set)
         seen_contents.add(content)
         drafts.append(
             CommitmentDraft(
@@ -459,6 +487,8 @@ def extract_commitments(
             if m_spk:
                 spk = m_spk.group(1).strip()
                 text = m_spk.group(2).strip()
+                if spk in ignore_set:
+                    continue
             else:
                 spk = "我"
                 text = line
@@ -489,7 +519,7 @@ def extract_commitments(
                 re.IGNORECASE,
             )
             due_hint = m_time.group(1) if m_time else ""
-            counterparty = _infer_counterparty(owner, spk_tuple)
+            counterparty = _infer_counterparty(owner, spk_tuple, ignore_set)
             seen_contents.add(content)
             drafts.append(
                 CommitmentDraft(

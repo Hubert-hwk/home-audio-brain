@@ -26,7 +26,12 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from core import __version__
-from core.asr_diarize import enroll_from_segment, load_voiceprint_gallery
+from core.asr_diarize import (
+    enroll_from_segment,
+    load_effective_ignored_speakers,
+    load_ignored_voiceprint_profiles,
+    load_voiceprint_gallery,
+)
 from core.audio_source import (
     SourceKind,
     SourceMeta,
@@ -48,7 +53,12 @@ from core.hotwords import (
 from core.memory import MemoryItem, MemoryStore
 from core.settings import Config, load_config
 from core.state import TaskState, TaskStore
-from core.voiceprint_discovery import discover_unknown_speakers, enroll_discovered_cluster
+from core.voiceprint_discovery import (
+    discover_unknown_speakers,
+    enroll_discovered_cluster,
+    ignore_discovered_cluster,
+    unignore_voiceprint_profile,
+)
 from core.watcher import AUDIO_EXTENSIONS
 
 logger = logging.getLogger(__name__)
@@ -90,17 +100,22 @@ class MemoryWebApp:
     def get_stats(self) -> dict[str, Any]:
         stats = self._store.stats()
         gallery = load_voiceprint_gallery(self._config.asr.voiceprint_path)
+        ignored_profiles = load_ignored_voiceprint_profiles(self._config.asr.voiceprint_path)
+        ignored_set = load_effective_ignored_speakers(self._config.asr)
         all_items = self._store.list_recent(limit=500)
         months = sorted({item.recorded_date[:7] for item in all_items}, reverse=True)
         speakers_counter: Counter[str] = Counter()
         for item in all_items:
             for spk in item.speakers:
-                speakers_counter[spk] += 1
+                if spk not in ignored_set:
+                    speakers_counter[spk] += 1
         return {
             **stats,
             "version": __version__,
             "demo_mode": self._demo_mode,
-            "registered_voiceprints": sorted(gallery.keys()),
+            "registered_voiceprints": sorted(k for k in gallery if k not in ignored_set),
+            "ignored_speakers": sorted(ignored_set),
+            "ignored_profiles": ignored_profiles,
             "known_speakers": [spk for spk, _ in speakers_counter.most_common(30)],
             "available_months": months,
             "latest_date": all_items[0].recorded_date if all_items else None,
@@ -110,6 +125,7 @@ class MemoryWebApp:
         target_month = month if (month and _MONTH_RE.match(month)) else datetime.now().strftime("%Y-%m")
         all_items = self._store.list_recent(limit=1000)
         month_items = [it for it in all_items if it.recorded_date.startswith(target_month)]
+        ignored_set = load_effective_ignored_speakers(self._config.asr)
 
         by_day: dict[str, list[MemoryItem]] = {}
         for item in month_items:
@@ -123,14 +139,14 @@ class MemoryWebApp:
             seen_spk: set[str] = set()
             for it in items_sorted:
                 for spk in it.speakers:
-                    if spk not in seen_spk:
+                    if spk not in seen_spk and spk not in ignored_set:
                         seen_spk.add(spk)
                         speakers.append(spk)
             bookmarks = [bm for it in items_sorted for bm in it.bookmarks][:4]
             daily_md = self._config.paths.vault / "daily" / f"{date_str}.md"
             day_mood = analyze_mood_for_memories(
                 items_sorted,
-                ignored_speakers=self._config.asr.ignored_speakers,
+                ignored_speakers=ignored_set,
                 max_highlights=0,
             )["overall"]
             days[date_str] = {
@@ -170,19 +186,20 @@ class MemoryWebApp:
             except OSError:
                 daily_journal_text = ""
 
+        ignored_set = load_effective_ignored_speakers(self._config.asr)
         speakers: list[str] = []
         seen_spk: set[str] = set()
         bookmarks: list[str] = []
         for it in items:
             for spk in it.speakers:
-                if spk not in seen_spk:
+                if spk not in seen_spk and spk not in ignored_set:
                     seen_spk.add(spk)
                     speakers.append(spk)
             bookmarks.extend(it.bookmarks)
 
         day_mood = analyze_mood_for_memories(
             items,
-            ignored_speakers=self._config.asr.ignored_speakers,
+            ignored_speakers=ignored_set,
             max_highlights=4,
         )
         return {
@@ -377,17 +394,21 @@ class MemoryWebApp:
         days: int = 14,
         min_samples: int = 3,
     ) -> dict[str, Any]:
-        """聚类发现近期高频未命名说话人候选簇."""
+        """聚类发现近期高频未命名说话人候选簇（同时附带已屏蔽的环境音档案列表）."""
         clusters = discover_unknown_speakers(
             self._store,
             self._config,
             days=max(0, min(365, int(days))),
             min_cluster_size=max(2, min(20, int(min_samples))),
         )
+        ignored_profiles = load_ignored_voiceprint_profiles(self._config.asr.voiceprint_path)
+        ignored_set = load_effective_ignored_speakers(self._config.asr)
         return {
             "days": days,
             "count": len(clusters),
             "clusters": [c.to_dict() for c in clusters],
+            "ignored_profiles": ignored_profiles,
+            "ignored_speakers": sorted(ignored_set),
         }
 
     def enroll_discovered_speaker(
@@ -403,6 +424,38 @@ class MemoryWebApp:
             self._config,
             name=name,
             sample_ids=sample_ids,
+            relabel_after=relabel,
+        )
+
+    def ignore_discovered_speaker(
+        self,
+        *,
+        sample_ids: list[int],
+        name: str | None = None,
+        cluster_id: str | None = None,
+        relabel: bool = True,
+    ) -> dict[str, Any]:
+        """将发现的未知声纹簇标记为环境音/广播屏蔽档案并可选秒级重标历史."""
+        return ignore_discovered_cluster(
+            self._store,
+            self._config,
+            sample_ids=sample_ids,
+            name=name,
+            cluster_id=cluster_id,
+            relabel_after=relabel,
+        )
+
+    def unignore_speaker_profile(
+        self,
+        *,
+        name: str,
+        relabel: bool = True,
+    ) -> dict[str, Any]:
+        """解除一条环境音/广播屏蔽档案并按需秒级重标恢复."""
+        return unignore_voiceprint_profile(
+            self._store,
+            self._config,
+            name=name,
             relabel_after=relabel,
         )
 
@@ -626,6 +679,7 @@ class MemoryWebApp:
             max_tokens=max_tokens,
             output_format=output_format,
             include_private=False,
+            ignored_speakers=load_effective_ignored_speakers(self._config.asr),
         )
         return pack.to_dict()
 
@@ -1185,6 +1239,25 @@ def make_handler(
                     )
                     return
 
+                if path == "/api/speakers/discover/ignore":
+                    body = self._read_json_body()
+                    raw_name = str(body.get("name", "")).strip() or None
+                    cluster_id = str(body.get("cluster_id", "")).strip() or None
+                    raw_ids = body.get("sample_ids") or []
+                    if not isinstance(raw_ids, list):
+                        raise ValueError("sample_ids 必须是整数数组")
+                    sample_ids = [int(x) for x in raw_ids]
+                    relabel = bool(body.get("relabel", True))
+                    self._send_json(
+                        app.ignore_discovered_speaker(
+                            sample_ids=sample_ids,
+                            name=raw_name,
+                            cluster_id=cluster_id,
+                            relabel=relabel,
+                        )
+                    )
+                    return
+
                 if path == "/api/speakers/assign":
                     body = self._read_json_body()
                     raw_id = body.get("memory_id")
@@ -1264,9 +1337,25 @@ def make_handler(
                     self._send_json(app.delete_hotword(canon))
                     return
 
+                m_ign = re.fullmatch(r"/api/speakers/ignored(?:/([^/]+))?", path)
+                if m_ign:
+                    raw_target = m_ign.group(1)
+                    target_name = (
+                        unquote(raw_target).strip()
+                        if raw_target
+                        else unquote(qs.get("name", [""])[0]).strip()
+                    )
+                    if not target_name:
+                        raise ValueError("缺少必填参数 name")
+                    relabel = qs.get("relabel", ["true"])[0].lower() not in {"0", "false", "no"}
+                    self._send_json(app.unignore_speaker_profile(name=target_name, relabel=relabel))
+                    return
+
                 self._send_json({"error": f"Not found: {path}"}, HTTPStatus.NOT_FOUND)
-            except KeyError as exc:
+            except (KeyError, FileNotFoundError) as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.NOT_FOUND)
+            except PermissionError as exc:
+                self._send_json({"error": str(exc)}, HTTPStatus.FORBIDDEN)
             except ValueError as exc:
                 self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
             except Exception as exc:  # noqa: BLE001

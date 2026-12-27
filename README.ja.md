@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#テスト)
+[![Tests](https://img.shields.io/badge/Tests-185%20passed-2ea44f.svg?style=flat-square)](#テスト)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#プライバシーとデータ所有権)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Cloud%20Run-b85d43.svg?style=flat-square)](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)
 
@@ -55,7 +55,7 @@ Agent: → list_open_commitments(person="田中") / search_voice_memory を自�
 | **月額課金** | **¥0（MIT オープンソース）** | 月額 \$19–\$29 | 無料 / 従量課金 |
 | **録音品質** | **32-bit float / 48kHz** + **WASAPI 会議デュアルトラック** | Bluetooth 低ビットレート | スマホマイクのみ |
 | **AI エージェント連携** | **MCP 7 ツール + CLI `--json` + `SKILL.md`** | 専用アプリ内に閉鎖 | 手動 Webhook |
-| **話者声紋学習** | **Web UI ワンクリック割り当て + `--merge`** | クラウド依存 | 端末ローカル限定 |
+| **話者声紋学習** | **マルチプロトタイプ声紋（K≤3）+ 環境音自動折りたたみ** | クラウド依存 | 端末ローカル限定 |
 | **データ所有権** | **Markdown + 単一 SQLite + ワンクリック完全消去** | クラウドロックイン | モバイルサンドボックス |
 
 ---
@@ -71,7 +71,7 @@ python -m venv .venv
 # 30秒ゼロハードウェア・デモ体験（マイク / FFmpeg / PyTorch / API Key 不要・完全隔離）
 pip install -e ".[dev]"
 python -m core.cli demo --open   # 隔離サンドボックスを http://127.0.0.1:8766 で起動
-pytest -q                        # 179 件の純粋 CPU テストを実行
+pytest -q                        # 185 件の純粋 CPU テストを実行
 
 # フル構成（ローカル ASR + デスクトップ WASAPI デュアルトラック録音）
 pip install -e ".[asr,desktop]"
@@ -114,7 +114,7 @@ docker compose up -d   # Docker / HomeLab 一括起動（詳細は docs/docker-g
 ## 🧪 テスト
 
 ```bash
-pytest -q   # 179 件の純粋 CPU ユニットテストを実行
+pytest -q   # 185 件の純粋 CPU ユニットテストを実行
 ```
 
 ## 🌟 Star History

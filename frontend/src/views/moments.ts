@@ -1,6 +1,6 @@
 import { fetchJson, postJson } from '../api';
 import { getHandlers } from '../router';
-import { sceneLabel, sourceKindLabel, state, t } from '../state';
+import { isIgnoredSpeaker, sceneLabel, sourceKindLabel, state, t } from '../state';
 import type { CommitmentDto, MemoryItemDto } from '../types';
 import { displaySpeaker, el, errMessage, fmtDuration, parseTsToSec, showToast } from '../utils/dom';
 import { playAudioSnippet } from './audio';
@@ -9,16 +9,37 @@ import { openAssignModal, openQuickHotwordModal } from './modals';
 export function renderDialogueLines(transcript: string, memoryId?: number): HTMLDivElement {
   const box = el('div', 'dialogue-lines');
   const lines = String(transcript || '').split(/\r?\n/).filter((l) => l.trim());
+  let ambientBuffer: HTMLDivElement[] = [];
+
+  const flushAmbient = (): void => {
+    if (!ambientBuffer.length) return;
+    const fold = el('details', 'd-ambient-fold');
+    const sum = el(
+      'summary',
+      'd-ambient-summary',
+      t('moment.ambient_folded', { count: ambientBuffer.length })
+    );
+    const list = el('div', 'd-ambient-list');
+    for (const r of ambientBuffer) {
+      list.appendChild(r);
+    }
+    fold.append(sum, list);
+    box.appendChild(fold);
+    ambientBuffer = [];
+  };
+
   for (const raw of lines) {
     const m = raw.match(/^\[([^\]]+)\]\s+\[([^\]]+)\]\s*(.*)$/);
     const row = el('div', 'd-line');
+    let lineIgnored = false;
     if (m) {
       const ts = m[1] ?? '';
       const spk = m[2] ?? '';
       const txt = m[3] ?? '';
+      lineIgnored = isIgnoredSpeaker(spk);
       const isOwner = spk === '我' || spk === '我本人' || spk === 'Me' || spk === '自分';
       const isPartner =
-        !isOwner && !spk.includes('公交') && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
+        !isOwner && !lineIgnored && !spk.startsWith('Speaker_') && spk !== 'Misc_Other';
       const shownSpk = displaySpeaker(spk);
       const who = el('div', isOwner ? 'd-who owner' : isPartner ? 'd-who partner' : 'd-who', shownSpk);
       if (memoryId) {
@@ -59,8 +80,14 @@ export function renderDialogueLines(transcript: string, memoryId?: number): HTML
       row.appendChild(el('div', 'd-who', ''));
       row.appendChild(el('div', 'd-text', raw));
     }
-    box.appendChild(row);
+    if (lineIgnored) {
+      ambientBuffer.push(row);
+    } else {
+      flushAmbient();
+      box.appendChild(row);
+    }
   }
+  flushAmbient();
   return box;
 }
 
@@ -95,7 +122,7 @@ export function renderMomentRow(item: MemoryItemDto, showDate = false): HTMLElem
     );
   }
   head.appendChild(el('span', 'moment-dur', fmtDuration(item.duration_sec)));
-  const humanSpks = (item.speakers || []).filter((s) => !s.includes('公交')).map(displaySpeaker);
+  const humanSpks = (item.speakers || []).filter((s) => !isIgnoredSpeaker(s)).map(displaySpeaker);
   if (humanSpks.length) {
     const sep = state.lang === 'en' ? ', ' : '、';
     head.appendChild(el('span', 'moment-dur', `· ${humanSpks.join(sep)}`));

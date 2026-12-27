@@ -1,6 +1,6 @@
 import { fetchJson } from '../api';
 import { getHandlers } from '../router';
-import { SCENE_IDS, formatMonthHeader, sceneLabel, state, t } from '../state';
+import { SCENE_IDS, formatMonthHeader, isIgnoredSpeaker, sceneLabel, state, t } from '../state';
 import type { CalendarResponse, StatsResponse } from '../types';
 import { displaySpeaker, el, fmtDuration, personDotClass } from '../utils/dom';
 
@@ -188,7 +188,7 @@ export function renderSidebarNav(): void {
   if (spkNav) {
     spkNav.replaceChildren();
     const speakers = ((state.stats && state.stats.known_speakers) || [])
-      .filter((s) => !s.includes('公交') && !s.startsWith('Speaker_'))
+      .filter((s) => !isIgnoredSpeaker(s) && !s.startsWith('Speaker_'))
       .slice(0, 8);
     for (const spk of speakers) {
       const isActive =

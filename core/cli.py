@@ -487,6 +487,7 @@ def cmd_register_voice(args: argparse.Namespace) -> int:
                     manager=manager,
                     preprocess_fn=None if args.no_preprocess else _prep,
                     merge_existing=args.merge,
+                    ignored=bool(getattr(args, "ignore", False)),
                 )
     except (
         FileNotFoundError,
@@ -499,7 +500,8 @@ def cmd_register_voice(args: argparse.Namespace) -> int:
         return _EXIT_ERROR
 
     who = args.name or "我"
-    print(f"声纹注册完成（[{who}]）：{saved}")
+    tag_note = " [环境音/广播屏蔽]" if getattr(args, "ignore", False) else ""
+    print(f"声纹注册完成（[{who}]{tag_note}）：{saved}")
     print(f"有效片段数：{count}，段内平均一致性：{consistency:.3f}")
     if consistency < 0.75:
         print("提示：段内一致性偏低，建议在更安静环境重录 15-30 秒单人干声。")
@@ -869,6 +871,7 @@ def cmd_discover_speakers(args: argparse.Namespace) -> int:
     """聚类发现近期高频未命名说话人候选簇."""
     import json
 
+    from core.asr_diarize import load_ignored_voiceprint_profiles
     from core.memory import open_memory_store
     from core.voiceprint_discovery import discover_unknown_speakers
 
@@ -880,6 +883,7 @@ def cmd_discover_speakers(args: argparse.Namespace) -> int:
         days=args.days,
         min_cluster_size=args.min_samples,
     )
+    ignored_profiles = load_ignored_voiceprint_profiles(config.asr.voiceprint_path)
     if args.json_output:
         print(
             json.dumps(
@@ -887,6 +891,7 @@ def cmd_discover_speakers(args: argparse.Namespace) -> int:
                     "days": args.days,
                     "count": len(clusters),
                     "clusters": [c.to_dict() for c in clusters],
+                    "ignored_profiles": ignored_profiles,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -896,13 +901,15 @@ def cmd_discover_speakers(args: argparse.Namespace) -> int:
 
     if not clusters:
         print(f"近 {args.days} 天未发现高频未命名说话人簇（可先运行 relabel 补齐缓存向量）。")
-        return _EXIT_OK
-
-    print(f"近 {args.days} 天发现 {len(clusters)} 个高频未命名说话人候选簇：")
-    for c in clusters:
-        print(f"\n  [{c.cluster_id}] 样本数={c.sample_count}，一致性={c.consistency:.3f}")
-        for rep in c.representatives:
-            print(f"    - ({rep.recorded_date} {rep.start_sec:.1f}s, #{rep.memory_id}) {rep.text[:70]}")
+    else:
+        print(f"近 {args.days} 天发现 {len(clusters)} 个高频未命名说话人候选簇：")
+        for c in clusters:
+            print(f"\n  [{c.cluster_id}] 样本数={c.sample_count}，一致性={c.consistency:.3f}")
+            for rep in c.representatives:
+                print(f"    - ({rep.recorded_date} {rep.start_sec:.1f}s, #{rep.memory_id}) {rep.text[:70]}")
+    if ignored_profiles:
+        names_str = "、".join(f"{p['name']}({p['sample_count']})" for p in ignored_profiles)
+        print(f"\n当前已屏蔽环境音/广播档案：{names_str}")
     return _EXIT_OK
 
 
@@ -1161,6 +1168,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
     """按主题、人物或时间窗口打包遵守 Token 预算且默认隔离私密的 Agent 上下文包."""
     import json
 
+    from core.asr_diarize import load_effective_ignored_speakers
     from core.context_pack import build_context_pack
     from core.memory import open_memory_store
 
@@ -1180,6 +1188,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
             output_format=args.format,
             include_private=bool(args.include_private),
             include_quotes=not bool(args.no_quotes),
+            ignored_speakers=load_effective_ignored_speakers(config.asr),
         )
     except ValueError as exc:
         print(f"打包参数错误：{exc}", file=sys.stderr)
@@ -1651,7 +1660,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_reg.add_argument(
         "--merge",
         action="store_true",
-        help="增量校准：若已有声纹则按样本数加权融合，而非覆盖",
+        help="增量校准：若已有声纹则按多姿态原型融合，而非覆盖",
+    )
+    p_reg.add_argument(
+        "--ignore",
+        action="store_true",
+        help="标记为环境音/广播屏蔽档案（需配合 --name，转写流自动折叠且不计入人物图谱）",
     )
     p_reg.set_defaults(func=cmd_register_voice)
 
@@ -1853,7 +1867,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_demo = sub.add_parser(
         "demo",
-        help="启动零硬件交互式 Demo 沙盒（100% 隔离临时目录，30 秒体验全部核心功能）",
+        help="启动零硬件交互式 Demo 沙盒（100%% 隔离临时目录，30 秒体验全部核心功能）",
     )
     p_demo.add_argument("--host", default="127.0.0.1", help="监听地址（默认 127.0.0.1）")
     p_demo.add_argument(

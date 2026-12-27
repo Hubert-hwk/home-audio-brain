@@ -127,3 +127,11 @@ export function updateMobileContext(labelText: string): void {
   const ctx = document.getElementById('mobileContextLabel');
   if (ctx) ctx.textContent = labelText ? `· ${labelText}` : '';
 }
+
+export function isIgnoredSpeaker(speaker: string): boolean {
+  const clean = (speaker || '').trim();
+  if (!clean) return false;
+  if (clean.startsWith('Ambient_')) return true;
+  const list = state.stats?.ignored_speakers || [];
+  return list.includes(clean);
+}

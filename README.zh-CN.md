@@ -9,7 +9,7 @@
 [![GitHub Stars](https://img.shields.io/github/stars/Hubert-hwk/home-audio-brain?style=flat-square&color=b85d43)](https://github.com/Hubert-hwk/home-audio-brain/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
-[![Tests](https://img.shields.io/badge/Tests-179%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
+[![Tests](https://img.shields.io/badge/Tests-185%20passed-2ea44f.svg?style=flat-square)](#测试与架构文档)
 [![Local-First](https://img.shields.io/badge/Privacy-100%25%20Local--First-5c7566.svg?style=flat-square)](#隐私与数据主权)
 [![Live Demo](https://img.shields.io/badge/在线体验-Cloud%20Run%20Demo-b85d43.svg?style=flat-square)](https://home-audio-brain-demo-qyr4rkyd4q-de.a.run.app)
 
@@ -83,8 +83,8 @@ Agent：「12 月 16 日 12:20（和老王吃重庆火锅），你答应下周�
    - **手机轻量补位**：内置 `POST /api/upload` 适配 **iOS 快捷指令 / 局域网网页一键上传** + Syncthing 目录同步，免装重型手机 App。
 2. **口头承诺闭环 + 人物关系档案（People Graph）**
    - 自动抽取「谁答应了谁什么事 + 按录音真实日期解析的截止日」，点击人物即见历次对话脉络与未完成约定，并直接开放给外部 AI Agent。
-3. **Web 看板一键认人 + 个人热词表**
-   - 在剧本原文里点击任意 `[UNKNOWN]` 即可指定真实姓名并同步触发 `CAM++ --merge` 增量学习声纹（同步回填数据库、Markdown 与承诺关联）。
+3. **多姿态声纹进化、环境广播一键折叠 + 个人热词表**
+   - 点击原文 `[UNKNOWN]` 或在「发现常客」中一键认人，自动维护**多姿态声纹子原型**（`K <= 3`，自动适应安静室内、餐厅聚餐、远讲等不同声学环境，不被单质心均值稀释）；亦可将通勤地铁报站、背景播音一键标记为**环境音屏蔽**（原文连续片段自动折叠、不入人物图谱/情绪统计/AI 上下文包，随时可无损解除恢复）。
    - 通过 Web 看板「个人热词」或 CLI 配置专有名词表，支持单遍幂等同音纠偏、对话原文行快捷 `+ 热词` 以及 `hotwords apply-history` 预览/一键回刷历史记忆、承诺与 Markdown 日记。
 4. **确定性查询解析 + 单文件混合语义检索**
    - 先用确定性代码解析「上周五」「最近 3 天」「和老王」等条件，再在单文件 `memory.db` 内融合 **FTS5 中文 trigram + 本地语义向量（BGE / Ollama / OpenAI）+ RRF 排序**；内置可插拔 `MemorySource` 契约。
@@ -144,7 +144,7 @@ python -m venv .venv
 # Windows: .\.venv\Scripts\Activate.ps1  |  Linux/macOS: source .venv/bin/activate
 pip install -e ".[dev]"
 python -m core.cli demo --open   # 启动隔离交互沙盒 http://127.0.0.1:8766（退出自动清理）
-pytest -q                        # 验证全部 179 个纯 CPU 单元测试
+pytest -q                        # 验证全部 185 个纯 CPU 单元测试
 ```
 
 > Demo 沙盒运行在独立临时目录中（严禁且绝不触碰真实 `data/` 或 `models/`），内置中英双语示例记忆、可拖动播放的合成 WAV 原声（HTTP 206 Range 流）、2 个可「一键认人」的未知声纹簇、语音情绪光谱与承诺拖延雷达；如需持久化体验可加 `--keep-dir ./my-demo`。
@@ -243,7 +243,7 @@ home-audio-brain/
 │   └── notifier.py          # 隐私脱敏定时推送（飞书 / 企微 / Telegram / Bark / Webhook）
 ├── docs/                    # 架构决策、路线图、手机轻量补位指南
 ├── skills/                  # 跨 Agent 通用 SKILL.md
-└── tests/                   # 179 个纯 CPU 单元与端到端测试
+└── tests/                   # 185 个纯 CPU 单元与端到端测试
 ```
 
 ---
@@ -259,7 +259,7 @@ home-audio-brain/
 设计决策见 [`docs/decisions.md`](docs/decisions.md)，路线图见 [`docs/roadmap.md`](docs/roadmap.md)，手机补位配置见 [`docs/mobile-sync-guide.md`](docs/mobile-sync-guide.md)。
 
 ```bash
-pytest -q             # 运行全部 179 个纯 CPU 单元测试（约 20 秒）
+pytest -q             # 运行全部 185 个纯 CPU 单元测试（约 22 秒）
 pytest --cov=core -q
 ```
 
