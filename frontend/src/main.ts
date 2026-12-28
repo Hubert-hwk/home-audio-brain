@@ -1,6 +1,7 @@
 import './styles.css';
+import { setAuthToken, setUnauthorizedHandler } from './api';
 import { registerRouteHandlers } from './router';
-import { SUPPORTED_LANGS, applyStaticI18n, state } from './state';
+import { SUPPORTED_LANGS, applyStaticI18n, state, t } from './state';
 import type { Lang } from './types';
 import { bindCopyCommands } from './utils/clipboard';
 import { bindAudioDock } from './views/audio';
@@ -151,16 +152,75 @@ function bindGlobalControls(): void {
   });
 }
 
+function openAuthModal(): void {
+  const dlg = document.getElementById('authModal') as HTMLDialogElement | null;
+  const errEl = document.getElementById('authError');
+  const inp = document.getElementById('authTokenInput') as HTMLInputElement | null;
+  if (!dlg || dlg.open) return;
+  if (errEl) errEl.textContent = '';
+  if (typeof dlg.showModal === 'function') dlg.showModal();
+  else dlg.setAttribute('open', '');
+  inp?.focus();
+}
+
+async function bootstrapApp(): Promise<void> {
+  await loadStats();
+  await loadHealth();
+  await loadCalendar(state.currentMonth);
+  if (state.selectedDate) await selectDay(state.selectedDate);
+}
+
+function bindAuthModal(): void {
+  setUnauthorizedHandler(openAuthModal);
+  const form = document.getElementById('authForm');
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dlg = document.getElementById('authModal') as HTMLDialogElement | null;
+    const inp = document.getElementById('authTokenInput') as HTMLInputElement | null;
+    const errEl = document.getElementById('authError');
+    const btn = document.getElementById('authSubmitBtn') as HTMLButtonElement | null;
+    const token = (inp?.value || '').trim();
+    if (!token) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t('auth.verifying');
+    }
+    if (errEl) errEl.textContent = '';
+    try {
+      const res = await fetch('/api/stats', {
+        headers: { 'X-Token': token, 'X-Lang': state.lang },
+      });
+      if (!res.ok) {
+        if (errEl) errEl.textContent = t('auth.invalid');
+        inp?.select();
+        return;
+      }
+      setAuthToken(token);
+      if (inp) inp.value = '';
+      if (dlg) {
+        if (typeof dlg.close === 'function') dlg.close();
+        else dlg.removeAttribute('open');
+      }
+      await bootstrapApp();
+    } catch {
+      if (errEl) errEl.textContent = t('auth.invalid');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t('auth.submit');
+      }
+    }
+  });
+}
+
 bindDrawer();
 bindAudioDock();
 bindCopyCommands();
 bindModals();
 bindGlobalControls();
+bindAuthModal();
 
 void (async function init(): Promise<void> {
   applyStaticI18n();
-  await loadStats();
-  await loadHealth();
-  await loadCalendar(state.currentMonth);
-  if (state.selectedDate) await selectDay(state.selectedDate);
+  await bootstrapApp();
 })();

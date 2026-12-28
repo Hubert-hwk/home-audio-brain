@@ -1,12 +1,40 @@
 import { state } from './state';
 
+const TOKEN_KEY = 'hab_token';
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+export function setAuthToken(token: string): void {
+  const clean = token.trim();
+  if (clean) {
+    localStorage.setItem(TOKEN_KEY, clean);
+    sessionStorage.setItem(TOKEN_KEY, clean);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+  }
+}
+
 export function getAuthToken(): string {
-  const urlTok = new URLSearchParams(window.location.search).get('token');
+  const params = new URLSearchParams(window.location.search);
+  const urlTok = (params.get('token') || '').trim();
   if (urlTok) {
-    sessionStorage.setItem('hab_token', urlTok);
+    setAuthToken(urlTok);
+    // 存入浏览器本地后立即清除地址栏中的 ?token=，避免暴露或误分享
+    params.delete('token');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    try {
+      window.history.replaceState(null, '', cleanUrl);
+    } catch {
+      // ignore history errors in restricted frames
+    }
     return urlTok;
   }
-  return sessionStorage.getItem('hab_token') || '';
+  return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || '';
 }
 
 export async function fetchJson<T = unknown>(url: string, options: RequestInit = {}): Promise<T> {
@@ -16,6 +44,9 @@ export async function fetchJson<T = unknown>(url: string, options: RequestInit =
   if (!headers.has('X-Lang')) headers.set('X-Lang', state.lang);
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
+    if (res.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
     let detail = `HTTP ${res.status}`;
     try {
       const errBody = (await res.json()) as { error?: string };

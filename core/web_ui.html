@@ -42,16 +42,6 @@
     fetch(link.href, fetchOpts);
   }
 })();
-let activeHandlers = null;
-function registerRouteHandlers(handlers) {
-  activeHandlers = handlers;
-}
-function getHandlers() {
-  if (!activeHandlers) {
-    throw new Error("Route handlers have not been initialized");
-  }
-  return activeHandlers;
-}
 const i18nNode = document.getElementById("hab-i18n-data");
 const I18N = JSON.parse(
   (i18nNode == null ? void 0 : i18nNode.textContent) || '{"zh":{},"en":{},"ja":{}}'
@@ -179,6 +169,74 @@ function isIgnoredSpeaker(speaker) {
   const list = ((_a = state.stats) == null ? void 0 : _a.ignored_speakers) || [];
   return list.includes(clean);
 }
+const TOKEN_KEY = "hab_token";
+let unauthorizedHandler = null;
+function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+function setAuthToken(token) {
+  const clean = token.trim();
+  if (clean) {
+    localStorage.setItem(TOKEN_KEY, clean);
+    sessionStorage.setItem(TOKEN_KEY, clean);
+  } else {
+    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+  }
+}
+function getAuthToken() {
+  const params = new URLSearchParams(window.location.search);
+  const urlTok = (params.get("token") || "").trim();
+  if (urlTok) {
+    setAuthToken(urlTok);
+    params.delete("token");
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+    try {
+      window.history.replaceState(null, "", cleanUrl);
+    } catch {
+    }
+    return urlTok;
+  }
+  return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+}
+async function fetchJson(url, options = {}) {
+  const token = getAuthToken();
+  const headers = new Headers(options.headers || {});
+  if (token && !headers.has("X-Token")) headers.set("X-Token", token);
+  if (!headers.has("X-Lang")) headers.set("X-Lang", state.lang);
+  const res = await fetch(url, { ...options, headers });
+  if (!res.ok) {
+    if (res.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    let detail = `HTTP ${res.status}`;
+    try {
+      const errBody = await res.json();
+      if (errBody && errBody.error) detail = errBody.error;
+    } catch {
+    }
+    throw new Error(detail);
+  }
+  return await res.json();
+}
+async function postJson(url, body) {
+  return fetchJson(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  });
+}
+let activeHandlers = null;
+function registerRouteHandlers(handlers) {
+  activeHandlers = handlers;
+}
+function getHandlers() {
+  if (!activeHandlers) {
+    throw new Error("Route handlers have not been initialized");
+  }
+  return activeHandlers;
+}
 const copyTimers = /* @__PURE__ */ new WeakMap();
 let lastCopyLiveMsg = "";
 function legacyCopyText(text) {
@@ -270,38 +328,6 @@ function bindCopyCommands() {
       if (target) void copyFromTarget(button, target);
     });
   }
-}
-function getAuthToken() {
-  const urlTok = new URLSearchParams(window.location.search).get("token");
-  if (urlTok) {
-    sessionStorage.setItem("hab_token", urlTok);
-    return urlTok;
-  }
-  return sessionStorage.getItem("hab_token") || "";
-}
-async function fetchJson(url, options = {}) {
-  const token = getAuthToken();
-  const headers = new Headers(options.headers || {});
-  if (token && !headers.has("X-Token")) headers.set("X-Token", token);
-  if (!headers.has("X-Lang")) headers.set("X-Lang", state.lang);
-  const res = await fetch(url, { ...options, headers });
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const errBody = await res.json();
-      if (errBody && errBody.error) detail = errBody.error;
-    } catch {
-    }
-    throw new Error(detail);
-  }
-  return await res.json();
-}
-async function postJson(url, body) {
-  return fetchJson(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body || {})
-  });
 }
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -2420,17 +2446,73 @@ function bindGlobalControls() {
     }
   });
 }
+function openAuthModal() {
+  const dlg = document.getElementById("authModal");
+  const errEl = document.getElementById("authError");
+  const inp = document.getElementById("authTokenInput");
+  if (!dlg || dlg.open) return;
+  if (errEl) errEl.textContent = "";
+  if (typeof dlg.showModal === "function") dlg.showModal();
+  else dlg.setAttribute("open", "");
+  inp == null ? void 0 : inp.focus();
+}
+async function bootstrapApp() {
+  await loadStats();
+  await loadHealth();
+  await loadCalendar(state.currentMonth);
+  if (state.selectedDate) await selectDay(state.selectedDate);
+}
+function bindAuthModal() {
+  setUnauthorizedHandler(openAuthModal);
+  const form = document.getElementById("authForm");
+  form == null ? void 0 : form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const dlg = document.getElementById("authModal");
+    const inp = document.getElementById("authTokenInput");
+    const errEl = document.getElementById("authError");
+    const btn = document.getElementById("authSubmitBtn");
+    const token = ((inp == null ? void 0 : inp.value) || "").trim();
+    if (!token) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = t("auth.verifying");
+    }
+    if (errEl) errEl.textContent = "";
+    try {
+      const res = await fetch("/api/stats", {
+        headers: { "X-Token": token, "X-Lang": state.lang }
+      });
+      if (!res.ok) {
+        if (errEl) errEl.textContent = t("auth.invalid");
+        inp == null ? void 0 : inp.select();
+        return;
+      }
+      setAuthToken(token);
+      if (inp) inp.value = "";
+      if (dlg) {
+        if (typeof dlg.close === "function") dlg.close();
+        else dlg.removeAttribute("open");
+      }
+      await bootstrapApp();
+    } catch {
+      if (errEl) errEl.textContent = t("auth.invalid");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = t("auth.submit");
+      }
+    }
+  });
+}
 bindDrawer();
 bindAudioDock();
 bindCopyCommands();
 bindModals();
 bindGlobalControls();
+bindAuthModal();
 void (async function init() {
   applyStaticI18n();
-  await loadStats();
-  await loadHealth();
-  await loadCalendar(state.currentMonth);
-  if (state.selectedDate) await selectDay(state.selectedDate);
+  await bootstrapApp();
 })();</script>
   <style rel="stylesheet" crossorigin>:root {
   /* Craft.do / Day One / Notion Calendar inspired minimalist paper & ink palette */
@@ -4146,6 +4228,17 @@ dialog.hab-dialog::backdrop {
       <button type="button" class="btn-primary" id="exportDownloadBtn" autofocus data-i18n="export.download_btn">下载脱敏文件</button>
     </form>
   </dialog>
+  <dialog id="authModal" class="hab-dialog" aria-labelledby="authModalTitle">
+    <h1 class="modal-title" id="authModalTitle" data-i18n="auth.title">输入访问口令</h1>
+    <p class="modal-sub" data-i18n="auth.sub">本设备只需验证一次，验证通过后将自动记住，以后直接打开网址即可访问。</p>
+    <form id="authForm">
+      <input type="password" class="modal-input" id="authTokenInput" autocomplete="current-password" required data-i18n-placeholder="auth.placeholder" placeholder="请输入 WEB_AUTH_TOKEN" />
+      <p class="modal-sub" id="authError" role="alert" style="color:var(--accent);min-height:1.2em;margin-top:6px;"></p>
+      <div class="modal-actions">
+        <button type="submit" class="btn-primary" id="authSubmitBtn" data-i18n="auth.submit">解锁进入</button>
+      </div>
+    </form>
+  </dialog>
   <div class="audio-dock" id="audioDock" role="region" data-i18n-aria-label="audio.region_aria" aria-label="原声试听播放器">
     <span class="audio-dock-meta" id="audioDockTitle" data-i18n="audio.playing">正在试听</span>
     <audio id="globalAudio" controls preload="none"></audio>
@@ -4337,6 +4430,12 @@ dialog.hab-dialog::backdrop {
     "health.vec_lbl": "语义向量覆盖",
     "health.disk_lbl": "磁盘可用（Inbox）",
     "health.close": "关闭",
+    "auth.title": "输入访问口令",
+    "auth.sub": "本设备只需验证一次，验证通过后将自动记住，以后直接打开网址即可访问。",
+    "auth.placeholder": "请输入访问口令",
+    "auth.submit": "解锁进入",
+    "auth.verifying": "验证中…",
+    "auth.invalid": "口令不正确，请重新输入。",
     "upload.title": "手机 / 快捷上传录音",
     "upload.sub": "支持 wav / m4a / mp3 / opus / flac，上传后原子写入 inbox 并自动进入转写队列。",
     "upload.submit": "上传到 Inbox",
@@ -4598,6 +4697,12 @@ dialog.hab-dialog::backdrop {
     "health.vec_lbl": "Vector Coverage",
     "health.disk_lbl": "Free Disk (Inbox)",
     "health.close": "Close",
+    "auth.title": "Enter Access Passcode",
+    "auth.sub": "Verify once on this device—it will be remembered so you can open the clean URL directly.",
+    "auth.placeholder": "Enter access passcode",
+    "auth.submit": "Unlock",
+    "auth.verifying": "Verifying…",
+    "auth.invalid": "Invalid passcode, please try again.",
     "upload.title": "Quick Audio Upload",
     "upload.sub": "Supports wav / m4a / mp3 / opus / flac. Atomically saved into inbox for transcription.",
     "upload.submit": "Upload to Inbox",
@@ -4859,6 +4964,12 @@ dialog.hab-dialog::backdrop {
     "health.vec_lbl": "ベクトル索引率",
     "health.disk_lbl": "空き容量（Inbox）",
     "health.close": "閉じる",
+    "auth.title": "アクセスパスコードを入力",
+    "auth.sub": "この端末では一度だけの認証で記憶され、次回からはURLのみで直接開けます。",
+    "auth.placeholder": "アクセスパスコードを入力",
+    "auth.submit": "ロック解除",
+    "auth.verifying": "確認中…",
+    "auth.invalid": "パスコードが正しくありません。",
     "upload.title": "音声ファイルをアップロード",
     "upload.sub": "wav / m4a / mp3 / opus / flac 対応。inbox に保存され自動で文字起こしキューに入ります。",
     "upload.submit": "Inbox へ送信",

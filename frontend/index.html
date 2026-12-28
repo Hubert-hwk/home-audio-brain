@@ -248,6 +248,17 @@
       <button type="button" class="btn-primary" id="exportDownloadBtn" autofocus data-i18n="export.download_btn">下载脱敏文件</button>
     </form>
   </dialog>
+  <dialog id="authModal" class="hab-dialog" aria-labelledby="authModalTitle">
+    <h1 class="modal-title" id="authModalTitle" data-i18n="auth.title">输入访问口令</h1>
+    <p class="modal-sub" data-i18n="auth.sub">本设备只需验证一次，验证通过后将自动记住，以后直接打开网址即可访问。</p>
+    <form id="authForm">
+      <input type="password" class="modal-input" id="authTokenInput" autocomplete="current-password" required data-i18n-placeholder="auth.placeholder" placeholder="请输入 WEB_AUTH_TOKEN" />
+      <p class="modal-sub" id="authError" role="alert" style="color:var(--accent);min-height:1.2em;margin-top:6px;"></p>
+      <div class="modal-actions">
+        <button type="submit" class="btn-primary" id="authSubmitBtn" data-i18n="auth.submit">解锁进入</button>
+      </div>
+    </form>
+  </dialog>
   <div class="audio-dock" id="audioDock" role="region" data-i18n-aria-label="audio.region_aria" aria-label="原声试听播放器">
     <span class="audio-dock-meta" id="audioDockTitle" data-i18n="audio.playing">正在试听</span>
     <audio id="globalAudio" controls preload="none"></audio>
