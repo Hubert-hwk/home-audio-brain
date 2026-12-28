@@ -264,6 +264,7 @@ class Config:
     trace_audio_source: bool
     embedding: EmbeddingSettings = field(default_factory=EmbeddingSettings)
     web_auth_token: str = ""
+    web_require_auth_for_reads: bool = False
     mcp_allow_write: bool = False
 
 
@@ -396,6 +397,7 @@ def load_config(env_file: Path | str | None = None) -> Config:
             min_score=_get_float("EMBEDDING_MIN_SCORE", 0.42),
         ),
         web_auth_token=_get_str("WEB_AUTH_TOKEN"),
+        web_require_auth_for_reads=_get_bool("WEB_REQUIRE_AUTH_FOR_READS", False),
         mcp_allow_write=_get_bool("MCP_ALLOW_WRITE", False),
     )
 

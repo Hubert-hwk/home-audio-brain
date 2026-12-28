@@ -983,6 +983,14 @@ def make_handler(
                     self._send_html(_UI_HTML_PATH.read_bytes())
                     return
 
+                if (
+                    app._config.web_require_auth_for_reads
+                    and path.startswith("/api/")
+                    and path != "/api/health"
+                ):
+                    if not self._require_write_auth(qs, is_write=False):
+                        return
+
                 if path == "/api/stats":
                     self._send_json(cur_app.get_stats())
                     return
