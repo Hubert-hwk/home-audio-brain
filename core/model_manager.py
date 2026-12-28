@@ -59,7 +59,14 @@ def _default_load_vad(device: str, model_dir: Path | None) -> tuple[Any, str]:
         from silero_vad import load_silero_vad  # type: ignore[import-not-found]
 
         logger.info("加载 Silero VAD（内置本地权重）")
-        return load_silero_vad(), "silero"
+        try:
+            return load_silero_vad(), "silero"
+        except (AttributeError, RuntimeError) as exc:
+            logger.warning("Silero VAD TorchScript 加载失败（%s），尝试 ONNX 模式", exc)
+            try:
+                return load_silero_vad(onnx=True), "silero"
+            except Exception as onnx_exc:  # noqa: BLE001 — 缺少 onnxruntime 时回退 FunASR fsmn-vad
+                logger.warning("Silero VAD ONNX 回退失败（%s），将自动回退至 FunASR fsmn-vad", onnx_exc)
     except ImportError:
         pass
 
