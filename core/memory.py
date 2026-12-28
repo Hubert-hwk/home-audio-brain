@@ -30,7 +30,7 @@ from core.embeddings import EmbeddingConfig, LocalEmbedder, blob_to_vector, vect
 from core.query_parser import ParsedQuery, parse_query
 from core.scenes import SCENE_LABELS_ZH, SceneType
 from core.settings import Config
-from core.summarizer import _chat, _make_client
+from core.summarizer import SummarizeError, _chat, _make_client, _make_cloud_fallback_client
 
 if TYPE_CHECKING:
     pass
@@ -1735,9 +1735,25 @@ def generate_daily_journal(
             f"总时长 {_format_duration_human(total_duration)}。\n\n"
             + "\n\n".join(material_parts)
         )
-        diary_body = _chat(client, model, _DAILY_DIARY_PROMPT, user_prompt, temperature=0.4)
+        try:
+            diary_body = _chat(client, model, _DAILY_DIARY_PROMPT, user_prompt, temperature=0.4)
+            model_used = model
+        except SummarizeError as primary_exc:
+            if provider != "cloud":
+                raise
+            fb = _make_cloud_fallback_client(config.llm)
+            if fb is None:
+                raise
+            fb_client, fb_model = fb
+            logger.warning(
+                "每日日记主模型 %s 请求失败（%s），自动切换兜底模型 %s",
+                model,
+                primary_exc,
+                fb_model,
+            )
+            diary_body = _chat(fb_client, fb_model, _DAILY_DIARY_PROMPT, user_prompt, temperature=0.4)
+            model_used = fb_model
         provider_used = provider
-        model_used = model
     else:
         diary_body = _build_offline_daily_body(items)
 

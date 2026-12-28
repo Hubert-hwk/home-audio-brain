@@ -211,6 +211,9 @@ class LlmConfig:
     ollama_model: str
     private_keywords: list[str] = field(default_factory=list)
     map_chunk_chars: int = 8000
+    cloud_fallback_base_url: str = ""
+    cloud_fallback_api_key: str = ""
+    cloud_fallback_model: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -366,6 +369,9 @@ def load_config(env_file: Path | str | None = None) -> Config:
             ollama_model=_get_str("OLLAMA_MODEL", "qwen2.5:7b"),
             private_keywords=_get_list("PRIVATE_KEYWORDS"),
             map_chunk_chars=_get_int("MAP_CHUNK_CHARS", 8000),
+            cloud_fallback_base_url=_get_str("CLOUD_FALLBACK_BASE_URL"),
+            cloud_fallback_api_key=_get_str("CLOUD_FALLBACK_API_KEY"),
+            cloud_fallback_model=_get_str("CLOUD_FALLBACK_MODEL"),
         ),
         notify=NotifyConfig(
             channel=_get_choice("NOTIFY_CHANNEL", "none", VALID_NOTIFY_CHANNELS),

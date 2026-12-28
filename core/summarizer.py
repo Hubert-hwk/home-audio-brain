@@ -136,6 +136,27 @@ def _make_client(config: LlmConfig, provider: Provider):
     return OpenAI(base_url=f"{config.ollama_base_url}/v1", api_key="ollama")
 
 
+def _make_cloud_fallback_client(config: LlmConfig):
+    """若配置了备选云端端点（CLOUD_FALLBACK_*），构造兜底 OpenAI 兼容客户端."""
+    if not (
+        config.cloud_fallback_api_key
+        and config.cloud_fallback_base_url
+        and config.cloud_fallback_model
+    ):
+        return None
+    try:
+        from openai import OpenAI
+    except ImportError:
+        return None
+    return (
+        OpenAI(
+            base_url=config.cloud_fallback_base_url,
+            api_key=config.cloud_fallback_api_key,
+        ),
+        config.cloud_fallback_model,
+    )
+
+
 def _chat(client, model: str, system: str, user: str, *, temperature: float = 0.3) -> str:
     """发起一次对话请求."""
     try:
@@ -184,7 +205,7 @@ def summarize(
     scene: SceneType | None = None,
     hotwords_hint: str = "",
 ) -> SummaryResult:
-    """把转写文本提炼为结构化 Markdown（支持按场景自动切换提示词）."""
+    """把转写文本提炼为结构化 Markdown（支持按场景自动切换提示词与云端主备容灾）."""
     if not transcript.strip():
         raise SummarizeError("转写文本为空")
 
@@ -193,38 +214,62 @@ def summarize(
     client = _make_client(config, provider)
     system_prompt = get_system_prompt(scene) if scene is not None else _SYSTEM_PROMPT
 
-    # ---------- Map 阶段：长文本分段归纳 ----------
-    chunks = _split_text(transcript, config.map_chunk_chars)
-    if len(chunks) > 1:
-        logger.info("长文本分 %d 段进行 Map 归纳", len(chunks))
-        partials: list[str] = []
-        for index, chunk in enumerate(chunks, start=1):
-            logger.info("Map %d/%d", index, len(chunks))
-            partial = _chat(
-                client, model, _MAP_PROMPT, f"片段 {index}：\n\n{chunk}", temperature=0.2
-            )
-            partials.append(f"### 片段 {index}\n{partial}")
-        material = "\n\n".join(partials)
-        header = "以下是长对话各片段的归纳结果，请综合后输出最终纪要。"
-    else:
-        material = transcript
-        header = "以下是语音转写原文，请按模板整理。"
+    def _run_with_client(active_client, active_model: str) -> str:
+        # ---------- Map 阶段：长文本分段归纳 ----------
+        chunks = _split_text(transcript, config.map_chunk_chars)
+        if len(chunks) > 1:
+            logger.info("长文本分 %d 段进行 Map 归纳", len(chunks))
+            partials: list[str] = []
+            for index, chunk in enumerate(chunks, start=1):
+                logger.info("Map %d/%d", index, len(chunks))
+                partial = _chat(
+                    active_client,
+                    active_model,
+                    _MAP_PROMPT,
+                    f"片段 {index}：\n\n{chunk}",
+                    temperature=0.2,
+                )
+                partials.append(f"### 片段 {index}\n{partial}")
+            material = "\n\n".join(partials)
+            header = "以下是长对话各片段的归纳结果，请综合后输出最终纪要。"
+        else:
+            material = transcript
+            header = "以下是语音转写原文，请按模板整理。"
 
-    # ---------- Reduce 阶段：最终结构化 ----------
-    user_prompt = f"{header}\n\n{material}"
-    if hotwords_hint:
-        user_prompt = (
-            f"（个人专有名词参考，整理时请确保拼写准确并结合语境纠正明显同音误识：{hotwords_hint}）\n\n"
-            f"{user_prompt}"
+        # ---------- Reduce 阶段：最终结构化 ----------
+        user_prompt = f"{header}\n\n{material}"
+        if hotwords_hint:
+            user_prompt = (
+                f"（个人专有名词参考，整理时请确保拼写准确并结合语境纠正明显同音误识：{hotwords_hint}）\n\n"
+                f"{user_prompt}"
+            )
+        if title_hint:
+            user_prompt = f"（来源线索：{title_hint}）\n\n{user_prompt}"
+        return _chat(active_client, active_model, system_prompt, user_prompt)
+
+    used_model = model
+    try:
+        body = _run_with_client(client, model)
+    except SummarizeError as primary_exc:
+        if provider != "cloud":
+            raise
+        fb = _make_cloud_fallback_client(config)
+        if fb is None:
+            raise
+        fb_client, fb_model = fb
+        logger.warning(
+            "主云端模型 %s 请求失败（%s），自动切换备选兜底模型 %s",
+            model,
+            primary_exc,
+            fb_model,
         )
-    if title_hint:
-        user_prompt = f"（来源线索：{title_hint}）\n\n{user_prompt}"
-    body = _chat(client, model, system_prompt, user_prompt)
+        body = _run_with_client(fb_client, fb_model)
+        used_model = fb_model
 
     return SummaryResult(
         markdown=body,
         provider=provider,
-        model=model,
+        model=used_model,
         private_triggered=hit is not None,
     )
 
